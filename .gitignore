@@ -1,0 +1,55 @@
+# SwiftPM & Xcode build artifacts
+.build/
+.swiftpm/
+Packages/
+Package.resolved
+*.xcodeproj/
+*.xcworkspace/
+DerivedData/
+*.xcuserstate
+*.moved-aside
+
+# Release bundles & distribution archives
+dist/
+build/
+*.app/
+*.dmg
+*.zip
+*.pkg
+
+# Signing certificates & local keychains
+*.p12
+*.pem
+*.cer
+*.key
+*.keychain
+*.keychain-db
+.truemac-signing/
+
+# macOS & Editor files
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+.vscode/
+.idea/
+*.swp
+*~
+
+# Logs & temporary debug files
+*.log
+tmp/
+/tmp/
+
+# AI / Agent conversations, transcripts, and local scratch
+.gemini/
+.antigravity/
+.claude/
+.cursor/
+.codex/
+transcript*.jsonl
+*conversation*
+brain/
+scratch/
