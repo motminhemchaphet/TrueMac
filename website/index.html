@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>True Mac — Ẩn Menu Bar thừa thãi, tận dụng khoảng trống cạnh Dock macOS</title>
+  <meta name="description" content="True Mac — Ứng dụng thuần Swift cho macOS 14+. Ẩn thanh Menu Bar để mở rộng không gian màn hình, hiển thị CPU/GPU/RAM/SSD, Top 20 tiến trình, đổi độ phân giải HiDPI/Hz/màu, điều khiển quạt AppleSMC, thu nhỏ Dock kiểu Windows và bộ gõ Tiếng Việt Simple Telex ngay cạnh Dock." />
+  <meta property="og:title" content="True Mac — Liquid Glass Dock Bar & Tiện ích tất cả trong một cho macOS" />
+  <meta property="og:description" content="Ẩn thanh Menu Bar chiếm chỗ, tận dụng vùng trống cạnh Dock macOS với Liquid Glass HUD tự scale 1:1, Top tiến trình, HiDPI/120Hz, Auto Fan Curve & Bộ gõ Tiếng Việt Simple Telex." />
+  <meta property="og:image" content="https://truemac.pages.dev/assets/true-mac-overview.jpg" />
+  <meta property="og:url" content="https://truemac.pages.dev" />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <style>
+    :root {
+      --bg: #050811;
+      --bg-elevated: rgba(16, 22, 38, 0.72);
+      --border: rgba(255, 255, 255, 0.12);
+      --border-strong: rgba(255, 255, 255, 0.24);
+      --text: #f4f7ff;
+      --muted: #98a6c4;
+      --cyan: #22d3ee;
+      --blue: #3b82f6;
+      --purple: #a855f7;
+      --emerald: #34d399;
+      --red: #f43f5e;
+      --amber: #f59e0b;
+      --radius: 22px;
+      --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
+      --mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; background: var(--bg); color: var(--text); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+
+    body {
+      min-height: 100vh;
+      overflow-x: hidden;
+      background:
+        radial-gradient(900px 600px at 16% 6%, rgba(34, 211, 238, 0.14), transparent 60%),
+        radial-gradient(820px 600px at 84% 12%, rgba(168, 85, 247, 0.14), transparent 60%),
+        radial-gradient(700px 520px at 50% 48%, rgba(59, 130, 246, 0.08), transparent 65%),
+        var(--bg);
+      line-height: 1.6;
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    .container {
+      width: min(1160px, calc(100% - 40px));
+      margin: 0 auto;
+    }
+
+    /* Sticky Liquid Glass Navbar */
+    .nav-wrap {
+      position: sticky;
+      top: 14px;
+      z-index: 50;
+      padding: 0 20px;
+    }
+    nav {
+      width: min(1120px, 100%);
+      margin: 0 auto;
+      height: 62px;
+      padding: 0 18px 0 22px;
+      border-radius: 999px;
+      background: rgba(11, 16, 29, 0.74);
+      backdrop-filter: blur(22px) saturate(160%);
+      -webkit-backdrop-filter: blur(22px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 17px;
+      letter-spacing: -0.02em;
+    }
+    .brand img { width: 28px; height: 28px; border-radius: 7px; }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+    .nav-links a:hover { color: var(--text); }
+    .nav-actions { display: flex; align-items: center; gap: 10px; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-weight: 650;
+      font-size: 14px;
+      padding: 10px 18px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: transform 0.18s ease, box-shadow 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+      white-space: nowrap;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn:active { transform: translateY(0); }
+
+    .btn-primary {
+      color: #fff;
+      background: linear-gradient(135deg, #0ea5e9 0%, #3b82f6 48%, #7c3aed 100%);
+      box-shadow: 0 8px 26px rgba(59, 130, 246, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+    }
+    .btn-primary:hover {
+      box-shadow: 0 12px 34px rgba(59, 130, 246, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+    }
+    .btn-glass {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.06);
+      border-color: rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(12px);
+    }
+    .btn-glass:hover {
+      background: rgba(255, 255, 255, 0.11);
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+    .btn-lg { padding: 14px 26px; font-size: 15.5px; }
+
+    /* Hero */
+    .hero {
+      padding: 84px 0 56px;
+      text-align: center;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #bae6fd;
+      background: rgba(14, 165, 233, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.34);
+      margin-bottom: 24px;
+    }
+    .eyebrow .dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 10px var(--emerald);
+    }
+    .hero h1 {
+      font-size: clamp(36px, 6vw, 68px);
+      font-weight: 850;
+      line-height: 1.07;
+      letter-spacing: -0.035em;
+      max-width: 920px;
+      margin: 0 auto 22px;
+    }
+    .gradient-text {
+      background: linear-gradient(110deg, #ffffff 10%, #7dd3fc 48%, #c084fc 85%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .hero-sub {
+      font-size: clamp(16px, 2vw, 19.5px);
+      color: var(--muted);
+      max-width: 740px;
+      margin: 0 auto 32px;
+      font-weight: 450;
+    }
+    .hero-cta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px;
+      margin-bottom: 28px;
+    }
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 18px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .hero-meta span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Interactive Live Dock Bar Simulator */
+    .playground {
+      margin: 48px auto 0;
+      padding: 26px 24px 30px;
+      border-radius: 28px;
+      background: linear-gradient(180deg, rgba(16, 24, 44, 0.78), rgba(9, 13, 24, 0.88));
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      position: relative;
+      overflow: hidden;
+    }
+    .playground-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 26px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      text-align: left;
+    }
+    .playground-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #e2ecff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .playground-title small {
+      font-weight: 500;
+      color: var(--muted);
+    }
+    .playground-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
+    .theme-pills {
+      display: inline-flex;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+      padding: 3px;
+      gap: 3px;
+    }
+    .theme-pill {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .theme-pill.active {
+      background: rgba(255, 255, 255, 0.16);
+      color: #fff;
+    }
+    .size-control {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.05);
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .size-control input[type="range"] {
+      width: 96px;
+      accent-color: var(--cyan);
+      cursor: pointer;
+    }
+    .size-control strong {
+      font-family: var(--mono);
+      color: #7dd3fc;
+      min-width: 38px;
+      text-align: right;
+    }
+
+    .dock-stage {
+      min-height: 128px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 12px;
+      padding: 18px 10px 8px;
+      border-radius: 18px;
+      background:
+        radial-gradient(600px 180px at 35% 100%, rgba(34, 211, 238, 0.18), transparent 70%),
+        radial-gradient(500px 180px at 72% 100%, rgba(168, 85, 247, 0.18), transparent 70%),
+        linear-gradient(180deg, rgba(10, 18, 36, 0.72), rgba(16, 26, 50, 0.92));
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      overflow-x: auto;
+    }
+    .dock-scaler {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      transform-origin: bottom center;
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+      padding: 4px 8px;
+    }
+
+    /* Live True Mac Pill Replica */
+    .tm-bar {
+      height: 54px;
+      padding: 0 12px;
+      border-radius: 18px;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      transition: background 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+      user-select: none;
+    }
+    .tm-bar.theme-glass {
+      background: linear-gradient(180deg, rgba(255,255,255,0.16), rgba(15,23,42,0.56));
+      border: 1px solid rgba(255,255,255,0.28);
+      color: #f8fafc;
+    }
+    .tm-bar.theme-obsidian {
+      background: linear-gradient(180deg, rgba(18,22,34,0.88), rgba(8,10,16,0.95));
+      border: 1px solid rgba(255,255,255,0.18);
+      color: #f8fafc;
+    }
+    .tm-bar.theme-light {
+      background: linear-gradient(180deg, rgba(255,255,255,0.86), rgba(235,241,252,0.78));
+      border: 1px solid rgba(255,255,255,0.95);
+      color: #0f172a;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.22);
+    }
+    .tm-bar.theme-neon {
+      background: linear-gradient(135deg, rgba(22,28,58,0.86), rgba(38,18,56,0.88));
+      border: 1.2px solid rgba(56, 189, 248, 0.65);
+      box-shadow: 0 10px 30px rgba(56, 189, 248, 0.22), 0 0 18px rgba(168, 85, 247, 0.25);
+      color: #f8fafc;
+    }
+    .tm-bar.theme-light .tm-sub { color: rgba(15, 23, 42, 0.56); }
+    .tm-bar.theme-light .tm-div { background: rgba(15, 23, 42, 0.16); }
+
+    .tm-metric { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 10px; transition: background 0.15s; }
+    .tm-metric:hover { background: rgba(255, 255, 255, 0.12); }
+    .tm-ring { width: 20px; height: 20px; transform: rotate(-90deg); }
+    .tm-ring circle { fill: none; stroke-width: 3; stroke-linecap: round; }
+    .tm-ring .trk { stroke: rgba(148, 163, 184, 0.28); }
+    .tm-col { display: flex; flex-direction: column; line-height: 1.1; text-align: left; }
+    .tm-sub { font-size: 9px; font-weight: 700; color: rgba(255, 255, 255, 0.58); letter-spacing: 0.02em; }
+    .tm-val { font-size: 12px; font-weight: 750; font-family: var(--mono); min-width: 32px; }
+    .tm-div { width: 1px; height: 26px; background: rgba(255, 255, 255, 0.18); }
+    .tm-disp-top { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; font-family: var(--mono); }
+    .tm-hidpi {
+      font-size: 8.5px; font-weight: 800; padding: 1.5px 5px; border-radius: 4px;
+      background: rgba(34, 211, 238, 0.24); color: #38bdf8;
+    }
+    .tm-bar.theme-light .tm-hidpi { color: #0284c7; background: rgba(2, 132, 199, 0.15); }
+    .tm-ime-btn {
+      border: 0; background: transparent; color: inherit; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 2px 5px; border-radius: 8px;
+    }
+    .tm-ime-btn:hover { background: rgba(255,255,255,0.12); }
+    .tm-ime-pill {
+      font-size: 11px; font-weight: 800; color: #fff; padding: 2px 7px; border-radius: 6px;
+      background: linear-gradient(180deg, #f43f5e, #dc2626);
+      min-width: 28px; text-align: center;
+    }
+    .tm-ime-pill.en { background: linear-gradient(180deg, #3b82f6, #2563eb); }
+    .tm-clock { text-align: right; font-family: var(--mono); padding-left: 2px; }
+    .tm-clock strong { display: block; font-size: 13.5px; font-weight: 800; line-height: 1.1; }
+
+    /* Native macOS Dock Replica beside True Mac */
+    .mac-dock {
+      height: 54px;
+      padding: 0 9px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      backdrop-filter: blur(20px);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.36);
+    }
+    .mac-icon {
+      width: 36px; height: 36px; border-radius: 9px;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 12px; color: #fff;
+      font-family: var(--mono);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.32), 0 3px 8px rgba(0,0,0,0.3);
+      transition: transform 0.18s ease;
+    }
+    .mac-icon:hover { transform: translateY(-5px) scale(1.12); }
+
+    /* Sections */
+    section { padding: 78px 0; }
+    .section-head {
+      text-align: center;
+      max-width: 760px;
+      margin: 0 auto 44px;
+    }
+    .section-kicker {
+      font-size: 12.5px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 10px;
+    }
+    .section-head h2 {
+      font-size: clamp(28px, 4.2vw, 44px);
+      font-weight: 850;
+      letter-spacing: -0.03em;
+      line-height: 1.14;
+      margin-bottom: 14px;
+    }
+    .section-head p {
+      font-size: 16.5px;
+      color: var(--muted);
+    }
+
+    /* Video Theater */
+    .video-frame {
+      position: relative;
+      border-radius: 26px;
+      overflow: hidden;
+      background: #070b14;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 32px 90px rgba(0, 0, 0, 0.62), 0 0 60px rgba(59, 130, 246, 0.14);
+    }
+    .video-topbar {
+      height: 38px;
+      padding: 0 16px;
+      background: rgba(15, 20, 34, 0.92);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .traffic-lights { display: flex; gap: 7px; }
+    .traffic-lights span { width: 11px; height: 11px; border-radius: 50%; display: block; }
+    .video-player-wrap { position: relative; aspect-ratio: 16 / 9; background: #03060d; }
+    .video-player-wrap video {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+    }
+    .play-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background: radial-gradient(circle, rgba(5, 8, 17, 0.25), rgba(5, 8, 17, 0.56));
+      cursor: pointer;
+      transition: opacity 0.25s ease;
+    }
+    .play-overlay.hidden { opacity: 0; pointer-events: none; }
+    .play-circle {
+      width: 82px; height: 82px; border-radius: 50%;
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.92), rgba(124, 58, 237, 0.92));
+      border: 2px solid rgba(255, 255, 255, 0.48);
+      box-shadow: 0 16px 46px rgba(59, 130, 246, 0.52);
+      display: flex; align-items: center; justify-content: center;
+      transition: transform 0.2s ease;
+    }
+    .play-overlay:hover .play-circle { transform: scale(1.08); }
+    .play-overlay span {
+      font-size: 14px; font-weight: 650; color: #f8fafc;
+      padding: 6px 14px; border-radius: 999px;
+      background: rgba(9, 13, 24, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(10px);
+    }
+
+    /* Problem / Before-After Visual Story */
+    .visual-card {
+      border-radius: 26px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(13, 18, 32, 0.72);
+      box-shadow: 0 26px 76px rgba(0, 0, 0, 0.52);
+      margin-bottom: 24px;
+    }
+    .visual-card img { width: 100%; display: block; }
+
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 18px;
+      margin-bottom: 20px;
+    }
+    .compare-card {
+      padding: 24px 26px;
+      border-radius: var(--radius);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+    }
+    .compare-card.before { border-color: rgba(244, 63, 94, 0.34); background: linear-gradient(180deg, rgba(244, 63, 94, 0.08), rgba(13, 18, 32, 0.78)); }
+    .compare-card.after { border-color: rgba(52, 211, 153, 0.36); background: linear-gradient(180deg, rgba(52, 211, 153, 0.09), rgba(13, 18, 32, 0.78)); }
+    .badge {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+    .badge.red { background: rgba(244, 63, 94, 0.20); color: #fda4af; }
+    .badge.green { background: rgba(52, 211, 153, 0.20); color: #6ee7b7; }
+    .compare-card h3 { font-size: 19px; font-weight: 750; margin-bottom: 10px; }
+    .compare-card ul { list-style: none; display: grid; gap: 8px; color: var(--muted); font-size: 14.5px; }
+    .compare-card li strong { color: var(--text); }
+
+    .tip-banner {
+      padding: 18px 22px;
+      border-radius: 18px;
+      background: linear-gradient(90deg, rgba(14, 165, 233, 0.14), rgba(124, 58, 237, 0.14));
+      border: 1px solid rgba(56, 189, 248, 0.34);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      font-size: 14.5px;
+    }
+    .tip-banner code {
+      font-family: var(--mono);
+      font-size: 13px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: rgba(5, 8, 17, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #7dd3fc;
+    }
+
+    /* Bento Features Grid */
+    .bento {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+    .card {
+      padding: 26px;
+      border-radius: var(--radius);
+      background: linear-gradient(180deg, rgba(18, 25, 44, 0.78), rgba(11, 16, 29, 0.88));
+      border: 1px solid var(--border);
+      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(125, 211, 252, 0.38);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.42);
+    }
+    .card-icon {
+      width: 44px; height: 44px; border-radius: 13px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+    .card.c-purple .card-icon { background: rgba(168, 85, 247, 0.15); border-color: rgba(168, 85, 247, 0.34); }
+    .card.c-emerald .card-icon { background: rgba(52, 211, 153, 0.14); border-color: rgba(52, 211, 153, 0.32); }
+    .card.c-amber .card-icon { background: rgba(245, 158, 11, 0.15); border-color: rgba(245, 158, 11, 0.34); }
+    .card.c-red .card-icon { background: rgba(244, 63, 94, 0.15); border-color: rgba(244, 63, 94, 0.34); }
+    .card.c-blue .card-icon { background: rgba(59, 130, 246, 0.15); border-color: rgba(59, 130, 246, 0.34); }
+    .card h3 { font-size: 18px; font-weight: 760; letter-spacing: -0.015em; }
+    .card p { font-size: 14.5px; color: var(--muted); }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 6px; }
+    .tag {
+      font-size: 11.5px; font-weight: 650; font-family: var(--mono);
+      padding: 3px 9px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      color: #cbd5e1;
+    }
+
+    /* Download CTA Section */
+    .download-box {
+      padding: 48px 36px;
+      border-radius: 30px;
+      background:
+        radial-gradient(600px 300px at 50% 0%, rgba(56, 189, 248, 0.22), transparent 70%),
+        linear-gradient(180deg, rgba(16, 24, 44, 0.88), rgba(9, 13, 24, 0.94));
+      border: 1px solid rgba(125, 211, 252, 0.32);
+      box-shadow: 0 30px 90px rgba(0, 0, 0, 0.56);
+      text-align: center;
+    }
+    .download-box h2 {
+      font-size: clamp(28px, 4vw, 42px);
+      font-weight: 850;
+      letter-spacing: -0.03em;
+      margin-bottom: 12px;
+    }
+    .download-box p {
+      color: var(--muted);
+      font-size: 16px;
+      max-width: 620px;
+      margin: 0 auto 28px;
+    }
+    .code-box {
+      max-width: 640px;
+      margin: 26px auto 0;
+      text-align: left;
+      border-radius: 16px;
+      background: rgba(3, 6, 13, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+    .code-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .copy-btn {
+      background: rgba(255, 255, 255, 0.08);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: rgba(255, 255, 255, 0.15); }
+    pre {
+      padding: 16px;
+      font-family: var(--mono);
+      font-size: 13px;
+      color: #7dd3fc;
+      overflow-x: auto;
+      line-height: 1.65;
+    }
+
+    footer {
+      padding: 40px 0 56px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      margin-top: 40px;
+      color: var(--muted);
+      font-size: 13.5px;
+    }
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .footer-links { display: flex; flex-wrap: wrap; gap: 20px; }
+    .footer-links a:hover { color: var(--text); }
+
+    @media (max-width: 920px) {
+      .bento { grid-template-columns: repeat(2, 1fr); }
+      .compare-grid { grid-template-columns: 1fr; }
+      .nav-links { display: none; }
+    }
+    @media (max-width: 620px) {
+      .bento { grid-template-columns: 1fr; }
+      .hero { padding-top: 56px; }
+      .download-box { padding: 34px 20px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Sticky Liquid Glass Navbar -->
+  <div class="nav-wrap">
+    <nav>
+      <a href="#" class="brand">
+        <img src="favicon.svg" alt="True Mac Logo" />
+        <span>True Mac</span>
+      </a>
+      <div class="nav-links">
+        <a href="#why">Vì sao True Mac?</a>
+        <a href="#video">Video giới thiệu</a>
+        <a href="#features">Tính năng</a>
+        <a href="#download">Tải xuống</a>
+      </div>
+      <div class="nav-actions">
+        <a class="btn btn-glass" href="https://github.com/motminhemchaphet/TrueMac" target="_blank" rel="noopener">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a10.96 10.96 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.07.78 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+          GitHub
+        </a>
+        <a class="btn btn-primary" href="https://github.com/motminhemchaphet/TrueMac/releases/download/v1.0.0/TrueMac-v1.0.0-macOS.zip">
+          Tải v1.0.0
+        </a>
+      </div>
+    </nav>
+  </div>
+
+  <!-- Hero Section -->
+  <header class="hero">
+    <div class="container">
+      <div class="eyebrow">
+        <span class="dot"></span>
+        macOS 14+ • Apple Silicon &amp; Intel • Miễn phí &amp; Mã nguồn mở (MIT)
+      </div>
+      <h1>
+        Ẩn Menu Bar thừa thãi.<br />
+        <span class="gradient-text">Tận dụng khoảng trống cạnh Dock.</span>
+      </h1>
+      <p class="hero-sub">
+        Thanh Menu Bar trên macOS chiếm trọn dải chiều dọc quý giá nhưng ít khi hữu ích, trong khi hai bên thanh Dock lại bỏ trống hoàn toàn.
+        <strong>True Mac</strong> đặt toàn bộ thông số phần cứng, quản lý màn hình HiDPI, quạt AppleSMC và bộ gõ Tiếng Việt Simple Telex vào đúng vùng trống cạnh Dock.
+      </p>
+      <div class="hero-cta">
+        <a class="btn btn-primary btn-lg" href="https://github.com/motminhemchaphet/TrueMac/releases/download/v1.0.0/TrueMac-v1.0.0-macOS.zip">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Tải True Mac v1.0.0 (.zip • 853 KB)
+        </a>
+        <a class="btn btn-glass btn-lg" href="https://github.com/motminhemchaphet/TrueMac/releases" target="_blank" rel="noopener">
+          Xem tất cả bản phát hành trên GitHub →
+        </a>
+      </div>
+      <div class="hero-meta">
+        <span>⚡ Thuần Swift 6 &amp; SwiftUI</span>
+        <span>🔒 100% Offline, không thu thập dữ liệu</span>
+        <span>✨ Tự động scale 1:1 theo thanh Dock macOS</span>
+      </div>
+
+      <!-- Interactive Liquid Glass Dock Bar Demo -->
+      <div class="playground" id="demo">
+        <div class="playground-bar">
+          <div class="playground-title">
+            ✨ Trải nghiệm trực tiếp Liquid Glass Dock Bar
+            <small>— Kéo thanh cỡ Dock để xem True Mac tự scale 1:1, đổi giao diện hoặc bấm nút VI/EN</small>
+          </div>
+          <div class="playground-controls">
+            <div class="theme-pills" role="group" aria-label="Chọn giao diện">
+              <button class="theme-pill active" data-theme="theme-glass">Liquid Glass</button>
+              <button class="theme-pill" data-theme="theme-obsidian">Obsidian</button>
+              <button class="theme-pill" data-theme="theme-light">Frosted Light</button>
+              <button class="theme-pill" data-theme="theme-neon">Neon</button>
+            </div>
+            <label class="size-control">
+              Cỡ Dock macOS
+              <input id="dockScaleSlider" type="range" min="0.72" max="1.25" step="0.02" value="1.00" />
+              <strong id="dockScaleVal">100%</strong>
+            </label>
+          </div>
+        </div>
+
+        <div class="dock-stage">
+          <div class="dock-scaler" id="dockScaler">
+            <!-- True Mac Interactive Liquid Glass Bar -->
+            <div class="tm-bar theme-glass" id="tmBar">
+              <div class="tm-metric" title="Click để xem Top 20 tiến trình CPU">
+                <svg class="tm-ring" viewBox="0 0 24 24">
+                  <circle class="trk" cx="12" cy="12" r="9" />
+                  <circle id="ringCpu" cx="12" cy="12" r="9" stroke="#22d3ee" stroke-dasharray="56.55" stroke-dashoffset="44" />
+                </svg>
+                <div class="tm-col">
+                  <span class="tm-sub">CPU</span>
+                  <span class="tm-val" id="valCpu">22%</span>
+                </div>
+              </div>
+
+              <div class="tm-metric" title="Click để xem Top 20 tiến trình GPU">
+                <svg class="tm-ring" viewBox="0 0 24 24">
+                  <circle class="trk" cx="12" cy="12" r="9" />
+                  <circle id="ringGpu" cx="12" cy="12" r="9" stroke="#c084fc" stroke-dasharray="56.55" stroke-dashoffset="48" />
+                </svg>
+                <div class="tm-col">
+                  <span class="tm-sub">GPU</span>
+                  <span class="tm-val" id="valGpu">14%</span>
+                </div>
+              </div>
+
+              <div class="tm-metric" title="Click để xem Top 20 tiến trình RAM">
+                <svg class="tm-ring" viewBox="0 0 24 24">
+                  <circle class="trk" cx="12" cy="12" r="9" />
+                  <circle id="ringRam" cx="12" cy="12" r="9" stroke="#34d399" stroke-dasharray="56.55" stroke-dashoffset="26" />
+                </svg>
+                <div class="tm-col">
+                  <span class="tm-sub">RAM</span>
+                  <span class="tm-val" id="valRam">54%</span>
+                </div>
+              </div>
+
+              <div class="tm-col" style="padding: 0 2px;">
+                <span class="tm-sub">SSD</span>
+                <span class="tm-val" style="color: #fbbf24;">320G</span>
+              </div>
+
+              <div class="tm-div"></div>
+
+              <div class="tm-col" style="gap: 2px;">
+                <div class="tm-disp-top">
+                  <span>2560×1080</span>
+                  <span class="tm-hidpi">HiDPI</span>
+                  <span>120Hz</span>
+                </div>
+                <span class="tm-sub">RGB 10-bit • Display P3</span>
+              </div>
+
+              <div class="tm-div"></div>
+
+              <button class="tm-ime-btn" id="imeToggle" title="Click để chuyển nhanh VI ↔ EN">
+                <span class="tm-ime-pill" id="imePill">VI</span>
+                <span class="tm-sub" id="imeSub">Telex</span>
+              </button>
+
+              <div class="tm-div"></div>
+
+              <div class="tm-clock">
+                <strong id="liveTime">09:41</strong>
+                <span class="tm-sub" id="liveDate">T5, 17/12</span>
+              </div>
+            </div>
+
+            <!-- macOS Native Dock beside True Mac -->
+            <div class="mac-dock" aria-label="Thanh Dock macOS minh họa">
+              <div class="mac-icon" style="background: linear-gradient(135deg,#38bdf8,#2563eb);">F</div>
+              <div class="mac-icon" style="background: linear-gradient(135deg,#22d3ee,#0284c7);">S</div>
+              <div class="mac-icon" style="background: linear-gradient(135deg,#4ade80,#16a34a);">M</div>
+              <div class="mac-icon" style="background: linear-gradient(135deg,#3b82f6,#1d4ed8);">&lt;/&gt;</div>
+              <div class="mac-icon" style="background: linear-gradient(135deg,#334155,#0f172a);">&gt;_</div>
+              <div class="mac-icon" style="background: linear-gradient(135deg,#94a3b8,#475569);">⚙</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Promo Video Section -->
+  <section id="video">
+    <div class="container">
+      <div class="section-head">
+        <div class="section-kicker">Video giới thiệu chính thức</div>
+        <h2>Xem True Mac hoạt động trong 28 giây</h2>
+        <p>Từ giải phóng không gian thanh Menu Bar, đồng bộ kích thước 1:1 với Dock cho tới Top 20 tiến trình, đổi độ phân giải HiDPI, Auto Fan Curve và bộ gõ Tiếng Việt Simple Telex.</p>
+      </div>
+
+      <div class="video-frame">
+        <div class="video-topbar">
+          <div class="traffic-lights">
+            <span style="background:#ff5f56"></span>
+            <span style="background:#ffbd2e"></span>
+            <span style="background:#27c93f"></span>
+          </div>
+          <span>True Mac — Official Launch Trailer (1080p • 60fps)</span>
+          <a href="assets/true-mac-promo.mp4" download style="color:#7dd3fc; font-weight:600;">Tải video (.mp4)</a>
+        </div>
+        <div class="video-player-wrap">
+          <video id="promoVideo" poster="assets/video-poster.jpg" preload="metadata" playsinline controls>
+            <source src="assets/true-mac-promo.mp4" type="video/mp4" />
+            Trình duyệt của bạn không hỗ trợ phát video HTML5.
+          </video>
+          <div class="play-overlay" id="playOverlay">
+            <div class="play-circle">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="#ffffff" style="margin-left:4px;"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            </div>
+            <span>Phát video giới thiệu (Full HD 60fps • Có âm thanh)</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Why True Mac / Before vs After Section -->
+  <section id="why">
+    <div class="container">
+      <div class="section-head">
+        <div class="section-kicker">Triết lý thiết kế</div>
+        <h2>Đừng lãng phí màn hình cho thanh Menu Bar</h2>
+        <p>Thanh Menu Bar chiếm trọn chiều ngang phía trên nhưng hiếm khi hiển thị thông tin hữu ích, trong khi hai bên thanh Dock macOS lại quá trống trải. Hãy ẩn Menu Bar đi và để True Mac lấp đầy khoảng trống cạnh Dock một cách tinh tế.</p>
+      </div>
+
+      <div class="visual-card">
+        <img src="assets/true-mac-overview.jpg" alt="So sánh màn hình macOS trước và sau khi ẩn Menu Bar và dùng True Mac" loading="lazy" />
+      </div>
+
+      <div class="compare-grid">
+        <div class="compare-card before">
+          <span class="badge red">Trước • macOS mặc định</span>
+          <h3>Chiếm chỗ ở trên, trống rỗng ở dưới</h3>
+          <ul>
+            <li>• Thanh <strong>Menu Bar luôn chiếm một dải chiều dọc</strong> toàn màn hình dù 80% diện tích chỉ là khoảng trống hoặc menu ít bấm.</li>
+            <li>• Hai bên <strong>Trái và Phải của thanh Dock macOS</strong> luôn bỏ trống lãng phí trên mọi màn hình rộng &amp; Ultrawide.</li>
+            <li>• Phải cài 4–5 app rời rạc (giám sát máy, đổi màn hình, chỉnh quạt, bộ gõ Tiếng Việt, thu nhỏ Dock).</li>
+          </ul>
+        </div>
+        <div class="compare-card after">
+          <span class="badge green">Sau • Auto-Hide Menu Bar + True Mac</span>
+          <h3>Không gian làm việc tối đa, thông tin ngay tầm mắt</h3>
+          <ul>
+            <li>• Bật <strong>Auto-Hide Menu Bar</strong> giúp cửa sổ làm việc cao hơn, thoáng mắt hơn mà vẫn rê chuột lên mép trên khi cần.</li>
+            <li>• <strong>True Mac chỉ nằm gọn tại vùng trống cạnh Dock</strong>, tự động scale 1:1 khi bạn phóng to hoặc thu nhỏ Dock macOS.</li>
+            <li>• Gói trọn <strong>6 tiện ích thiết thực nhất</strong> trong 1 ứng dụng thuần Swift siêu nhẹ chỉ 853 KB.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="tip-banner">
+        <div>
+          <strong>Mẹo thiết lập tối ưu (1 bước duy nhất):</strong> Bật tự động ẩn thanh Menu Bar trên macOS để đạt diện tích hiển thị tối đa.
+        </div>
+        <code>System Settings → Control Center → Automatically hide and show the menu bar → Always</code>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6 Core Features Bento Grid -->
+  <section id="features">
+    <div class="container">
+      <div class="section-head">
+        <div class="section-kicker">Tất cả trong một ứng dụng siêu nhẹ</div>
+        <h2>6 tiện ích thiết thực cho người dùng Mac mỗi ngày</h2>
+        <p>Viết hoàn toàn bằng Swift 6, AppKit &amp; IOKit gốc — tối ưu hiệu năng cho Apple Silicon M1/M2/M3/M4 và Intel.</p>
+      </div>
+
+      <div class="bento">
+        <article class="card">
+          <div class="card-icon">🪟</div>
+          <h3>Liquid Glass Dock Bar tự scale 1:1</h3>
+          <p>4 giao diện kính mờ tinh tế. Kéo thả tự do giữa các màn hình, kéo mép phải phóng to/thu nhỏ, double-click tự canh thẳng hàng &amp; tự đồng bộ tỷ lệ 1:1 khi đổi kích thước Dock macOS. Bật/tắt riêng từng thông số, cố định chiều rộng chống giật UI.</p>
+          <div class="tags">
+            <span class="tag">Auto-Scale 1:1</span>
+            <span class="tag">4 Glass Themes</span>
+            <span class="tag">Zero Jitter</span>
+          </div>
+        </article>
+
+        <article class="card c-purple">
+          <div class="card-icon">📊</div>
+          <h3>Tổng %CPU / %GPU / %RAM &amp; Top 20 Tiến trình</h3>
+          <p>Đo chính xác tổng % tải toàn bộ các nhân CPU &amp; GPU (thang chuẩn 0–100%), %RAM thực tế và dung lượng SSD trống chuẩn APFS. Click thẳng vào CPU, GPU hoặc RAM để mở bảng Top 20 tiến trình cao nhất và Quit / Force Quit ngay.</p>
+          <div class="tags">
+            <span class="tag">All-Core CPU/GPU</span>
+            <span class="tag">IOAccelerator</span>
+            <span class="tag">Top 20 Procs</span>
+          </div>
+        </article>
+
+        <article class="card c-blue">
+          <div class="card-icon">🖥️</div>
+          <h3>Display Inspector &amp; Switcher</h3>
+          <p>Hiển thị trực tiếp độ phân giải, huy hiệu HiDPI / LoDPI, tần số quét (Hz), mã hóa màu RGB / YCbCr, độ sâu bit và ICC Profile ngay trên thanh Dock. Hỗ trợ chuyển nhanh chế độ màn hình và Color Profile giống BetterDisplay.</p>
+          <div class="tags">
+            <span class="tag">HiDPI / LoDPI</span>
+            <span class="tag">120Hz+</span>
+            <span class="tag">RGB / YCbCr / ICC</span>
+          </div>
+        </article>
+
+        <article class="card c-amber">
+          <div class="card-icon">🌀</div>
+          <h3>Điều khiển Quạt tự động (Auto Fan Curve)</h3>
+          <p>Đọc cảm biến nhiệt độ CPU/GPU và tốc độ quạt RPM trực tiếp từ AppleSMC. Tự chọn mốc nhiệt độ bắt đầu tăng tốc, nhiệt độ đạt 100%, nguồn cảm biến CPU/GPU/Max kèm cài đặt 1 chạm helper ghi tốc độ quạt.</p>
+          <div class="tags">
+            <span class="tag">AppleSMC</span>
+            <span class="tag">Custom Curve</span>
+            <span class="tag">M-Series &amp; Intel</span>
+          </div>
+        </article>
+
+        <article class="card c-emerald">
+          <div class="card-icon">🖱️</div>
+          <h3>Nhấn icon Dock để Thu nhỏ như Windows</h3>
+          <p>Thay vì phải bấm nút vàng nhỏ xíu hay Cmd+M, chỉ cần click vào biểu tượng ứng dụng đang mở trên thanh Dock macOS để thu nhỏ ngay lập tức, click lần nữa để khôi phục cửa sổ mượt mà.</p>
+          <div class="tags">
+            <span class="tag">Click-to-Minimize</span>
+            <span class="tag">Instant Restore</span>
+          </div>
+        </article>
+
+        <article class="card c-red">
+          <div class="card-icon">🇻🇳</div>
+          <h3>Bộ gõ Tiếng Việt Simple Telex tích hợp</h3>
+          <p>Chuẩn Simple Telex: gõ <code>w</code> đứng một mình luôn ra <code>w</code> (không ra <code>ư</code>). Kiến trúc Atomic Unicode chống rớt chữ khi gõ nhanh gối phím trên Chrome, Facebook, VS Code; sửa lỗi lặp chữ thanh địa chỉ và tự chuyển sang Tiếng Anh cho game/app tự chọn.</p>
+          <div class="tags">
+            <span class="tag">Simple Telex</span>
+            <span class="tag">Rollover-Proof</span>
+            <span class="tag">Auto-EN App</span>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Download & GitHub CTA -->
+  <section id="download">
+    <div class="container">
+      <div class="download-box">
+        <h2>Sẵn sàng trả lại không gian cho màn hình Mac?</h2>
+        <p>Tải bản dựng sẵn siêu nhẹ (853 KB) từ GitHub Releases hoặc tự biên dịch trực tiếp từ mã nguồn mở mà không cần cài Xcode.app.</p>
+        <div class="hero-cta" style="margin-bottom: 10px;">
+          <a class="btn btn-primary btn-lg" href="https://github.com/motminhemchaphet/TrueMac/releases/download/v1.0.0/TrueMac-v1.0.0-macOS.zip">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Tải TrueMac-v1.0.0-macOS.zip
+          </a>
+          <a class="btn btn-glass btn-lg" href="https://github.com/motminhemchaphet/TrueMac" target="_blank" rel="noopener">
+            Mở kho mã nguồn trên GitHub
+          </a>
+        </div>
+
+        <div class="code-box">
+          <div class="code-head">
+            <span>Hoặc tự build từ mã nguồn (macOS 14+ • Swift Command Line Tools)</span>
+            <button class="copy-btn" id="copyCmd">Sao chép</button>
+          </div>
+          <pre id="buildSnippet">git clone https://github.com/motminhemchaphet/TrueMac.git
+cd TrueMac
+./scripts/build-app.sh
+open dist/TrueMac.app</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="container footer-inner">
+      <div>© 2026 <strong>True Mac</strong> — Mã nguồn mở theo giấy phép MIT • Yêu cầu macOS 14.0+</div>
+      <div class="footer-links">
+        <a href="https://github.com/motminhemchaphet/TrueMac" target="_blank" rel="noopener">GitHub Repository</a>
+        <a href="https://github.com/motminhemchaphet/TrueMac/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/motminhemchaphet/TrueMac/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // 1. Live Interactive Dock Bar Theme Switcher
+    const tmBar = document.getElementById('tmBar');
+    document.querySelectorAll('.theme-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.theme-pill').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        tmBar.className = 'tm-bar ' + btn.dataset.theme;
+      });
+    });
+
+    // 2. Live 1:1 macOS Dock Auto-Scale Slider
+    const scaleSlider = document.getElementById('dockScaleSlider');
+    const scaleVal = document.getElementById('dockScaleVal');
+    const dockScaler = document.getElementById('dockScaler');
+    scaleSlider.addEventListener('input', () => {
+      const s = parseFloat(scaleSlider.value);
+      scaleVal.textContent = Math.round(s * 100) + '%';
+      dockScaler.style.transform = `scale(${s})`;
+    });
+
+    // 3. Interactive VI / EN Toggle
+    let isVI = true;
+    const imeToggle = document.getElementById('imeToggle');
+    const imePill = document.getElementById('imePill');
+    const imeSub = document.getElementById('imeSub');
+    imeToggle.addEventListener('click', () => {
+      isVI = !isVI;
+      imePill.textContent = isVI ? 'VI' : 'EN';
+      imePill.classList.toggle('en', !isVI);
+      imeSub.textContent = isVI ? 'Telex' : 'Eng';
+    });
+
+    // 4. Smooth Live Telemetry & Real Local Clock in Interactive Demo
+    const C = 56.55;
+    function setRing(el, pct) {
+      el.style.strokeDashoffset = (C * (1 - pct / 100)).toFixed(2);
+    }
+    function updateDemoStats() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      document.getElementById('liveTime').textContent = `${hh}:${mm}`;
+      const days = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+      const dd = String(now.getDate()).padStart(2, '0');
+      const mo = String(now.getMonth() + 1).padStart(2, '0');
+      document.getElementById('liveDate').textContent = `${days[now.getDay()]}, ${dd}/${mo}`;
+
+      const t = Date.now() / 1000;
+      const cpu = Math.round(18 + 10 * Math.sin(t * 0.7) + 4 * Math.cos(t * 1.9));
+      const gpu = Math.round(13 + 8 * Math.cos(t * 0.55) + 3 * Math.sin(t * 1.3));
+      const ram = Math.round(52 + 3 * Math.sin(t * 0.3));
+      document.getElementById('valCpu').textContent = cpu + '%';
+      document.getElementById('valGpu').textContent = gpu + '%';
+      document.getElementById('valRam').textContent = ram + '%';
+      setRing(document.getElementById('ringCpu'), cpu);
+      setRing(document.getElementById('ringGpu'), gpu);
+      setRing(document.getElementById('ringRam'), ram);
+    }
+    updateDemoStats();
+    setInterval(updateDemoStats, 1400);
+
+    // 5. Promo Video Play Overlay
+    const video = document.getElementById('promoVideo');
+    const overlay = document.getElementById('playOverlay');
+    overlay.addEventListener('click', () => {
+      video.play();
+      overlay.classList.add('hidden');
+    });
+    video.addEventListener('play', () => overlay.classList.add('hidden'));
+    video.addEventListener('pause', () => {
+      if (video.currentTime === 0 || video.ended) overlay.classList.remove('hidden');
+    });
+    video.addEventListener('ended', () => overlay.classList.remove('hidden'));
+
+    // 6. Copy Build Command
+    const copyBtn = document.getElementById('copyCmd');
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(document.getElementById('buildSnippet').textContent);
+        copyBtn.textContent = 'Đã sao chép ✓';
+        setTimeout(() => { copyBtn.textContent = 'Sao chép'; }, 1800);
+      } catch (_) {}
+    });
+  </script>
+</body>
+</html>

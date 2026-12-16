@@ -4,10 +4,13 @@
 
 **Trả lại không gian màn hình trên macOS — Ẩn thanh Menu Bar thừa thãi, tận dụng khoảng trống cạnh Dock.**
 
+[![Website](https://img.shields.io/badge/Website-truemac.pages.dev-0EA5E9?logo=cloudflarepages&logoColor=white)](https://truemac.pages.dev)
 [![macOS 14+](https://img.shields.io/badge/macOS-14.0%2B-000000?logo=apple&logoColor=white)](https://github.com/motminhemchaphet/TrueMac/releases)
 [![Swift 6](https://img.shields.io/badge/Swift-6.0-F05138?logo=swift&logoColor=white)](https://swift.org)
 [![Apple Silicon & Intel](https://img.shields.io/badge/Arch-Apple%20Silicon%20%26%20Intel-0A84FF)](https://github.com/motminhemchaphet/TrueMac/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-22C55E)](LICENSE)
+
+> 🌐 **Trang giới thiệu & Video Demo 1080p60:** [https://truemac.pages.dev](https://truemac.pages.dev)
 
 <br/>
 
