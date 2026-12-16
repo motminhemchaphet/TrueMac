@@ -7,6 +7,7 @@ enum TrueMacTab: String, CaseIterable, Identifiable {
     case fan = "Quạt"
     case input = "Bộ gõ"
     case settings = "Cài đặt"
+    case about = "Donate"
 
     var id: String { rawValue }
     var icon: String {
@@ -17,6 +18,7 @@ enum TrueMacTab: String, CaseIterable, Identifiable {
         case .fan: return "fanblades"
         case .input: return "keyboard"
         case .settings: return "slider.horizontal.3"
+        case .about: return "heart.fill"
         }
     }
 }
@@ -150,10 +152,12 @@ struct MainPopoverView: View {
                         dockService: dockService,
                         onSettingsChanged: onSettingsChanged
                     )
+                case .about:
+                    AboutDonateTabView()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(width: 560, height: 620)
+        .frame(width: 600, height: 630)
     }
 }

@@ -132,6 +132,24 @@ TrueMac/
 
 ---
 
+## Thông tin, Liên hệ & Ủng hộ (Donate)
+
+- **Tác giả:** Nguyễn Thành Lâm
+- **Facebook liên hệ & góp ý:** [https://www.facebook.com/cpi.tl](https://www.facebook.com/cpi.tl)
+- **Trang chủ & Video giới thiệu:** [https://truemac.pages.dev](https://truemac.pages.dev)
+
+Nếu **True Mac** hữu ích cho công việc hàng ngày của bạn, bạn có thể mời tác giả một ly cà phê qua **Techcombank (VietQR / Napas 247)**:
+
+- **Ngân hàng:** Techcombank
+- **Chủ tài khoản:** `NGUYEN THANH LAM`
+- **Số tài khoản:** `1903 5456 2920 10`
+
+<p align="left">
+  <img src="docs/images/donate-qr.jpg" alt="VietQR Techcombank NGUYEN THANH LAM 1903 5456 2920 10" width="240" />
+</p>
+
+---
+
 ## Giấy phép
 
 Phát hành theo giấy phép **MIT** — xem chi tiết tại [LICENSE](LICENSE).

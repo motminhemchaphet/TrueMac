@@ -653,6 +653,90 @@
       line-height: 1.65;
     }
 
+    /* About & Donate Section */
+    .donate-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 20px;
+      align-items: stretch;
+    }
+    .about-card, .qr-card {
+      padding: 30px;
+      border-radius: 26px;
+      background: linear-gradient(180deg, rgba(18, 25, 44, 0.82), rgba(10, 14, 26, 0.92));
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+    }
+    .qr-card {
+      border-color: rgba(244, 63, 94, 0.34);
+      background:
+        radial-gradient(420px 240px at 50% 0%, rgba(244, 63, 94, 0.14), transparent 70%),
+        linear-gradient(180deg, rgba(22, 20, 38, 0.86), rgba(10, 13, 24, 0.94));
+      align-items: center;
+      text-align: center;
+    }
+    .about-specs {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+    .spec-tile {
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+    }
+    .spec-tile small { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 3px; }
+    .spec-tile strong { font-size: 14.5px; color: var(--text); }
+    .contact-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .btn-fb {
+      color: #fff;
+      background: linear-gradient(135deg, #1877f2, #0c5ec7);
+      box-shadow: 0 8px 24px rgba(24, 119, 242, 0.34);
+    }
+    .btn-fb:hover { box-shadow: 0 12px 30px rgba(24, 119, 242, 0.50); }
+    .qr-frame {
+      background: #fff;
+      padding: 10px;
+      border-radius: 18px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+      max-width: 240px;
+      width: 100%;
+    }
+    .qr-frame img { width: 100%; display: block; border-radius: 10px; }
+    .bank-box {
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 13.5px;
+    }
+    .bank-stk {
+      font-family: var(--mono);
+      font-size: 16px;
+      font-weight: 800;
+      color: #fda4af;
+      letter-spacing: 0.03em;
+    }
+    .btn-donate {
+      color: #fff;
+      background: linear-gradient(135deg, #f43f5e, #e11d48);
+      box-shadow: 0 8px 22px rgba(244, 63, 94, 0.32);
+      width: 100%;
+    }
+
     footer {
       padding: 40px 0 56px;
       border-top: 1px solid rgba(255, 255, 255, 0.08);
@@ -672,7 +756,7 @@
 
     @media (max-width: 920px) {
       .bento { grid-template-columns: repeat(2, 1fr); }
-      .compare-grid { grid-template-columns: 1fr; }
+      .compare-grid, .donate-grid { grid-template-columns: 1fr; }
       .nav-links { display: none; }
     }
     @media (max-width: 620px) {
@@ -692,9 +776,10 @@
       </a>
       <div class="nav-links">
         <a href="#why">Vì sao True Mac?</a>
-        <a href="#video">Video giới thiệu</a>
+        <a href="#video">Video</a>
         <a href="#features">Tính năng</a>
         <a href="#download">Tải xuống</a>
+        <a href="#donate">Thông tin &amp; Donate</a>
       </div>
       <div class="nav-actions">
         <a class="btn btn-glass" href="https://github.com/motminhemchaphet/TrueMac" target="_blank" rel="noopener">
@@ -1029,12 +1114,91 @@ open dist/TrueMac.app</pre>
     </div>
   </section>
 
+  <!-- About, Contact & Donate Section -->
+  <section id="donate">
+    <div class="container">
+      <div class="section-head">
+        <div class="section-kicker">Thông tin ứng dụng • Liên hệ • Ủng hộ</div>
+        <h2>Phát triển bởi cộng đồng, miễn phí cho mọi người dùng Mac</h2>
+        <p>True Mac hoàn toàn miễn phí, mã nguồn mở và không quảng cáo. Nếu ứng dụng giúp không gian làm việc của bạn gọn gàng hơn, bạn có thể kết nối góp ý hoặc ủng hộ tác giả một ly cà phê nhé!</p>
+      </div>
+
+      <div class="donate-grid">
+        <!-- App Info & Author Contact -->
+        <div class="about-card">
+          <div>
+            <span class="badge green">Thông tin ứng dụng</span>
+            <h3 style="font-size: 24px; font-weight: 800; margin-bottom: 10px;">True Mac v1.0.0</h3>
+            <p style="color: var(--muted); font-size: 15px; margin-bottom: 20px;">
+              Ứng dụng tiện ích thuần Swift dành cho macOS giúp ẩn thanh Menu Bar thừa thãi và tận dụng thông minh vùng trống cạnh Dock cùng 6 công cụ phần cứng &amp; gõ Tiếng Việt thiết thực.
+            </p>
+            <div class="about-specs">
+              <div class="spec-tile">
+                <small>Tác giả</small>
+                <strong>Nguyễn Thành Lâm</strong>
+              </div>
+              <div class="spec-tile">
+                <small>Phiên bản / Nền tảng</small>
+                <strong>v1.0.0 • macOS 14+</strong>
+              </div>
+              <div class="spec-tile">
+                <small>Kiến trúc hỗ trợ</small>
+                <strong>Apple Silicon &amp; Intel</strong>
+              </div>
+              <div class="spec-tile">
+                <small>Giấy phép &amp; Dung lượng</small>
+                <strong>MIT Open Source • 853 KB</strong>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div style="font-size: 13px; font-weight: 700; color: #cbd5e1; margin-bottom: 10px;">Liên hệ góp ý, báo lỗi &amp; đồng hành:</div>
+            <div class="contact-row">
+              <a class="btn btn-fb" href="https://www.facebook.com/cpi.tl" target="_blank" rel="noopener">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M22 12a10 10 0 1 0-11.56 9.88v-6.99H7.9V12h2.54V9.8c0-2.5 1.49-3.89 3.77-3.89 1.09 0 2.23.2 2.23.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56V12h2.78l-.44 2.89h-2.34v6.99A10 10 0 0 0 22 12Z"/></svg>
+                Facebook: fb.com/cpi.tl
+              </a>
+              <a class="btn btn-glass" href="https://github.com/motminhemchaphet/TrueMac/issues" target="_blank" rel="noopener">
+                Báo lỗi / Đề xuất trên GitHub
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Donate QR Card -->
+        <div class="qr-card">
+          <div>
+            <span class="badge red">❤️ Ủng hộ tác giả (Donate)</span>
+            <h3 style="font-size: 20px; font-weight: 800; margin-bottom: 4px;">Quét mã VietQR để ủng hộ</h3>
+            <p style="font-size: 13.5px; color: var(--muted);">Mọi sự ủng hộ đều là động lực lớn để duy trì và cập nhật True Mac!</p>
+          </div>
+
+          <div class="qr-frame">
+            <img src="assets/donate-qr.jpg" alt="Mã QR Techcombank Donate NGUYEN THANH LAM 1903 5456 2920 10" loading="lazy" />
+          </div>
+
+          <div class="bank-box">
+            <div><span style="color:var(--muted);">Ngân hàng:</span> <strong>Techcombank</strong> (VietQR / Napas 247)</div>
+            <div><span style="color:var(--muted);">Chủ tài khoản:</span> <strong>NGUYEN THANH LAM</strong></div>
+            <div class="bank-stk">1903 5456 2920 10</div>
+            <button class="btn btn-donate" id="copyStkBtn" style="margin-top: 6px; padding: 9px 14px;">
+              Sao chép số tài khoản
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <footer>
     <div class="container footer-inner">
-      <div>© 2026 <strong>True Mac</strong> — Mã nguồn mở theo giấy phép MIT • Yêu cầu macOS 14.0+</div>
+      <div>© 2026 <strong>True Mac</strong> by Nguyễn Thành Lâm — Mã nguồn mở theo giấy phép MIT • Yêu cầu macOS 14.0+</div>
       <div class="footer-links">
+        <a href="https://www.facebook.com/cpi.tl" target="_blank" rel="noopener">Facebook</a>
         <a href="https://github.com/motminhemchaphet/TrueMac" target="_blank" rel="noopener">GitHub Repository</a>
         <a href="https://github.com/motminhemchaphet/TrueMac/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="#donate">Donate</a>
         <a href="https://github.com/motminhemchaphet/TrueMac/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
       </div>
     </div>
@@ -1115,13 +1279,22 @@ open dist/TrueMac.app</pre>
     });
     video.addEventListener('ended', () => overlay.classList.remove('hidden'));
 
-    // 6. Copy Build Command
+    // 6. Copy Build Command & Bank Account
     const copyBtn = document.getElementById('copyCmd');
     copyBtn.addEventListener('click', async () => {
       try {
         await navigator.clipboard.writeText(document.getElementById('buildSnippet').textContent);
         copyBtn.textContent = 'Đã sao chép ✓';
         setTimeout(() => { copyBtn.textContent = 'Sao chép'; }, 1800);
+      } catch (_) {}
+    });
+
+    const copyStkBtn = document.getElementById('copyStkBtn');
+    copyStkBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText('19035456292010');
+        copyStkBtn.textContent = 'Đã sao chép STK: 19035456292010 ✓';
+        setTimeout(() => { copyStkBtn.textContent = 'Sao chép số tài khoản'; }, 2200);
       } catch (_) {}
     });
   </script>

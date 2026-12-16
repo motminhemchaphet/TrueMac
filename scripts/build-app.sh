@@ -16,6 +16,9 @@ mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 cp "$BUILD_DIR/TrueMac" "$APP_DIR/Contents/MacOS/TrueMac"
 cp "$BUILD_DIR/truemac-smc-helper" "$APP_DIR/Contents/MacOS/truemac-smc-helper"
 cp "$ROOT_DIR/Resources/Info.plist" "$APP_DIR/Contents/Info.plist"
+if [ -f "$ROOT_DIR/Resources/donate-qr.jpg" ]; then
+    cp "$ROOT_DIR/Resources/donate-qr.jpg" "$APP_DIR/Contents/Resources/donate-qr.jpg"
+fi
 
 chmod +x "$APP_DIR/Contents/MacOS/TrueMac" "$APP_DIR/Contents/MacOS/truemac-smc-helper"
 
