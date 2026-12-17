@@ -32,10 +32,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let vietnameseInput = VietnameseInputService()
 
     private var cancellables = Set<AnyCancellable>()
+    nonisolated(unsafe) private var outsideClickMonitor: Any?
+    nonisolated(unsafe) private var appSwitchObserver: NSObjectProtocol?
+    nonisolated(unsafe) private var resignActiveObserver: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupPopover()
         setupDockBar()
+        setupAutoDismissMonitors()
         bindUpdates()
         restartTimers()
 
@@ -56,10 +60,77 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        if let mon = outsideClickMonitor {
+            NSEvent.removeMonitor(mon)
+            outsideClickMonitor = nil
+        }
+        if let obs = appSwitchObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(obs)
+            appSwitchObserver = nil
+        }
+        if let obs = resignActiveObserver {
+            NotificationCenter.default.removeObserver(obs)
+            resignActiveObserver = nil
+        }
         systemMonitor.stop()
         thermalFan.stop()
         processMonitor.stopMonitoring()
         dockBarController?.hide()
+    }
+
+    /// Automatically dismisses True Mac's open Popover or Standalone window whenever the user clicks
+    /// outside on the Desktop or switches to any other application window (while keeping the Dock Bar visible).
+    private func setupAutoDismissMonitors() {
+        outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.dismissDashboardIfAppropriate()
+            }
+        }
+
+        appSwitchObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            let isSelf = (app?.bundleIdentifier == Bundle.main.bundleIdentifier)
+            if !isSelf {
+                Task { @MainActor [weak self] in
+                    self?.dismissDashboardIfAppropriate()
+                }
+            }
+        }
+
+        resignActiveObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didResignActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.dismissDashboardIfAppropriate()
+            }
+        }
+    }
+
+    private func dismissDashboardIfAppropriate() {
+        // Never dismiss while a system modal sheet/file picker (e.g. choosing an Auto-English .app) is open
+        guard NSApp.modalWindow == nil else { return }
+
+        let clickPt = NSEvent.mouseLocation
+        // If click landed inside the popover or standalone window itself, keep it open
+        if let popWin = popover?.contentViewController?.view.window, popWin.isVisible, popWin.frame.contains(clickPt) {
+            return
+        }
+        if let win = standaloneWindow, win.isVisible, win.frame.contains(clickPt) {
+            return
+        }
+
+        if popover?.isShown == true {
+            popover.performClose(nil)
+        }
+        if let win = standaloneWindow, win.isVisible {
+            win.orderOut(nil)
+        }
     }
 
     private func checkInitialPermissions() {
@@ -128,8 +199,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         let hosting = NSHostingController(rootView: contentView)
         popover = NSPopover()
-        popover.contentSize = NSSize(width: 560, height: 620)
-        popover.behavior = .semitransient
+        popover.contentSize = NSSize(width: 600, height: 630)
+        popover.behavior = .transient
         popover.contentViewController = hosting
     }
 
@@ -229,7 +300,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         )
         let win = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 560, height: 640),
+            contentRect: NSRect(x: 0, y: 0, width: 600, height: 650),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false

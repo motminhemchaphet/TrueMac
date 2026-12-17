@@ -58,7 +58,7 @@ struct AboutDonateTabView: View {
 
                     HStack(spacing: 8) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Nguyễn Thành Lâm")
+                            Text("Nguyễn Thanh Lâm")
                                 .font(.callout.weight(.semibold))
                             Text("Miễn phí & Mã nguồn mở (MIT) • macOS 14+ (Apple Silicon & Intel)")
                                 .font(.caption2)

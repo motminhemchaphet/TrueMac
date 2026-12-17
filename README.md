@@ -134,7 +134,7 @@ TrueMac/
 
 ## Thông tin, Liên hệ & Ủng hộ (Donate)
 
-- **Tác giả:** Nguyễn Thành Lâm
+- **Tác giả:** Nguyễn Thanh Lâm
 - **Facebook liên hệ & góp ý:** [https://www.facebook.com/cpi.tl](https://www.facebook.com/cpi.tl)
 - **Trang chủ & Video giới thiệu:** [https://truemac.pages.dev](https://truemac.pages.dev)
 
