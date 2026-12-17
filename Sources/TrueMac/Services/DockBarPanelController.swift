@@ -684,19 +684,29 @@ final class DockBarPanelController: NSObject {
     }
 
     /// Detects both native macOS Full-Screen Spaces (`AXFullScreen`) and borderless full-screen
-    /// video/games on `targetScreen`, while avoiding false positives on normal maximized desktop windows.
+    /// video/games on `targetScreen`, while ignoring Desktop clicks ("Click wallpaper to reveal desktop" /
+    /// `WindowManager`), Finder Desktop, system overlays, and normal maximized desktop windows.
     private func isFullScreenActive(on targetScreen: NSScreen) -> Bool {
         let primaryHeight = NSScreen.screens.first?.frame.height ?? targetScreen.frame.height
         let myPID = ProcessInfo.processInfo.processIdentifier
-        let frontApp = NSWorkspace.shared.frontmostApplication
-        let frontPID = frontApp?.processIdentifier ?? -1
+
+        guard let frontApp = NSWorkspace.shared.frontmostApplication,
+              frontApp.bundleIdentifier != Bundle.main.bundleIdentifier else {
+            return false
+        }
+
+        // Only regular user-facing apps can enter Full-Screen mode (never WindowManager, Dock, Wallpaper, Spotlight, etc.)
+        guard frontApp.activationPolicy == .regular else {
+            return false
+        }
+
+        let frontPID = frontApp.processIdentifier
+        let isFinderFrontmost = (frontApp.bundleIdentifier == "com.apple.finder")
 
         // 1. Authoritative check: Accessibility `AXFullScreen` attribute on the frontmost app's focused/main window
         var axConfirmsStandardNonFullScreen = false
-        if let frontApp = frontApp,
-           frontApp.bundleIdentifier != Bundle.main.bundleIdentifier,
-           AXIsProcessTrusted() {
-            let axApp = AXUIElementCreateApplication(frontApp.processIdentifier)
+        if AXIsProcessTrusted() {
+            let axApp = AXUIElementCreateApplication(frontPID)
             AXUIElementSetMessagingTimeout(axApp, 0.03)
 
             var focusedWinRef: CFTypeRef?
@@ -709,45 +719,48 @@ final class DockBarPanelController: NSObject {
                 let axWin = winRef as! AXUIElement
                 AXUIElementSetMessagingTimeout(axWin, 0.03)
 
+                var subroleRef: CFTypeRef?
+                let subrole = (AXUIElementCopyAttributeValue(axWin, kAXSubroleAttribute as CFString, &subroleRef) == .success)
+                    ? (subroleRef as? String)
+                    : nil
+
                 var fsRef: CFTypeRef?
                 if AXUIElementCopyAttributeValue(axWin, "AXFullScreen" as CFString, &fsRef) == .success,
                    let isFS = fsRef as? Bool {
                     if isFS {
-                        // On multi-monitor setups, only hide if the full-screen window is on True Mac's screen
-                        if isAXWindow(axWin, on: targetScreen, primaryHeight: primaryHeight) {
-                            return true
+                        // For Finder, ensure it's a real Finder window, never the Desktop surface
+                        if !isFinderFrontmost || subrole == (kAXStandardWindowSubrole as String) {
+                            if isAXWindow(axWin, on: targetScreen, primaryHeight: primaryHeight) {
+                                return true
+                            }
                         }
-                    } else {
-                        var subroleRef: CFTypeRef?
-                        if AXUIElementCopyAttributeValue(axWin, kAXSubroleAttribute as CFString, &subroleRef) == .success,
-                           (subroleRef as? String) == (kAXStandardWindowSubrole as String) {
-                            axConfirmsStandardNonFullScreen = true
-                        }
+                    } else if subrole == (kAXStandardWindowSubrole as String) {
+                        axConfirmsStandardNonFullScreen = true
                     }
                 }
             }
         }
 
-        // 2. CGWindow check: catches borderless full-screen video players, Keynote, games, and native Full-Screen Spaces
-        guard let windowList = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
+        // Clicking the Desktop activates Finder — never treat Finder Desktop or WindowManager scrim as Full-Screen.
+        // (Real Finder windows in native Full-Screen Space are already caught by `AXFullScreen == true` above.)
+        if isFinderFrontmost {
             return false
         }
 
-        let ignoredOwners: Set<String> = [
-            "Window Server", "Dock", "Finder", "Wallpaper",
-            "Control Center", "SystemUIServer", "Notification Center",
-            "Spotlight", "True Mac", "TrueMac", "loginwindow"
-        ]
+        // 2. CGWindow check (strictly scoped to the active frontmost regular app):
+        // Catches borderless full-screen video players, Keynote presentations, and games,
+        // while never false-triggering on WindowManager ("Click wallpaper to reveal desktop"), Dock, or Wallpaper.
+        guard let windowList = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
+            return false
+        }
 
         let targetFrame = targetScreen.frame
         let desktopReservesBars = (targetFrame.height - targetScreen.visibleFrame.height) >= 20.0
 
         for info in windowList {
             guard let ownerPID = info[kCGWindowOwnerPID as String] as? pid_t,
+                  ownerPID == frontPID,
                   ownerPID != myPID else { continue }
-
-            let ownerName = (info[kCGWindowOwnerName as String] as? String) ?? ""
-            if ignoredOwners.contains(ownerName) { continue }
 
             let alpha = (info[kCGWindowAlpha as String] as? Double) ?? 1.0
             if alpha <= 0.05 { continue }
@@ -776,21 +789,20 @@ final class DockBarPanelController: NSObject {
 
             guard coversWidth && coversHeight && onTargetScreen else { continue }
 
-            // Elevated full-screen layer (games, video players, presentations) -> definitely full-screen
+            // Elevated full-screen layer owned by the active regular app (games, video players, presentations)
             if layer > 0 {
                 return true
             }
 
-            // Layer 0 window covering 100% of display (including over visible Dock/Menu Bar area)
-            if ownerPID == frontPID {
-                if desktopReservesBars {
-                    return true
-                }
-                // If user has BOTH Menu Bar Auto-Hide and Dock Auto-Hide enabled, `visibleFrame == frame`
-                // even on a normal Desktop Space: don't hide for a standard non-fullscreen maximized window.
-                if !axConfirmsStandardNonFullScreen {
-                    return true
-                }
+            // Layer 0 window of the active regular app covering 100% of display (including over Dock/Menu Bar)
+            if desktopReservesBars {
+                return true
+            }
+
+            // If user has BOTH Menu Bar Auto-Hide and Dock Auto-Hide enabled, `visibleFrame == frame`
+            // even on a normal Desktop Space: don't hide for a standard non-fullscreen maximized window.
+            if !axConfirmsStandardNonFullScreen {
+                return true
             }
         }
 
