@@ -218,6 +218,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.openProcessesAboveDock(kind: kind, anchorView: anchorView)
             }
         )
+        dockBarController.onAutoHideForFullScreen = { [weak self] in
+            guard let self = self, NSApp.modalWindow == nil else { return }
+            if self.popover?.isShown == true {
+                self.popover.performClose(nil)
+            }
+            if let win = self.standaloneWindow, win.isVisible {
+                win.orderOut(nil)
+            }
+        }
     }
 
     private func bindUpdates() {

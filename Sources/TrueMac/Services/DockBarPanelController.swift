@@ -158,9 +158,14 @@ final class DockBarPanelController: NSObject {
     private var hostingController: NSHostingController<DockBarView>?
     nonisolated(unsafe) private var trackingTimer: Timer?
     nonisolated(unsafe) private var screenObserver: NSObjectProtocol?
+    nonisolated(unsafe) private var activeSpaceObserver: NSObjectProtocol?
+    nonisolated(unsafe) private var activeAppObserver: NSObjectProtocol?
     private var isUserInteracting: Bool = false
+    private var isHiddenForFullScreen: Bool = false
     private var lastSyncedMacDockHeight: Double = 0
     private static let referenceDockBarHeight: Double = 52.0
+
+    var onAutoHideForFullScreen: (() -> Void)?
 
     private let settings: AppSettings
     private let systemMonitor: SystemMonitorService
@@ -195,6 +200,8 @@ final class DockBarPanelController: NSObject {
         ) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self = self else { return }
+                self.updateFullScreenVisibility()
+                guard !self.isHiddenForFullScreen else { return }
                 let resized = self.syncSizeWithMacDockIfNeeded(force: false)
                 if resized {
                     DispatchQueue.main.async { [weak self] in
@@ -205,12 +212,38 @@ final class DockBarPanelController: NSObject {
                 }
             }
         }
+
+        activeSpaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.updateFullScreenVisibility()
+            }
+        }
+
+        activeAppObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.updateFullScreenVisibility()
+            }
+        }
     }
 
     deinit {
         trackingTimer?.invalidate()
         if let obs = screenObserver {
             NotificationCenter.default.removeObserver(obs)
+        }
+        if let obs = activeSpaceObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(obs)
+        }
+        if let obs = activeAppObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(obs)
         }
     }
 
@@ -224,19 +257,31 @@ final class DockBarPanelController: NSObject {
         }
         guard let panel = panel else { return }
         _ = syncSizeWithMacDockIfNeeded(force: false)
-        reposition(animated: false, forceSizeUpdate: true)
-        panel.orderFrontRegardless()
         startTrackingTimer()
+
+        if let screen = currentTargetScreen(), isFullScreenActive(on: screen) {
+            isHiddenForFullScreen = true
+            panel.alphaValue = 0.0
+            panel.orderOut(nil)
+            return
+        }
+
+        isHiddenForFullScreen = false
+        reposition(animated: false, forceSizeUpdate: true)
+        panel.alphaValue = 1.0
+        panel.orderFrontRegardless()
     }
 
     func hide() {
         trackingTimer?.invalidate()
         trackingTimer = nil
+        isHiddenForFullScreen = false
+        panel?.alphaValue = 1.0
         panel?.orderOut(nil)
     }
 
     func refreshLayout(animated: Bool = true) {
-        guard let panel = panel, panel.isVisible, !isUserInteracting else { return }
+        guard let panel = panel, panel.isVisible, !isUserInteracting, !isHiddenForFullScreen else { return }
         if settings.autoSyncMacDockSize {
             _ = syncSizeWithMacDockIfNeeded(force: false)
         }
@@ -276,7 +321,8 @@ final class DockBarPanelController: NSObject {
         p.backgroundColor = .clear
         p.hasShadow = false
         p.level = .statusBar
-        p.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+        // Omit `.fullScreenAuxiliary` so macOS automatically hides True Mac in native Full-Screen Spaces just like the Dock
+        p.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         p.hidesOnDeactivate = false
         p.acceptsMouseMovedEvents = true
         p.isMovableByWindowBackground = false
@@ -573,6 +619,8 @@ final class DockBarPanelController: NSObject {
         trackingTimer = Timer.scheduledTimer(withTimeInterval: 0.35, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self = self, !self.isUserInteracting else { return }
+                self.updateFullScreenVisibility()
+                guard !self.isHiddenForFullScreen else { return }
                 let sizeChanged = self.syncSizeWithMacDockIfNeeded(force: false)
                 if sizeChanged {
                     DispatchQueue.main.async { [weak self] in
@@ -589,9 +637,189 @@ final class DockBarPanelController: NSObject {
         RunLoop.main.add(trackingTimer!, forMode: .common)
     }
 
+    // MARK: - Automatic Full-Screen Hiding (Native Spaces + Borderless Video/Games)
+
+    private func currentTargetScreen() -> NSScreen? {
+        if settings.dockBarPlacement == .freeFloating,
+           settings.dockBarFloatX >= -2000 && settings.dockBarFloatY >= -2000 && (settings.dockBarFloatX != -1 || settings.dockBarFloatY != -1) {
+            let pt = CGPoint(x: CGFloat(settings.dockBarFloatX), y: CGFloat(settings.dockBarFloatY))
+            if let matched = NSScreen.screens.first(where: { $0.frame.insetBy(dx: -40, dy: -40).contains(pt) }) {
+                return matched
+            }
+        }
+        return panel?.screen ?? NSScreen.main ?? NSScreen.screens.first
+    }
+
+    private func updateFullScreenVisibility() {
+        guard let panel = panel, !isUserInteracting else { return }
+        guard let screen = currentTargetScreen() else { return }
+
+        let shouldHide = isFullScreenActive(on: screen)
+
+        if shouldHide && !isHiddenForFullScreen {
+            isHiddenForFullScreen = true
+            onAutoHideForFullScreen?()
+            NSAnimationContext.runAnimationGroup({ ctx in
+                ctx.duration = 0.14
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                panel.animator().alphaValue = 0.0
+            }, completionHandler: { [weak self] in
+                Task { @MainActor [weak self] in
+                    guard let self = self, self.isHiddenForFullScreen else { return }
+                    self.panel?.orderOut(nil)
+                }
+            })
+        } else if !shouldHide && isHiddenForFullScreen {
+            isHiddenForFullScreen = false
+            _ = syncSizeWithMacDockIfNeeded(force: false)
+            reposition(animated: false, forceSizeUpdate: true)
+            panel.alphaValue = 0.0
+            panel.orderFrontRegardless()
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.18
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                panel.animator().alphaValue = 1.0
+            }
+        }
+    }
+
+    /// Detects both native macOS Full-Screen Spaces (`AXFullScreen`) and borderless full-screen
+    /// video/games on `targetScreen`, while avoiding false positives on normal maximized desktop windows.
+    private func isFullScreenActive(on targetScreen: NSScreen) -> Bool {
+        let primaryHeight = NSScreen.screens.first?.frame.height ?? targetScreen.frame.height
+        let myPID = ProcessInfo.processInfo.processIdentifier
+        let frontApp = NSWorkspace.shared.frontmostApplication
+        let frontPID = frontApp?.processIdentifier ?? -1
+
+        // 1. Authoritative check: Accessibility `AXFullScreen` attribute on the frontmost app's focused/main window
+        var axConfirmsStandardNonFullScreen = false
+        if let frontApp = frontApp,
+           frontApp.bundleIdentifier != Bundle.main.bundleIdentifier,
+           AXIsProcessTrusted() {
+            let axApp = AXUIElementCreateApplication(frontApp.processIdentifier)
+            AXUIElementSetMessagingTimeout(axApp, 0.03)
+
+            var focusedWinRef: CFTypeRef?
+            var gotWin = AXUIElementCopyAttributeValue(axApp, kAXFocusedWindowAttribute as CFString, &focusedWinRef) == .success
+            if !gotWin {
+                gotWin = AXUIElementCopyAttributeValue(axApp, kAXMainWindowAttribute as CFString, &focusedWinRef) == .success
+            }
+
+            if gotWin, let winRef = focusedWinRef {
+                let axWin = winRef as! AXUIElement
+                AXUIElementSetMessagingTimeout(axWin, 0.03)
+
+                var fsRef: CFTypeRef?
+                if AXUIElementCopyAttributeValue(axWin, "AXFullScreen" as CFString, &fsRef) == .success,
+                   let isFS = fsRef as? Bool {
+                    if isFS {
+                        // On multi-monitor setups, only hide if the full-screen window is on True Mac's screen
+                        if isAXWindow(axWin, on: targetScreen, primaryHeight: primaryHeight) {
+                            return true
+                        }
+                    } else {
+                        var subroleRef: CFTypeRef?
+                        if AXUIElementCopyAttributeValue(axWin, kAXSubroleAttribute as CFString, &subroleRef) == .success,
+                           (subroleRef as? String) == (kAXStandardWindowSubrole as String) {
+                            axConfirmsStandardNonFullScreen = true
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. CGWindow check: catches borderless full-screen video players, Keynote, games, and native Full-Screen Spaces
+        guard let windowList = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
+            return false
+        }
+
+        let ignoredOwners: Set<String> = [
+            "Window Server", "Dock", "Finder", "Wallpaper",
+            "Control Center", "SystemUIServer", "Notification Center",
+            "Spotlight", "True Mac", "TrueMac", "loginwindow"
+        ]
+
+        let targetFrame = targetScreen.frame
+        let desktopReservesBars = (targetFrame.height - targetScreen.visibleFrame.height) >= 20.0
+
+        for info in windowList {
+            guard let ownerPID = info[kCGWindowOwnerPID as String] as? pid_t,
+                  ownerPID != myPID else { continue }
+
+            let ownerName = (info[kCGWindowOwnerName as String] as? String) ?? ""
+            if ignoredOwners.contains(ownerName) { continue }
+
+            let alpha = (info[kCGWindowAlpha as String] as? Double) ?? 1.0
+            if alpha <= 0.05 { continue }
+
+            let layer = (info[kCGWindowLayer as String] as? Int) ?? 0
+            // Ignore desktop wallpaper layers (negative) and very high transient overlays/cursors (>= 1000)
+            if layer < 0 || layer >= 1000 { continue }
+
+            guard let boundsDict = info[kCGWindowBounds as String] as? [String: Any],
+                  let cgBounds = CGRect(dictionaryRepresentation: boundsDict as CFDictionary) else {
+                continue
+            }
+
+            // Convert Quartz global coordinates (top-left origin) to AppKit coordinates (bottom-left origin)
+            let appKitRect = CGRect(
+                x: cgBounds.origin.x,
+                y: primaryHeight - cgBounds.origin.y - cgBounds.height,
+                width: cgBounds.width,
+                height: cgBounds.height
+            )
+
+            let coversWidth = appKitRect.width >= targetFrame.width - 2.0
+            let coversHeight = appKitRect.height >= targetFrame.height - 2.0
+            let centerPoint = CGPoint(x: appKitRect.midX, y: appKitRect.midY)
+            let onTargetScreen = targetFrame.insetBy(dx: -4, dy: -4).contains(centerPoint)
+
+            guard coversWidth && coversHeight && onTargetScreen else { continue }
+
+            // Elevated full-screen layer (games, video players, presentations) -> definitely full-screen
+            if layer > 0 {
+                return true
+            }
+
+            // Layer 0 window covering 100% of display (including over visible Dock/Menu Bar area)
+            if ownerPID == frontPID {
+                if desktopReservesBars {
+                    return true
+                }
+                // If user has BOTH Menu Bar Auto-Hide and Dock Auto-Hide enabled, `visibleFrame == frame`
+                // even on a normal Desktop Space: don't hide for a standard non-fullscreen maximized window.
+                if !axConfirmsStandardNonFullScreen {
+                    return true
+                }
+            }
+        }
+
+        return false
+    }
+
+    private func isAXWindow(_ axWin: AXUIElement, on targetScreen: NSScreen, primaryHeight: CGFloat) -> Bool {
+        var posRef: CFTypeRef?
+        var sizeRef: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(axWin, kAXPositionAttribute as CFString, &posRef) == .success,
+              AXUIElementCopyAttributeValue(axWin, kAXSizeAttribute as CFString, &sizeRef) == .success,
+              let posVal = posRef, let sizeVal = sizeRef else {
+            // If bounds cannot be queried, assume current screen on single-display setups
+            return NSScreen.screens.count <= 1 || targetScreen == NSScreen.main
+        }
+        var axPos = CGPoint.zero
+        var axSize = CGSize.zero
+        AXValueGetValue(posVal as! AXValue, .cgPoint, &axPos)
+        AXValueGetValue(sizeVal as! AXValue, .cgSize, &axSize)
+        let appKitCenter = CGPoint(
+            x: axPos.x + axSize.width / 2.0,
+            y: primaryHeight - axPos.y - axSize.height / 2.0
+        )
+        return targetScreen.frame.insetBy(dx: -20, dy: -20).contains(appKitCenter)
+    }
+
     // MARK: - Live Positioning & Sizing
     private func reposition(animated: Bool, forceSizeUpdate: Bool) {
-        guard !isUserInteracting, let panel = panel, let hosting = hostingController else { return }
+        guard !isUserInteracting, !isHiddenForFullScreen, let panel = panel, let hosting = hostingController else { return }
         guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
 
         hosting.view.layoutSubtreeIfNeeded()
