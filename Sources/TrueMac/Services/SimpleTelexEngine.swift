@@ -108,6 +108,18 @@ struct SimpleTelexEngine: Sendable {
         return false
     }
 
+    /// Keeps `rawKeystrokes` aligned with the visible buffer after an explicit Telex undo
+    /// (e.g. `ama`+`a` -> `ama`, `goo`+`o` -> `goo`, `pass`+`s` -> `pass`, `dd`+`d` -> `dd`)
+    /// so subsequent non-Vietnamese letters (like `z` in `amazon` or `g` in `google`)
+    /// never trigger `autoRestoreToRaw` with the extra undo keystroke (`amaazon`, `gooogle`).
+    private mutating func syncRawKeystrokesAfterUndo() {
+        if !hasVietnameseModificationInBuffer {
+            rawKeystrokes = buffer.map(\.rendered)
+        } else if !rawKeystrokes.isEmpty {
+            rawKeystrokes.removeLast()
+        }
+    }
+
     mutating func handleBackspace() {
         if !buffer.isEmpty {
             buffer.removeLast()
@@ -164,6 +176,7 @@ struct SimpleTelexEngine: Sendable {
                     buffer[idx].rawChar = buffer[idx].isUpper ? "D" : "d"
                     buffer.append(.consonant(ch))
                     undoneDoubleKeys.insert("d")
+                    syncRawKeystrokesAfterUndo()
                     return diff(before: before, after: currentWord)
                 }
             }
@@ -309,6 +322,7 @@ struct SimpleTelexEngine: Sendable {
                 buffer.append(.consonant(rawChar))
                 undoneDoubleKeys.insert("w")
                 rebalanceToneIfNeeded()
+                syncRawKeystrokesAfterUndo()
                 return diff(before: before, after: currentWord)
             }
         }
@@ -329,6 +343,7 @@ struct SimpleTelexEngine: Sendable {
                 buffer.append(.consonant(rawChar))
                 undoneDoubleKeys.insert("w")
                 rebalanceToneIfNeeded()
+                syncRawKeystrokesAfterUndo()
                 return diff(before: before, after: currentWord)
             }
         }
@@ -348,6 +363,7 @@ struct SimpleTelexEngine: Sendable {
                 buffer.append(.consonant(rawChar))
                 undoneDoubleKeys.insert("w")
                 rebalanceToneIfNeeded()
+                syncRawKeystrokesAfterUndo()
                 return diff(before: before, after: currentWord)
             }
         }
@@ -379,18 +395,21 @@ struct SimpleTelexEngine: Sendable {
                 buffer.append(.consonant(rawChar))
                 undoneDoubleKeys.insert("w")
                 rebalanceToneIfNeeded()
+                syncRawKeystrokesAfterUndo()
                 return diff(before: before, after: currentWord)
             case .oHorn:
                 buffer[i].vowel = .o
                 buffer.append(.consonant(rawChar))
                 undoneDoubleKeys.insert("w")
                 rebalanceToneIfNeeded()
+                syncRawKeystrokesAfterUndo()
                 return diff(before: before, after: currentWord)
             case .uHorn:
                 buffer[i].vowel = .u
                 buffer.append(.consonant(rawChar))
                 undoneDoubleKeys.insert("w")
                 rebalanceToneIfNeeded()
+                syncRawKeystrokesAfterUndo()
                 return diff(before: before, after: currentWord)
             default:
                 continue
@@ -440,6 +459,7 @@ struct SimpleTelexEngine: Sendable {
                 buffer.append(.vowel(plain, tone: .none, upper: rawChar.isUppercase))
                 undoneDoubleKeys.insert(lower)
                 rebalanceToneIfNeeded()
+                syncRawKeystrokesAfterUndo()
                 return diff(before: before, after: currentWord)
             }
         }
@@ -461,6 +481,7 @@ struct SimpleTelexEngine: Sendable {
         if tone == .none {
             guard currentTone != nil else { return nil }
             _ = extractAndClearTone()
+            syncRawKeystrokesAfterUndo()
             return diff(before: before, after: currentWord)
         }
 
@@ -468,6 +489,7 @@ struct SimpleTelexEngine: Sendable {
             _ = extractAndClearTone()
             buffer.append(.consonant(rawChar))
             undoneToneKey = keyLower
+            syncRawKeystrokesAfterUndo()
             return diff(before: before, after: currentWord)
         }
 
