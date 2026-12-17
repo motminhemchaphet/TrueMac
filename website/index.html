@@ -32,11 +32,12 @@
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; background: var(--bg); color: var(--text); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+    html { scroll-behavior: smooth; background: var(--bg); color: var(--text); font-family: var(--font); -webkit-font-smoothing: antialiased; max-width: 100%; overflow-x: clip; }
 
     body {
       min-height: 100vh;
-      overflow-x: hidden;
+      max-width: 100%;
+      overflow-x: clip;
       background:
         radial-gradient(900px 600px at 16% 6%, rgba(34, 211, 238, 0.14), transparent 60%),
         radial-gradient(820px 600px at 84% 12%, rgba(168, 85, 247, 0.14), transparent 60%),
@@ -50,6 +51,10 @@
     .container {
       width: min(1160px, calc(100% - 40px));
       margin: 0 auto;
+    }
+    .card, .about-card, .qr-card, .compare-card, .playground, .download-box, .tip-banner, .video-frame, .visual-card, .code-box {
+      min-width: 0;
+      max-width: 100%;
     }
 
     /* Sticky Liquid Glass Navbar */
@@ -94,6 +99,12 @@
     }
     .nav-links a:hover { color: var(--text); }
     .nav-actions { display: flex; align-items: center; gap: 10px; }
+    .gh-label { display: inline; }
+
+    /* Mobile quick-jump horizontal pill bar (hidden on desktop) */
+    .mobile-subnav {
+      display: none;
+    }
 
     /* Buttons */
     .btn {
@@ -285,27 +296,39 @@
     }
 
     .dock-stage {
-      min-height: 128px;
-      display: flex;
-      align-items: flex-end;
-      justify-content: center;
-      gap: 12px;
-      padding: 18px 10px 8px;
+      position: relative;
+      width: 100%;
+      max-width: 100%;
+      height: 112px;
       border-radius: 18px;
       background:
         radial-gradient(600px 180px at 35% 100%, rgba(34, 211, 238, 0.18), transparent 70%),
         radial-gradient(500px 180px at 72% 100%, rgba(168, 85, 247, 0.18), transparent 70%),
         linear-gradient(180deg, rgba(10, 18, 36, 0.72), rgba(16, 26, 50, 0.92));
       border: 1px solid rgba(255, 255, 255, 0.09);
-      overflow-x: auto;
+      overflow: hidden;
     }
     .dock-scaler {
+      position: absolute;
+      left: 50%;
+      top: 50%;
       display: inline-flex;
       align-items: center;
       gap: 10px;
-      transform-origin: bottom center;
+      width: max-content;
+      transform: translate(-50%, -50%) scale(1);
+      transform-origin: center center;
       transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
-      padding: 4px 8px;
+      padding: 4px;
+    }
+    .visual-zoom-hint {
+      display: none;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 8px 12px 10px;
+      background: rgba(5, 8, 17, 0.55);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
     }
 
     /* Live True Mac Pill Replica */
@@ -758,11 +781,193 @@
       .bento { grid-template-columns: repeat(2, 1fr); }
       .compare-grid, .donate-grid { grid-template-columns: 1fr; }
       .nav-links { display: none; }
+      .mobile-subnav {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        padding: 10px 4px 0;
+        margin: 0 auto;
+        width: min(1120px, 100%);
+      }
+      .mobile-subnav::-webkit-scrollbar { display: none; }
+      .mobile-subnav a {
+        flex-shrink: 0;
+        font-size: 12.5px;
+        font-weight: 600;
+        color: #cbd5e1;
+        padding: 6px 13px;
+        border-radius: 999px;
+        background: rgba(15, 22, 38, 0.76);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        backdrop-filter: blur(12px);
+      }
+      .mobile-subnav a:active { background: rgba(56, 189, 248, 0.22); color: #fff; }
     }
-    @media (max-width: 620px) {
-      .bento { grid-template-columns: 1fr; }
-      .hero { padding-top: 56px; }
-      .download-box { padding: 34px 20px; }
+
+    @media (max-width: 640px) {
+      .container { width: calc(100% - 28px); }
+      .nav-wrap { top: 10px; padding: 0 12px; }
+      nav {
+        height: 54px;
+        padding: 0 8px 0 14px;
+        gap: 10px;
+      }
+      .brand { font-size: 15.5px; gap: 8px; }
+      .brand img { width: 24px; height: 24px; }
+      .nav-actions { gap: 6px; }
+      .nav-actions .btn { padding: 8px 12px; font-size: 13px; }
+      .gh-label { display: none; }
+
+      .hero { padding: 34px 0 36px; }
+      .eyebrow {
+        font-size: 11px;
+        padding: 5px 12px;
+        margin-bottom: 18px;
+        line-height: 1.4;
+      }
+      .hero h1 {
+        font-size: clamp(28px, 8.2vw, 38px);
+        line-height: 1.12;
+        margin-bottom: 16px;
+      }
+      .hero-sub {
+        font-size: 15px;
+        line-height: 1.58;
+        margin-bottom: 24px;
+      }
+      .hero-cta {
+        flex-direction: column;
+        gap: 10px;
+        margin-bottom: 20px;
+      }
+      .hero-cta .btn-lg {
+        width: 100%;
+        padding: 13px 18px;
+        font-size: 14.5px;
+        white-space: normal;
+        text-align: center;
+      }
+      .hero-meta {
+        gap: 8px 14px;
+        font-size: 12px;
+      }
+
+      /* Playground mobile polish */
+      .playground {
+        margin-top: 30px;
+        padding: 16px 14px 18px;
+        border-radius: 22px;
+      }
+      .playground-bar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+        margin-bottom: 16px;
+        padding-bottom: 14px;
+      }
+      .playground-title {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+        font-size: 13.5px;
+      }
+      .playground-title small { font-size: 12px; line-height: 1.4; }
+      .playground-controls {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+      }
+      .theme-pills {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        border-radius: 14px;
+        padding: 4px;
+        gap: 4px;
+      }
+      .theme-pill {
+        padding: 7px 8px;
+        font-size: 12px;
+        border-radius: 10px;
+      }
+      .size-control {
+        width: 100%;
+        justify-content: space-between;
+        padding: 8px 14px;
+        border-radius: 14px;
+      }
+      .size-control input[type="range"] { flex: 1; width: auto; max-width: 160px; }
+      .dock-stage {
+        height: 86px;
+        border-radius: 14px;
+      }
+      /* On narrow mobile screens, showcase the full True Mac bar edge-to-edge without crowding */
+      .mac-dock { display: none; }
+
+      /* Sections & Typography */
+      section { padding: 48px 0; }
+      .section-head { margin-bottom: 26px; }
+      .section-kicker { font-size: 11px; margin-bottom: 8px; }
+      .section-head h2 { font-size: clamp(24px, 7vw, 32px); margin-bottom: 10px; }
+      .section-head p { font-size: 14.5px; }
+
+      /* Video mobile polish */
+      .video-frame { border-radius: 18px; }
+      .video-topbar { height: 34px; padding: 0 12px; font-size: 11.5px; gap: 8px; }
+      .video-title-full { display: none; }
+      .video-title-short { display: inline !important; }
+      .play-circle { width: 58px; height: 58px; }
+      .play-circle svg { width: 22px; height: 22px; }
+      .play-overlay { gap: 8px; }
+      .play-overlay span { font-size: 12px; padding: 5px 12px; }
+
+      /* Before / After & Tip Banner */
+      .visual-card { border-radius: 18px; margin-bottom: 16px; }
+      .visual-zoom-hint { display: block; }
+      .compare-card { padding: 18px; border-radius: 18px; }
+      .compare-card h3 { font-size: 17px; }
+      .compare-card ul { font-size: 13.5px; }
+      .tip-banner { padding: 15px 16px; font-size: 13.5px; gap: 10px; border-radius: 16px; }
+      .tip-banner code {
+        display: block;
+        width: 100%;
+        font-size: 11.5px;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+        padding: 8px 10px;
+      }
+
+      /* Bento Features */
+      .bento { grid-template-columns: 1fr; gap: 14px; }
+      .card { padding: 20px; border-radius: 18px; gap: 10px; }
+      .card h3 { font-size: 16.5px; }
+      .card p { font-size: 13.8px; }
+
+      /* Download Box */
+      .download-box { padding: 28px 18px; border-radius: 22px; }
+      .download-box h2 { font-size: 24px; }
+      .download-box p { font-size: 14.5px; margin-bottom: 20px; }
+      .code-head { font-size: 11px; gap: 8px; }
+      pre { padding: 12px; font-size: 11.5px; }
+
+      /* About & Donate */
+      .about-card, .qr-card { padding: 20px; border-radius: 20px; gap: 14px; }
+      .about-specs { grid-template-columns: repeat(2, 1fr); gap: 9px; }
+      .spec-tile { padding: 11px 12px; }
+      .spec-tile small { font-size: 10.5px; }
+      .spec-tile strong { font-size: 13px; }
+      .contact-row { flex-direction: column; }
+      .contact-row .btn { width: 100%; white-space: normal; text-align: center; padding: 12px 16px; }
+      .qr-frame { max-width: 210px; padding: 8px; }
+      .bank-box { padding: 12px; font-size: 13px; }
+      .bank-stk { font-size: 15px; }
+
+      /* Footer */
+      footer { padding: 28px 0 40px; text-align: center; font-size: 12.5px; }
+      .footer-inner { flex-direction: column; justify-content: center; gap: 12px; }
+      .footer-links { justify-content: center; gap: 12px 16px; }
     }
   </style>
 </head>
@@ -782,15 +987,23 @@
         <a href="#donate">Thông tin &amp; Donate</a>
       </div>
       <div class="nav-actions">
-        <a class="btn btn-glass" href="https://github.com/motminhemchaphet/TrueMac" target="_blank" rel="noopener">
+        <a class="btn btn-glass" href="https://github.com/motminhemchaphet/TrueMac" target="_blank" rel="noopener" aria-label="GitHub Repository">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a10.96 10.96 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.07.78 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
-          GitHub
+          <span class="gh-label">GitHub</span>
         </a>
         <a class="btn btn-primary" href="https://github.com/motminhemchaphet/TrueMac/releases/download/v1.0.0/TrueMac-v1.0.0-macOS.zip">
           Tải v1.0.0
         </a>
       </div>
     </nav>
+    <div class="mobile-subnav" aria-label="Điều hướng nhanh">
+      <a href="#demo">Thử Dock Bar</a>
+      <a href="#video">Video 1080p</a>
+      <a href="#why">Vì sao?</a>
+      <a href="#features">6 Tính năng</a>
+      <a href="#download">Tải xuống</a>
+      <a href="#donate">❤️ Donate</a>
+    </div>
   </div>
 
   <!-- Hero Section -->
@@ -944,7 +1157,8 @@
             <span style="background:#ffbd2e"></span>
             <span style="background:#27c93f"></span>
           </div>
-          <span>True Mac — Official Launch Trailer (1080p • 60fps)</span>
+          <span class="video-title-full">True Mac — Official Launch Trailer (1080p • 60fps)</span>
+          <span class="video-title-short" style="display:none;">True Mac • 1080p60</span>
           <a href="assets/true-mac-promo.mp4" download style="color:#7dd3fc; font-weight:600;">Tải video (.mp4)</a>
         </div>
         <div class="video-player-wrap">
@@ -973,7 +1187,10 @@
       </div>
 
       <div class="visual-card">
-        <img src="assets/true-mac-overview.jpg" alt="So sánh màn hình macOS trước và sau khi ẩn Menu Bar và dùng True Mac" loading="lazy" />
+        <a href="assets/true-mac-overview.jpg" target="_blank" rel="noopener">
+          <img src="assets/true-mac-overview.jpg" alt="So sánh màn hình macOS trước và sau khi ẩn Menu Bar và dùng True Mac" loading="lazy" />
+        </a>
+        <div class="visual-zoom-hint">🔍 Nhấn vào hình để phóng to xem chi tiết ảnh 4K</div>
       </div>
 
       <div class="compare-grid">
@@ -1215,15 +1432,27 @@ open dist/TrueMac.app</pre>
       });
     });
 
-    // 2. Live 1:1 macOS Dock Auto-Scale Slider
+    // 2. Live 1:1 macOS Dock Auto-Scale Slider (Auto-fits mobile viewports cleanly with zero clipping!)
     const scaleSlider = document.getElementById('dockScaleSlider');
     const scaleVal = document.getElementById('dockScaleVal');
     const dockScaler = document.getElementById('dockScaler');
-    scaleSlider.addEventListener('input', () => {
-      const s = parseFloat(scaleSlider.value);
-      scaleVal.textContent = Math.round(s * 100) + '%';
-      dockScaler.style.transform = `scale(${s})`;
-    });
+    const dockStage = document.querySelector('.dock-stage');
+    const macDock = document.querySelector('.mac-dock');
+    function applyDockScale() {
+      const userScale = parseFloat(scaleSlider.value);
+      scaleVal.textContent = Math.round(userScale * 100) + '%';
+      const macVisible = macDock && getComputedStyle(macDock).display !== 'none';
+      const naturalW = tmBar.scrollWidth + (macVisible ? macDock.scrollWidth + 10 : 0) + 12;
+      const availW = Math.max(220, dockStage.clientWidth - 20);
+      const fitRatio = Math.min(1, availW / Math.max(1, naturalW));
+      const finalScale = fitRatio * userScale;
+      dockScaler.style.transform = `translate(-50%, -50%) scale(${finalScale.toFixed(3)})`;
+      dockStage.style.height = Math.max(72, Math.round(58 * finalScale + 26)) + 'px';
+    }
+    scaleSlider.addEventListener('input', applyDockScale);
+    window.addEventListener('resize', applyDockScale);
+    window.addEventListener('load', applyDockScale);
+    requestAnimationFrame(applyDockScale);
 
     // 3. Interactive VI / EN Toggle
     let isVI = true;
