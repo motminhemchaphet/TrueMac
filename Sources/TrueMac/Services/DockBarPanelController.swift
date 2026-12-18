@@ -511,10 +511,35 @@ final class DockBarPanelController: NSObject {
         })
         termParent.submenu = termMenu
         menu.addItem(termParent)
-        menu.addItem(makeActionItem("Đổi độ phân giải / Màu màn hình") { [weak self] in
+        menu.addItem(makeActionItem("Đổi độ phân giải / Flexible HiDPI / BlackOut") { [weak self] in
             guard let self = self, let v = self.panel?.contentView else { return }
             self.onSelectTab(.display, v)
         })
+        if displayManager.displays.count > 1 || !displayManager.blackedOutDisplays.isEmpty {
+            let boParent = NSMenuItem(title: "Tắt / Bật màn hình (BlackOut)", action: nil, keyEquivalent: "")
+            let boMenu = NSMenu(title: "BlackOut")
+            for d in displayManager.displays {
+                let item = makeActionItem("Tắt tín hiệu: \(d.name)\(d.isMain ? " (Main)" : "")") { [weak self] in
+                    self?.displayManager.blackOutDisplay(d)
+                }
+                item.isEnabled = displayManager.displays.count > 1
+                boMenu.addItem(item)
+            }
+            if !displayManager.blackedOutDisplays.isEmpty {
+                boMenu.addItem(.separator())
+                for off in displayManager.blackedOutDisplays {
+                    boMenu.addItem(makeActionItem("Bật lại: \(off.name)") { [weak self] in
+                        self?.displayManager.restoreBlackedOutDisplay(off)
+                    })
+                }
+            }
+            boMenu.addItem(.separator())
+            boMenu.addItem(makeActionItem("Bật lại tất cả màn hình (⌃⌥⌘0)") { [weak self] in
+                self?.displayManager.turnAllDisplaysOn()
+            })
+            boParent.submenu = boMenu
+            menu.addItem(boParent)
+        }
         menu.addItem(makeActionItem("Điều khiển Quạt & Nhiệt độ") { [weak self] in
             guard let self = self, let v = self.panel?.contentView else { return }
             self.onSelectTab(.fan, v)

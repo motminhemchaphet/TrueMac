@@ -87,6 +87,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         systemMonitor.stop()
         thermalFan.stop()
         processMonitor.stopMonitoring()
+        displayManager.restoreOnQuitIfNeeded()
         dropShelfController?.hide()
         dockBarController?.hide()
     }

@@ -5,6 +5,10 @@ struct DisplayTabView: View {
     @State private var dpiFilter: DPIFilter = .all
     @State private var subSection: DisplaySubSection = .resolution
     @State private var encodingFilter: String = "All"
+    @State private var sliderIndexDraft: Double? = nil
+    @State private var isDraggingSlider: Bool = false
+    @State private var showFlexibleHiDPIAlert: Bool = false
+    @State private var pendingFlexActionDisplay: DisplayHardwareInfo? = nil
 
     enum DPIFilter: String, CaseIterable {
         case all = "Tất cả"
@@ -47,8 +51,14 @@ struct DisplayTabView: View {
                             }
                         }
 
-                        // Hardware & Active Signal Specs Card
+                        // Hardware & Active Signal Specs Card (with 1-Click BlackOut Switch!)
                         specsCard(disp)
+
+                        // Flexible HiDPI & Retina UI Size Slider Card (BetterDisplay / S-Display style)
+                        flexibleHiDPICard(disp)
+
+                        // True BlackOut Section (Turned-off monitors, Hotkeys & Safety Info)
+                        blackOutControlCard(disp)
 
                         // Quick Refresh Rate Switcher for Current Resolution
                         refreshRateBar(disp)
@@ -85,6 +95,31 @@ struct DisplayTabView: View {
                     }
                     .padding(14)
                 }
+                .alert(
+                    (pendingFlexActionDisplay?.flexibleHiDPIEnabled == true)
+                        ? "Tắt Flexible HiDPI trên \(pendingFlexActionDisplay?.name ?? "màn hình")?"
+                        : "Bật Flexible HiDPI (Retina Scaling) cho \(pendingFlexActionDisplay?.name ?? "màn hình")?",
+                    isPresented: $showFlexibleHiDPIAlert
+                ) {
+                    Button("Hủy", role: .cancel) {}
+                    if let target = pendingFlexActionDisplay {
+                        if target.flexibleHiDPIEnabled {
+                            Button("Tắt & Xóa cấu hình", role: .destructive) {
+                                displayManager.disableFlexibleHiDPI(for: target)
+                            }
+                        } else {
+                            Button("Bật Flexible HiDPI (Quyền Admin)") {
+                                displayManager.enableFlexibleHiDPI(for: target)
+                            }
+                        }
+                    }
+                } message: {
+                    if let target = pendingFlexActionDisplay, target.flexibleHiDPIEnabled {
+                        Text("Sẽ gỡ tệp cấu hình Display Override tại /Library/Displays/Contents/Resources/Overrides. Khởi động lại hoặc Sleep/Wake để khôi phục danh sách mặc định.")
+                    } else {
+                        Text("Sẽ ghi cấu hình Display Override (scale-resolutions) để mở khóa ~81–121 mức chữ/UI sắc nét chuẩn Retina trên màn hình 2K/Ultrawide/4K. Cần nhập mật khẩu macOS một lần.")
+                    }
+                }
             } else {
                 ContentUnavailableView("Không tìm thấy màn hình", systemImage: "display.trianglebadge.exclamationmark")
             }
@@ -119,6 +154,26 @@ struct DisplayTabView: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
+
+                // 1-Click True BlackOut Toggle Switch (disconnects external signal; guarded for last screen)
+                Toggle(isOn: Binding(
+                    get: { true },
+                    set: { newVal in
+                        if !newVal {
+                            displayManager.blackOutDisplay(disp)
+                        }
+                    }
+                )) {
+                    EmptyView()
+                }
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .tint(.cyan)
+                .disabled(!displayManager.canSafelyTurnOffSelectedDisplay)
+                .help(displayManager.canSafelyTurnOffSelectedDisplay
+                      ? "BlackOut: Tắt hẳn tín hiệu màn hình \(disp.name) (0% GPU)"
+                      : "Bảo vệ an toàn: Không thể tắt màn hình duy nhất đang bật")
+
                 Button {
                     displayManager.refresh()
                 } label: {
@@ -159,6 +214,230 @@ struct DisplayTabView: View {
                 .foregroundStyle(.tertiary)
                 .lineLimit(1)
         }
+    }
+
+    // MARK: - Flexible HiDPI & Retina UI Size Slider Card
+
+    private func flexibleHiDPICard(_ disp: DisplayHardwareInfo) -> some View {
+        let steps = displayManager.flexibleSliderSteps(for: disp)
+        let maxIdx = max(0, steps.count - 1)
+        let currentIdx = steps.firstIndex(where: {
+            $0.width == disp.currentWidth && $0.height == disp.currentHeight
+        }) ?? max(0, min(maxIdx, maxIdx / 2))
+
+        let activeIndexDouble = isDraggingSlider
+            ? min(Double(maxIdx), max(0, sliderIndexDraft ?? Double(currentIdx)))
+            : Double(currentIdx)
+        let previewIdx = steps.isEmpty ? 0 : min(maxIdx, max(0, Int(activeIndexDouble.rounded())))
+        let previewMode = steps.isEmpty ? nil : steps[previewIdx]
+
+        let sizeLabelText: String = {
+            if let pm = previewMode {
+                let zoom = displayManager.textZoomPercentage(for: pm, nativePixelWidth: disp.nativePixelWidth)
+                let dpiSuffix = pm.isHiDPI ? "HiDPI" : "1×"
+                return "\(pm.width)×\(pm.height) (\(dpiSuffix)) • chữ \(zoom)%"
+            }
+            return "\(disp.currentWidth)×\(disp.currentHeight)"
+        }()
+
+        let potentialOverrideCount = disp.nativePixelWidth >= 3400 ? 121 : 81
+        let shownCount = disp.flexibleHiDPICount > 0 ? disp.flexibleHiDPICount : max(steps.count, potentialOverrideCount)
+
+        return VStack(alignment: .leading, spacing: 9) {
+            HStack {
+                Label("Kích thước chữ / UI (Retina HiDPI)", systemImage: "textformat.size")
+                    .font(.caption.weight(.bold))
+                Spacer()
+                Text(sizeLabelText)
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .foregroundStyle(.cyan)
+            }
+
+            if steps.count >= 2 {
+                VStack(spacing: 3) {
+                    Slider(
+                        value: Binding(
+                            get: { activeIndexDouble },
+                            set: { newVal in
+                                isDraggingSlider = true
+                                sliderIndexDraft = newVal
+                            }
+                        ),
+                        in: 0...Double(maxIdx),
+                        step: 1.0,
+                        onEditingChanged: { editing in
+                            isDraggingSlider = editing
+                            if !editing, let draft = sliderIndexDraft {
+                                let chosenIdx = min(maxIdx, max(0, Int(draft.rounded())))
+                                let targetMode = steps[chosenIdx]
+                                sliderIndexDraft = nil
+                                displayManager.applyMode(targetMode, to: disp.id)
+                            }
+                        }
+                    )
+                    .tint(.blue)
+
+                    HStack {
+                        Text("Chữ lớn hơn")
+                            .font(.system(size: 9.5))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text("Khuyên dùng")
+                            .font(.system(size: 9.5, weight: .medium))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text("Nhiều không gian")
+                            .font(.system(size: 9.5))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            } else {
+                Text("Màn hình hiện tại chỉ có \(steps.count) mức tỷ lệ chuẩn — hãy bật Flexible HiDPI bên dưới để mở khóa thêm.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+
+            Divider()
+
+            HStack(spacing: 8) {
+                Image(systemName: disp.flexibleHiDPIEnabled ? "checkmark.seal.fill" : "wand.and.stars")
+                    .font(.callout)
+                    .foregroundStyle(disp.flexibleHiDPIEnabled ? .green : .cyan)
+
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 6) {
+                        Text("Flexible HiDPI (Giống BetterDisplay)")
+                            .font(.caption.weight(.semibold))
+                        if disp.flexibleHiDPIEnabled {
+                            badge("Đang bật • +\(shownCount) kích cỡ", color: .green)
+                        } else {
+                            badge("+\(potentialOverrideCount) kích cỡ Retina", color: .cyan)
+                        }
+                    }
+                    Text("Mở khóa hàng chục mức scale HiDPI sắc nét trên màn 2K (1440p), Ultrawide & 4K.")
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+
+                Spacer()
+
+                Button(disp.flexibleHiDPIEnabled ? "Tắt..." : "Bật...") {
+                    pendingFlexActionDisplay = disp
+                    showFlexibleHiDPIAlert = true
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+        }
+        .padding(11)
+        .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    // MARK: - True BlackOut Control Card (Signal Disconnect + Safety + Hotkeys)
+
+    private func blackOutControlCard(_ disp: DisplayHardwareInfo) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: "moon.zzz.fill")
+                    .font(.callout)
+                    .foregroundStyle(.cyan)
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 6) {
+                        Text("True BlackOut (Ngắt tín hiệu màn hình)")
+                            .font(.caption.weight(.bold))
+                        badge("SAFE", color: .green)
+                    }
+                    Text("Tắt hẳn tín hiệu màn hình phụ (0% tải GPU, không chỉ giảm sáng) và bật lại tức thì.")
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+
+                Button {
+                    displayManager.blackOutDisplay(disp)
+                } label: {
+                    Label("Tắt màn hình này", systemImage: "power")
+                        .font(.caption.weight(.semibold))
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.indigo)
+                .controlSize(.small)
+                .disabled(!displayManager.canSafelyTurnOffSelectedDisplay)
+                .help(displayManager.canSafelyTurnOffSelectedDisplay
+                      ? "Ngắt hoàn toàn tín hiệu của \(disp.name)"
+                      : "An toàn: Không thể tắt khi chỉ có 1 màn hình đang hoạt động")
+            }
+
+            if !displayManager.blackedOutDisplays.isEmpty {
+                Divider()
+                Text("Màn hình đang tắt (Turned Off):")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.secondary)
+
+                ForEach(displayManager.blackedOutDisplays) { item in
+                    HStack(spacing: 8) {
+                        Image(systemName: "display.trianglebadge.exclamationmark")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(item.name)
+                                .font(.caption.weight(.semibold))
+                            Text(item.specSummary)
+                                .font(.system(size: 9.5, design: .monospaced))
+                                .foregroundStyle(.tertiary)
+                        }
+                        Spacer()
+                        Button("Bật lại (Turn On)") {
+                            displayManager.restoreBlackedOutDisplay(item)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.green)
+                        .controlSize(.mini)
+
+                        Button {
+                            displayManager.dismissBlackedOutRecord(item)
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.caption2)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.mini)
+                        .help("Xóa khỏi danh sách theo dõi")
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 7))
+                }
+            }
+
+            Divider()
+
+            HStack(spacing: 10) {
+                Toggle("Giữ màn hình tắt sau khi khởi động lại", isOn: $displayManager.keepBlackOutAfterRestart)
+                    .toggleStyle(.checkbox)
+                    .font(.caption2)
+                Spacer()
+                Button {
+                    displayManager.turnAllDisplaysOn()
+                } label: {
+                    Label("Bật lại tất cả (⌃⌥⌘0)", systemImage: "sun.max.fill")
+                        .font(.caption2.weight(.semibold))
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+
+            HStack(spacing: 12) {
+                Label("⌃⌥⌘B: Tắt màn hình dưới con trỏ", systemImage: "keyboard")
+                Spacer()
+                Label("⌃⌥⌘0: Bật lại tất cả", systemImage: "arrow.uturn.backward")
+            }
+            .font(.system(size: 9.5, design: .monospaced))
+            .foregroundStyle(.secondary)
+        }
+        .padding(11)
+        .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 10))
     }
 
     // MARK: - Refresh Rate Bar

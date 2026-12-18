@@ -3,6 +3,7 @@ import AppKit
 import CoreGraphics
 import ColorSync
 import IOKit
+import Carbon.HIToolbox
 
 // MARK: - Display Data Models
 
@@ -93,6 +94,16 @@ struct DisplayICCProfile: Identifiable, Hashable, Sendable {
     let isFactory: Bool
 }
 
+struct BlackedOutDisplayInfo: Identifiable, Codable, Hashable, Sendable {
+    let id: CGDirectDisplayID
+    let uuid: String
+    let name: String
+    let specSummary: String
+    let vendorID: Int
+    let productID: Int
+    let turnedOffAt: Date
+}
+
 struct DisplayHardwareInfo: Identifiable, Sendable {
     let id: CGDirectDisplayID
     var uuid: String
@@ -140,6 +151,10 @@ struct DisplayHardwareInfo: Identifiable, Sendable {
     var activeRangeName: String
     var activeColorFormatID: String?
 
+    // Flexible HiDPI status
+    var flexibleHiDPIEnabled: Bool
+    var flexibleHiDPICount: Int
+
     // Available options for switching
     var modes: [DisplayResolutionMode]
     var colorFormats: [DisplayColorFormatOption]
@@ -184,6 +199,7 @@ private enum SkyLightBridge {
     typealias GetNumModesFn = @convention(c) (CGDirectDisplayID, UnsafeMutablePointer<Int32>) -> Void
     typealias GetModeDescFn = @convention(c) (CGDirectDisplayID, Int32, UnsafeMutableRawPointer, Int32) -> Void
     typealias ConfigureModeFn = @convention(c) (CGDisplayConfigRef?, CGDirectDisplayID, Int32) -> CGError
+    typealias ConfigureEnabledFn = @convention(c) (CGDisplayConfigRef?, CGDirectDisplayID, Bool) -> CGError
     typealias SupportsHDRFn = @convention(c) (CGDirectDisplayID) -> Bool
     typealias IsHDREnabledFn = @convention(c) (CGDirectDisplayID) -> Bool
     typealias GetHeadroomFn = @convention(c) (CGDirectDisplayID) -> Float
@@ -252,6 +268,22 @@ private enum SkyLightBridge {
         guard let h = handle, let ptr = dlsym(h, "SLSDisplayGetCurrentHeadroom") else { return 1.0 }
         return Double(unsafeBitCast(ptr, to: GetHeadroomFn.self)(id))
     }
+
+    static func setDisplayEnabled(_ id: CGDirectDisplayID, enabled: Bool) -> Bool {
+        guard let h = handle,
+              let ptr = dlsym(h, "CGSConfigureDisplayEnabled") ?? dlsym(h, "SLSConfigureDisplayEnabled") else {
+            return false
+        }
+        let fn = unsafeBitCast(ptr, to: ConfigureEnabledFn.self)
+        var config: CGDisplayConfigRef?
+        guard CGBeginDisplayConfiguration(&config) == .success else { return false }
+        let err = fn(config, id, enabled)
+        if err == .success {
+            return CGCompleteDisplayConfiguration(config, .permanently) == .success
+        }
+        CGCancelDisplayConfiguration(config)
+        return false
+    }
 }
 
 // MARK: - Display Manager Service
@@ -259,10 +291,26 @@ private enum SkyLightBridge {
 @MainActor
 final class DisplayManagerService: ObservableObject {
     @Published private(set) var displays: [DisplayHardwareInfo] = []
+    @Published private(set) var blackedOutDisplays: [BlackedOutDisplayInfo] = []
     @Published var selectedDisplayID: CGDirectDisplayID = CGMainDisplayID()
     @Published var statusMessage: String = ""
+    @Published var keepBlackOutAfterRestart: Bool = UserDefaults.standard.bool(forKey: "truemac_keepBlackOutAfterRestart") {
+        didSet {
+            UserDefaults.standard.set(keepBlackOutAfterRestart, forKey: "truemac_keepBlackOutAfterRestart")
+            if !keepBlackOutAfterRestart {
+                UserDefaults.standard.removeObject(forKey: Self.persistedBlackOutKey)
+            } else {
+                savePersistedBlackOut()
+            }
+        }
+    }
 
     nonisolated(unsafe) private var screenObserver: NSObjectProtocol?
+    nonisolated(unsafe) private var hotKeyHandlerRef: EventHandlerRef?
+    nonisolated(unsafe) private var hotKeyBlackOutRef: EventHotKeyRef?
+    nonisolated(unsafe) private var hotKeyRestoreRef: EventHotKeyRef?
+
+    private static let persistedBlackOutKey = "truemac_persisted_blackout_displays_v1"
 
     var primaryDisplay: DisplayHardwareInfo? {
         displays.first(where: { $0.id == CGMainDisplayID() }) ?? displays.first
@@ -272,8 +320,14 @@ final class DisplayManagerService: ObservableObject {
         displays.first(where: { $0.id == selectedDisplayID }) ?? primaryDisplay
     }
 
+    var canSafelyTurnOffSelectedDisplay: Bool {
+        displays.count > 1
+    }
+
     init() {
         refresh()
+        setupGlobalBlackOutHotKeys()
+        applyPersistedBlackOutOnLaunchIfNeeded()
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
             object: nil,
@@ -288,6 +342,15 @@ final class DisplayManagerService: ObservableObject {
     deinit {
         if let obs = screenObserver {
             NotificationCenter.default.removeObserver(obs)
+        }
+        if let hk = hotKeyBlackOutRef {
+            UnregisterEventHotKey(hk)
+        }
+        if let hk = hotKeyRestoreRef {
+            UnregisterEventHotKey(hk)
+        }
+        if let handler = hotKeyHandlerRef {
+            RemoveEventHandler(handler)
         }
     }
 
@@ -412,13 +475,17 @@ final class DisplayManagerService: ObservableObject {
             $0.pixelEncoding == activeEncodingCode && $0.bitDepth == activeBitDepth
         })
 
+        let vendorIDVal = (slsInfo["DisplayVendorID"] as? Int) ?? Int(CGDisplayVendorNumber(id))
+        let productIDVal = (slsInfo["DisplayProductID"] as? Int) ?? Int(CGDisplayModelNumber(id))
+        let flexInfo = inspectFlexibleHiDPIStatus(vendorID: vendorIDVal, productID: productIDVal)
+
         return DisplayHardwareInfo(
             id: id,
             uuid: uuidStr,
             name: displayName,
-            manufacturer: iomfb.manufacturer ?? vendorName(from: (slsInfo["DisplayVendorID"] as? Int) ?? Int(CGDisplayVendorNumber(id))),
-            vendorID: (slsInfo["DisplayVendorID"] as? Int) ?? Int(CGDisplayVendorNumber(id)),
-            productID: (slsInfo["DisplayProductID"] as? Int) ?? Int(CGDisplayModelNumber(id)),
+            manufacturer: iomfb.manufacturer ?? vendorName(from: vendorIDVal),
+            vendorID: vendorIDVal,
+            productID: productIDVal,
             manufactureYear: (slsInfo["DisplayYearManufacture"] as? Int) ?? iomfb.year ?? 0,
             manufactureWeek: (slsInfo["DisplayWeekManufacture"] as? Int) ?? iomfb.week ?? 0,
             isMain: id == CGMainDisplayID(),
@@ -452,6 +519,8 @@ final class DisplayManagerService: ObservableObject {
             activeBitDepth: activeBitDepth,
             activeRangeName: activeRangeName,
             activeColorFormatID: matchedFormat?.id,
+            flexibleHiDPIEnabled: flexInfo.enabled,
+            flexibleHiDPICount: flexInfo.count,
             modes: modes,
             colorFormats: iomfb.colorFormats,
             iccProfiles: allProfiles
@@ -575,6 +644,397 @@ final class DisplayManagerService: ObservableObject {
         }) {
             applyMode(match, to: display.id)
         }
+    }
+
+    // MARK: - Flexible HiDPI (Sharp Retina Scaling Slider + Display Override Injection)
+
+    /// Returns smooth Retina-scaled steps ordered from Larger Text (left) to More Space (right),
+    /// matching the monitor's native aspect ratio so the UI Size Slider moves smoothly without distortion.
+    func flexibleSliderSteps(for disp: DisplayHardwareInfo) -> [DisplayResolutionMode] {
+        let nativeW = max(1, disp.nativePixelWidth)
+        let nativeH = max(1, disp.nativePixelHeight)
+        let nativeAspect = Double(nativeW) / Double(nativeH)
+
+        // Group HiDPI modes by logical width x height (plus native 1x if native isn't already HiDPI)
+        var bestBySize: [String: DisplayResolutionMode] = [:]
+        for m in disp.modes {
+            let ratio = Double(m.width) / Double(max(1, m.height))
+            let aspectMatches = abs(ratio - nativeAspect) <= 0.16
+            guard aspectMatches else { continue }
+            guard m.isHiDPI || m.isNative else { continue }
+            // Keep crisp practical scaling range (>= ~45% of native width)
+            guard m.width >= max(800, Int(Double(nativeW) * 0.45)) else { continue }
+
+            let key = "\(m.width)x\(m.height)_\(m.isHiDPI ? "H" : "N")"
+            if let existing = bestBySize[key] {
+                let curDelta = abs(m.refreshRate - disp.currentRefreshRate)
+                let oldDelta = abs(existing.refreshRate - disp.currentRefreshRate)
+                if curDelta < oldDelta || (abs(curDelta - oldDelta) < 0.1 && m.refreshRate > existing.refreshRate) {
+                    bestBySize[key] = m
+                }
+            } else {
+                bestBySize[key] = m
+            }
+        }
+
+        // Prefer HiDPI over LoDPI if same logical widthxheight exists
+        var dedupByLogical: [String: DisplayResolutionMode] = [:]
+        for m in bestBySize.values {
+            let key = "\(m.width)x\(m.height)"
+            if let existing = dedupByLogical[key] {
+                if m.isHiDPI && !existing.isHiDPI {
+                    dedupByLogical[key] = m
+                }
+            } else {
+                dedupByLogical[key] = m
+            }
+        }
+
+        return dedupByLogical.values.sorted { lhs, rhs in
+            if lhs.width != rhs.width { return lhs.width < rhs.width }
+            return lhs.height < rhs.height
+        }
+    }
+
+    func textZoomPercentage(for mode: DisplayResolutionMode, nativePixelWidth: Int) -> Int {
+        guard mode.width > 0, nativePixelWidth > 0 else { return 100 }
+        return Int((Double(nativePixelWidth) / Double(mode.width) * 100.0).rounded())
+    }
+
+    private func overridePaths(vendorID: Int, productID: Int) -> (dir: String, file: String) {
+        let vHex = String(vendorID, radix: 16)
+        let pHex = String(productID, radix: 16)
+        let dir = "/Library/Displays/Contents/Resources/Overrides/DisplayVendorID-\(vHex)"
+        return (dir, "\(dir)/DisplayProductID-\(pHex)")
+    }
+
+    private func inspectFlexibleHiDPIStatus(vendorID: Int, productID: Int) -> (enabled: Bool, count: Int) {
+        let paths = overridePaths(vendorID: vendorID, productID: productID)
+        guard let data = FileManager.default.contents(atPath: paths.file),
+              let dict = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              let scales = dict["scale-resolutions"] as? [Data] else {
+            return (false, 0)
+        }
+        return (true, scales.count)
+    }
+
+    /// Generates dense 2x HiDPI `scale-resolutions` entries matching the monitor's native aspect ratio
+    /// (supporting 2K 1440p, Ultrawide 1080p/1440p, and 4K displays, just like BetterDisplay / S-Display).
+    private func generateScaleResolutionDataEntries(nativeW: Int, nativeH: Int) -> [Data] {
+        let safeW = max(1280, nativeW)
+        let safeH = max(720, nativeH)
+        let aspect = Double(safeH) / Double(safeW)
+
+        // Generate ~81 to ~121 crisp HiDPI logical widths from 45% up to 100% of native panel width
+        let minLogicalW = max(800, Int((Double(safeW) * 0.45 / 8.0).rounded()) * 8)
+        let maxLogicalW = safeW
+        let stepPx = safeW >= 3400 ? 16 : 16
+
+        var logicalWidths: [Int] = []
+        var w = minLogicalW
+        while w <= maxLogicalW {
+            logicalWidths.append(w)
+            w += stepPx
+        }
+
+        // Guarantee landmark Retina widths are always included cleanly
+        for landmark in [1024, 1280, 1440, 1600, 1680, 1792, 1920, 2048, 2240, 2304, 2560, 2880, 3008, 3200, 3360] {
+            if landmark >= minLogicalW && landmark <= maxLogicalW && !logicalWidths.contains(landmark) {
+                logicalWidths.append(landmark)
+            }
+        }
+        logicalWidths = Array(Set(logicalWidths)).sorted()
+
+        func encodeEntry(width: UInt32, height: UInt32, flags1: UInt32, flags2: UInt32) -> Data {
+            var bytes = Data(capacity: 16)
+            for val in [width, height, flags1, flags2] {
+                var be = val.bigEndian
+                withUnsafeBytes(of: &be) { bytes.append(contentsOf: $0) }
+            }
+            return bytes
+        }
+
+        var entries: [Data] = []
+        for lw in logicalWidths {
+            let lh = max(480, Int((Double(lw) * aspect).rounded() / 2.0) * 2)
+            // Primary Retina HiDPI scale descriptor (2x backing pixels)
+            entries.append(encodeEntry(width: UInt32(lw), height: UInt32(lh), flags1: 0x00000001, flags2: 0x00200000))
+        }
+        return entries
+    }
+
+    func enableFlexibleHiDPI(for disp: DisplayHardwareInfo) {
+        let paths = overridePaths(vendorID: disp.vendorID, productID: disp.productID)
+        let entries = generateScaleResolutionDataEntries(nativeW: disp.nativePixelWidth, nativeH: disp.nativePixelHeight)
+
+        let plistDict: [String: Any] = [
+            "DisplayProductID": disp.productID,
+            "DisplayVendorID": disp.vendorID,
+            "DisplayProductName": "\(disp.name) (Flexible HiDPI)",
+            "scale-resolutions": entries
+        ]
+
+        let tmpURL = FileManager.default.temporaryDirectory.appendingPathComponent("truemac-hidpi-\(disp.productID).plist")
+        guard let outData = try? PropertyListSerialization.data(fromPropertyList: plistDict, format: .xml, options: 0) else {
+            statusMessage = "Không thể tạo cấu hình Flexible HiDPI."
+            return
+        }
+        do {
+            try outData.write(to: tmpURL)
+        } catch {
+            statusMessage = "Không thể ghi tệp tạm Flexible HiDPI."
+            return
+        }
+
+        let cmd = "mkdir -p '\(paths.dir)' && cp '\(tmpURL.path)' '\(paths.file)' && chmod 644 '\(paths.file)'"
+        let escapedCmd = cmd.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+        let appleScript = "do shell script \"\(escapedCmd)\" with administrator privileges"
+        var err: NSDictionary?
+        NSApp.activate(ignoringOtherApps: true)
+        if let script = NSAppleScript(source: appleScript) {
+            script.executeAndReturnError(&err)
+            try? FileManager.default.removeItem(at: tmpURL)
+            if err == nil {
+                refresh()
+                // If an external display is adjustable and another screen exists, quick cycle helps reload overrides cleanly
+                if !disp.isBuiltIn && displays.count > 1 {
+                    statusMessage = "Đã bật Flexible HiDPI (+\(entries.count) kích cỡ Retina). Tắt/bật lại màn hình (BlackOut) hoặc rút cắm cáp để macOS nạp thêm độ phân giải mới!"
+                } else {
+                    statusMessage = "Đã bật Flexible HiDPI (+\(entries.count) kích cỡ Retina). Hãy Sleep/Wake hoặc đăng xuất để macOS nạp toàn bộ độ phân giải mới!"
+                }
+            } else {
+                statusMessage = "Đã hủy cấp quyền Admin cho Flexible HiDPI."
+            }
+        }
+    }
+
+    func disableFlexibleHiDPI(for disp: DisplayHardwareInfo) {
+        let paths = overridePaths(vendorID: disp.vendorID, productID: disp.productID)
+        let cmd = "rm -f '\(paths.file)' && rmdir '\(paths.dir)' 2>/dev/null || true"
+        let escapedCmd = cmd.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+        let appleScript = "do shell script \"\(escapedCmd)\" with administrator privileges"
+        var err: NSDictionary?
+        NSApp.activate(ignoringOtherApps: true)
+        if let script = NSAppleScript(source: appleScript) {
+            script.executeAndReturnError(&err)
+            if err == nil {
+                refresh()
+                statusMessage = "Đã tắt Flexible HiDPI cho \(disp.name). Khởi động lại hoặc Sleep/Wake để trở về mặc định."
+            } else {
+                statusMessage = "Đã hủy cấp quyền Admin."
+            }
+        }
+    }
+
+    // MARK: - True BlackOut (Genuine Signal Disconnect via CGSConfigureDisplayEnabled + Safety Guard)
+
+    func blackOutDisplay(_ display: DisplayHardwareInfo) {
+        var activeCount: UInt32 = 0
+        CGGetActiveDisplayList(0, nil, &activeCount)
+        guard activeCount > 1 else {
+            statusMessage = "Bảo vệ an toàn: Không thể tắt màn hình duy nhất đang hoạt động!"
+            return
+        }
+
+        let record = BlackedOutDisplayInfo(
+            id: display.id,
+            uuid: display.uuid,
+            name: display.name,
+            specSummary: "\(display.currentWidth)×\(display.currentHeight) • \(Int(display.currentRefreshRate.rounded())) Hz",
+            vendorID: display.vendorID,
+            productID: display.productID,
+            turnedOffAt: Date()
+        )
+
+        if SkyLightBridge.setDisplayEnabled(display.id, enabled: false) {
+            blackedOutDisplays.removeAll { $0.id == display.id || $0.uuid == display.uuid }
+            blackedOutDisplays.append(record)
+            if keepBlackOutAfterRestart {
+                savePersistedBlackOut()
+            }
+            statusMessage = "BlackOut: Đã ngắt tín hiệu hoàn toàn \(display.name) (0% tải GPU)."
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+                self?.refresh()
+            }
+        } else {
+            statusMessage = "Không thể ngắt tín hiệu màn hình \(display.name)."
+        }
+    }
+
+    func blackOutDisplayUnderPointer() {
+        var activeCount: UInt32 = 0
+        CGGetActiveDisplayList(0, nil, &activeCount)
+        guard activeCount > 1 else {
+            statusMessage = "Bảo vệ an toàn: Không thể tắt màn hình duy nhất đang hoạt động!"
+            return
+        }
+
+        let mouseLoc = NSEvent.mouseLocation
+        let screenUnderCursor = NSScreen.screens.first(where: { $0.frame.contains(mouseLoc) }) ?? NSScreen.main
+        if let screenID = screenUnderCursor?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID,
+           let target = displays.first(where: { $0.id == screenID }) {
+            blackOutDisplay(target)
+        } else if let ext = displays.first(where: { !$0.isMain && !$0.isBuiltIn }) ?? displays.last {
+            blackOutDisplay(ext)
+        }
+    }
+
+    func restoreBlackedOutDisplay(_ info: BlackedOutDisplayInfo) {
+        var targetID = info.id
+        var ok = SkyLightBridge.setDisplayEnabled(targetID, enabled: true)
+
+        if !ok {
+            var count: UInt32 = 0
+            CGGetOnlineDisplayList(0, nil, &count)
+            if count > 0 {
+                var online = [CGDirectDisplayID](repeating: 0, count: Int(count))
+                CGGetOnlineDisplayList(count, &online, &count)
+                for oid in online where CGDisplayIsActive(oid) == 0 {
+                    let uid = (CFUUIDCreateString(kCFAllocatorDefault, CGDisplayCreateUUIDFromDisplayID(oid).takeRetainedValue()) as String?) ?? ""
+                    if uid == info.uuid || (CGDisplayVendorNumber(oid) == UInt32(info.vendorID) && CGDisplayModelNumber(oid) == UInt32(info.productID)) {
+                        targetID = oid
+                        ok = SkyLightBridge.setDisplayEnabled(oid, enabled: true)
+                        if ok { break }
+                    }
+                }
+            }
+        }
+
+        if ok {
+            blackedOutDisplays.removeAll { $0.id == info.id || $0.uuid == info.uuid }
+            if keepBlackOutAfterRestart {
+                savePersistedBlackOut()
+            }
+            statusMessage = "Đã bật lại tín hiệu màn hình \(info.name)."
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in
+                self?.refresh()
+            }
+        } else {
+            statusMessage = "Không thể đánh thức \(info.name) (kiểm tra kết nối cáp màn hình)."
+        }
+    }
+
+    func dismissBlackedOutRecord(_ info: BlackedOutDisplayInfo) {
+        blackedOutDisplays.removeAll { $0.id == info.id || $0.uuid == info.uuid }
+        if keepBlackOutAfterRestart {
+            savePersistedBlackOut()
+        }
+    }
+
+    func turnAllDisplaysOn() {
+        let saved = blackedOutDisplays
+        for item in saved {
+            _ = SkyLightBridge.setDisplayEnabled(item.id, enabled: true)
+        }
+
+        // Also sweep all online inactive displays just in case ID changed
+        var count: UInt32 = 0
+        CGGetOnlineDisplayList(0, nil, &count)
+        if count > 0 {
+            var online = [CGDirectDisplayID](repeating: 0, count: Int(count))
+            CGGetOnlineDisplayList(count, &online, &count)
+            for oid in online where CGDisplayIsActive(oid) == 0 {
+                _ = SkyLightBridge.setDisplayEnabled(oid, enabled: true)
+            }
+        }
+
+        blackedOutDisplays.removeAll()
+        if keepBlackOutAfterRestart {
+            savePersistedBlackOut()
+        }
+        statusMessage = "Đã bật lại tất cả màn hình!"
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in
+            self?.refresh()
+        }
+    }
+
+    func restoreOnQuitIfNeeded() {
+        guard !keepBlackOutAfterRestart && !blackedOutDisplays.isEmpty else { return }
+        for item in blackedOutDisplays {
+            _ = SkyLightBridge.setDisplayEnabled(item.id, enabled: true)
+        }
+        blackedOutDisplays.removeAll()
+    }
+
+    private func savePersistedBlackOut() {
+        if let data = try? JSONEncoder().encode(blackedOutDisplays) {
+            UserDefaults.standard.set(data, forKey: Self.persistedBlackOutKey)
+        }
+    }
+
+    private func applyPersistedBlackOutOnLaunchIfNeeded() {
+        guard keepBlackOutAfterRestart,
+              let data = UserDefaults.standard.data(forKey: Self.persistedBlackOutKey),
+              let saved = try? JSONDecoder().decode([BlackedOutDisplayInfo].self, from: data),
+              !saved.isEmpty else {
+            return
+        }
+
+        blackedOutDisplays = saved
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+            guard let self = self else { return }
+            for item in saved {
+                var activeCount: UInt32 = 0
+                CGGetActiveDisplayList(0, nil, &activeCount)
+                guard activeCount > 1 else { break }
+                if let match = self.displays.first(where: {
+                    $0.uuid == item.uuid || ($0.vendorID == item.vendorID && $0.productID == item.productID)
+                }) {
+                    _ = SkyLightBridge.setDisplayEnabled(match.id, enabled: false)
+                }
+            }
+            self.refresh()
+        }
+    }
+
+    // MARK: - Global Carbon Hotkeys for BlackOut (⌃⌥⌘B & ⌃⌥⌘0)
+
+    private func setupGlobalBlackOutHotKeys() {
+        var eventSpec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        let selfPtr = Unmanaged.passUnretained(self).toOpaque()
+
+        InstallEventHandler(
+            GetApplicationEventTarget(),
+            { (_, eventRef, userData) -> OSStatus in
+                guard let userData = userData, let eventRef = eventRef else { return noErr }
+                var hkID = EventHotKeyID()
+                let err = GetEventParameter(
+                    eventRef,
+                    EventParamName(kEventParamDirectObject),
+                    EventParamType(typeEventHotKeyID),
+                    nil,
+                    MemoryLayout<EventHotKeyID>.size,
+                    nil,
+                    &hkID
+                )
+                guard err == noErr else { return noErr }
+                let mgr = Unmanaged<DisplayManagerService>.fromOpaque(userData).takeUnretainedValue()
+                let idVal = hkID.id
+                Task { @MainActor in
+                    if idVal == 1 {
+                        mgr.blackOutDisplayUnderPointer()
+                    } else if idVal == 2 {
+                        mgr.turnAllDisplaysOn()
+                    }
+                }
+                return noErr
+            },
+            1,
+            &eventSpec,
+            selfPtr,
+            &hotKeyHandlerRef
+        )
+
+        let modifiers: UInt32 = UInt32(controlKey | optionKey | cmdKey)
+        let sig: OSType = 0x544D_4450 // 'TMDP'
+
+        // Hotkey 1: Ctrl + Opt + Cmd + B -> BlackOut display under pointer
+        let id1 = EventHotKeyID(signature: sig, id: 1)
+        RegisterEventHotKey(UInt32(kVK_ANSI_B), modifiers, id1, GetApplicationEventTarget(), 0, &hotKeyBlackOutRef)
+
+        // Hotkey 2: Ctrl + Opt + Cmd + 0 -> Turn All Displays On
+        let id2 = EventHotKeyID(signature: sig, id: 2)
+        RegisterEventHotKey(UInt32(kVK_ANSI_0), modifiers, id2, GetApplicationEventTarget(), 0, &hotKeyRestoreRef)
     }
 
     // MARK: - Switch ICC Color Profile (ColorSync Public API)
