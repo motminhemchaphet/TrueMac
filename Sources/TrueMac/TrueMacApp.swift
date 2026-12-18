@@ -249,13 +249,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         dockBarController.onToggleDropShelf = { [weak self] in
             guard let self = self else { return }
-            self.dropShelfController.toggle(anchoredAbove: self.dockBarController.panelFrame)
+            self.dropShelfController.toggle(
+                anchoredAbove: self.dockBarController.panelFrame,
+                preferredEdge: self.dockBarController.preferredPopoverEdge
+            )
         }
         dockBarController.onFilesDroppedOnDockBar = { [weak self] urls in
             guard let self = self else { return }
             let added = self.dropShelf.addURLs(urls)
             if added > 0 || !self.dropShelf.items.isEmpty {
-                self.dropShelfController.show(anchoredAbove: self.dockBarController.panelFrame)
+                self.dropShelfController.show(
+                    anchoredAbove: self.dockBarController.panelFrame,
+                    preferredEdge: self.dockBarController.preferredPopoverEdge
+                )
             }
         }
         dockBarController.onFullScreenVisibilityChanged = { [weak self] hidden in
@@ -313,7 +319,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if popover.isShown {
             popover.performClose(nil)
         }
-        popover.show(relativeTo: anchorView.bounds, of: anchorView, preferredEdge: .maxY)
+        popover.show(relativeTo: anchorView.bounds, of: anchorView, preferredEdge: dockBarController.preferredPopoverEdge)
         NSApp.activate(ignoringOtherApps: true)
         popover.contentViewController?.view.window?.makeKey()
     }
@@ -330,7 +336,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if popover.isShown {
             popover.performClose(nil)
         }
-        popover.show(relativeTo: anchorView.bounds, of: anchorView, preferredEdge: .maxY)
+        popover.show(relativeTo: anchorView.bounds, of: anchorView, preferredEdge: dockBarController.preferredPopoverEdge)
         NSApp.activate(ignoringOtherApps: true)
         popover.contentViewController?.view.window?.makeKey()
     }

@@ -96,16 +96,16 @@ final class DropShelfPanelController: NSObject {
         panel?.isVisible ?? false
     }
 
-    func toggle(anchoredAbove dockFrame: NSRect?) {
+    func toggle(anchoredAbove dockFrame: NSRect?, preferredEdge: NSRectEdge = .maxY) {
         pendingAutoCollapseWork?.cancel()
         if isVisible {
             hide()
         } else {
-            show(anchoredAbove: dockFrame)
+            show(anchoredAbove: dockFrame, preferredEdge: preferredEdge)
         }
     }
 
-    func show(anchoredAbove dockFrame: NSRect?) {
+    func show(anchoredAbove dockFrame: NSRect?, preferredEdge: NSRectEdge = .maxY) {
         guard !isFullScreenHidden else { return }
         pendingAutoCollapseWork?.cancel()
         autoOpenedForCurrentDrag = false
@@ -114,7 +114,7 @@ final class DropShelfPanelController: NSObject {
         }
         guard let panel = panel else { return }
         shelf.pruneMissingFiles()
-        resizeToFit(anchorDockFrame: hasUserRepositioned ? nil : dockFrame, nearCursor: nil)
+        resizeToFit(anchorDockFrame: hasUserRepositioned ? nil : dockFrame, nearCursor: nil, preferredEdge: preferredEdge)
         panel.alphaValue = 0.0
         panel.orderFrontRegardless()
         shelf.isShelfVisible = true
@@ -405,7 +405,7 @@ final class DropShelfPanelController: NSObject {
         self.panel = p
     }
 
-    private func resizeToFit(anchorDockFrame: NSRect?, nearCursor cursorPoint: NSPoint?) {
+    private func resizeToFit(anchorDockFrame: NSRect?, nearCursor cursorPoint: NSPoint?, preferredEdge: NSRectEdge = .maxY) {
         guard let panel = panel, let hosting = hostingController else { return }
         hosting.view.layoutSubtreeIfNeeded()
         let fitting = hosting.view.fittingSize
@@ -431,9 +431,23 @@ final class DropShelfPanelController: NSObject {
             let clampedY = min(scr.visibleFrame.maxY - h - 10, max(scr.visibleFrame.minY + 10, preferredY))
             newOrigin = CGPoint(x: clampedX, y: clampedY)
         } else if let anchor = anchorDockFrame, let scr = screen {
-            let desiredX = anchor.midX - w / 2.0
+            let desiredX: CGFloat
+            let desiredY: CGFloat
+            switch preferredEdge {
+            case .maxX:
+                desiredX = anchor.maxX + 8.0
+                desiredY = anchor.midY - h / 2.0
+            case .minX:
+                desiredX = anchor.minX - w - 8.0
+                desiredY = anchor.midY - h / 2.0
+            case .minY:
+                desiredX = anchor.midX - w / 2.0
+                desiredY = anchor.minY - h - 8.0
+            default:
+                desiredX = anchor.midX - w / 2.0
+                desiredY = anchor.maxY + 8.0
+            }
             let clampedX = min(scr.frame.maxX - w - 10, max(scr.frame.minX + 10, desiredX))
-            let desiredY = anchor.maxY + 8.0
             let clampedY = min(scr.visibleFrame.maxY - h - 10, max(scr.frame.minY + 10, desiredY))
             newOrigin = CGPoint(x: clampedX, y: clampedY)
         } else if let scr = screen {
