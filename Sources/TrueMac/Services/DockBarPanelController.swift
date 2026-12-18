@@ -657,8 +657,8 @@ final class DockBarPanelController: NSObject {
     }
 
     /// Measures the exact visual height of the native macOS Dock glass shelf on `screen` (immune to magnification).
-    /// On macOS bottom Dock, `visibleFrame.minY - frame.minY` is `tilesize + 20pt`, which includes ~4.5pt gap below
-    /// the Dock glass shelf and ~4.5pt gap above it -> actual visual glass pill height is `bottomBand - 9pt` (~`tilesize + 11pt`).
+    /// On macOS Sequoia/Tahoe bottom Dock, `visibleFrame.minY - frame.minY` is `tilesize + 20pt`, consisting of
+    /// ~8pt bottom margin below the Dock glass, ~4pt top margin above it, and `tilesize + 8pt` visual pill height.
     private func measuredMacDockHeight(on screen: NSScreen) -> Double {
         CFPreferencesAppSynchronize("com.apple.dock" as CFString)
         let tile = (CFPreferencesCopyAppValue("tilesize" as CFString, "com.apple.dock" as CFString) as? NSNumber)?.doubleValue ?? 0
@@ -666,13 +666,13 @@ final class DockBarPanelController: NSObject {
         let bottomBand = Double(max(0, screen.visibleFrame.minY - screen.frame.minY))
         if bottomBand >= 24.0 {
             if tile >= 14.0 {
-                return min(120.0, max(28.0, min(bottomBand - 8.5, tile + 11.0).rounded()))
+                return min(116.0, max(26.0, min(bottomBand - 12.0, tile + 8.5).rounded()))
             }
-            return min(120.0, max(28.0, (bottomBand - 9.0).rounded()))
+            return min(116.0, max(26.0, (bottomBand - 12.0).rounded()))
         }
-        // Fallback when macOS Dock is auto-hidden or on left/right edge: compute directly from `tilesize`
+        // Fallback when macOS Dock is auto-hidden or on left/right edge
         if tile >= 14.0 {
-            return min(120.0, max(28.0, (tile + 11.0).rounded()))
+            return min(116.0, max(26.0, (tile + 8.5).rounded()))
         }
         return Self.referenceDockBarHeight
     }
@@ -986,10 +986,10 @@ final class DockBarPanelController: NSObject {
         let visFrame = screen.visibleFrame
         let bottomBand = Double(max(0, visFrame.minY - scrFrame.minY))
         let visualGlassHeight = Double(panelH - shadowInset * 2.0)
-        // Center True Mac vertically inside the Dock band (matching macOS Dock's ~4.5pt bottom & top margins)
+        // macOS Dock glass shelf floats ~7.5-9pt above the bottom display edge inside the 20pt reserve band
         let dockBottomMargin: CGFloat = bottomBand >= 24.0
-            ? CGFloat(max(3.5, min(6.0, ((bottomBand - visualGlassHeight) / 2.0))))
-            : 4.5
+            ? CGFloat(max(7.0, min(10.0, ((bottomBand - visualGlassHeight) * 0.65).rounded())))
+            : 8.0
         let defaultBaselineY: CGFloat = scrFrame.minY + dockBottomMargin - shadowInset
 
         var targetOrigin = CGPoint(x: scrFrame.maxX - panelW - 10 + shadowInset, y: defaultBaselineY)
