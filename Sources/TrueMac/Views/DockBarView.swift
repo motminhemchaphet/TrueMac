@@ -713,35 +713,30 @@ private struct DisplayDockPill: View {
                     if showRes {
                         Text("\(display.currentHeight)p")
                             .font(.system(size: 9.5 * scale, weight: .bold, design: .monospaced))
-                            .foregroundStyle(primaryText)
+                            .foregroundStyle(display.isCurrentHiDPI ? (isLight ? Color.blue : Color.cyan) : primaryText)
                             .lineLimit(1)
-                        if display.isCurrentHiDPI {
-                            Text("HiDPI")
-                                .font(.system(size: 6.8 * scale, weight: .heavy))
-                                .padding(.horizontal, 3 * scale)
-                                .background(Color.cyan.opacity(isLight ? 0.22 : 0.28), in: RoundedRectangle(cornerRadius: 3 * scale))
-                                .foregroundStyle(isLight ? .blue : .cyan)
-                        }
                     }
                     if showRefresh {
                         Text("\(Int(display.currentRefreshRate.rounded()))Hz")
-                            .font(.system(size: 9 * scale, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(primaryText.opacity(0.90))
-                    }
-                    if showColorBit {
-                        Text("\(display.activePixelEncoding) \(display.activeBitDepth)b")
-                            .font(.system(size: 7.5 * scale, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(secondaryText)
+                            .font(.system(size: 8.5 * scale, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(showRes ? secondaryText : primaryText)
                             .lineLimit(1)
                     }
-                    if showProfile {
-                        Text(display.activeICCProfileName)
-                            .font(.system(size: 7.5 * scale, weight: .medium))
-                            .foregroundStyle(secondaryText)
-                            .lineLimit(1)
+                    if !showRes && !showRefresh {
+                        if showColorBit {
+                            Text("\(display.activePixelEncoding) \(display.activeBitDepth)b")
+                                .font(.system(size: 8 * scale, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(primaryText)
+                                .lineLimit(1)
+                        } else if showProfile {
+                            Text(display.activeICCProfileName)
+                                .font(.system(size: 8 * scale, weight: .medium))
+                                .foregroundStyle(primaryText)
+                                .lineLimit(1)
+                        }
                     }
                 }
-                .frame(width: 42 * scale)
+                .frame(width: 40 * scale)
             } else {
                 VStack(alignment: .leading, spacing: 1 * scale) {
                     if showRes || showRefresh {
@@ -935,21 +930,12 @@ private struct DockDigitalClockWidget: View {
             TimelineView(.periodic(from: .now, by: showSeconds ? 1.0 : 15.0)) { context in
                 let now = context.date
                 if isVertical {
-                    VStack(alignment: .center, spacing: 0) {
-                        Text(showSeconds ? ClockFormatters.hms.string(from: now) : ClockFormatters.hm.string(from: now))
-                            .font(.system(size: (showSeconds ? 9.5 : 11.5) * scale, weight: .bold, design: .rounded).monospacedDigit())
-                            .foregroundStyle(primaryText)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
-                        if showDate {
-                            Text(formatDateVN(now))
-                                .font(.system(size: 7.5 * scale, weight: .semibold).monospacedDigit())
-                                .foregroundStyle(secondaryText)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.75)
-                        }
-                    }
-                    .frame(width: 42 * scale)
+                    Text(showSeconds ? ClockFormatters.hms.string(from: now) : ClockFormatters.hm.string(from: now))
+                        .font(.system(size: (showSeconds ? 9.5 : 12.5) * scale, weight: .bold, design: .rounded).monospacedDigit())
+                        .foregroundStyle(primaryText)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                        .frame(width: 40 * scale)
                 } else {
                     VStack(alignment: .trailing, spacing: -1) {
                         Text(showSeconds ? ClockFormatters.hms.string(from: now) : ClockFormatters.hm.string(from: now))
