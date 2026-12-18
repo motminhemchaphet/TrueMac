@@ -286,6 +286,8 @@ final class ProcessMonitorService: ObservableObject {
                             for entry in appUsage {
                                 if let ns = (entry["accumulatedGPUTime"] as? NSNumber)?.uint64Value {
                                     sumNs &+= ns
+                                } else if let ns = (entry["gpuCoreTime"] as? NSNumber)?.uint64Value {
+                                    sumNs &+= ns
                                 }
                             }
                         }

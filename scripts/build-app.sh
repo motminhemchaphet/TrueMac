@@ -2,19 +2,23 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-BUILD_DIR="$ROOT_DIR/.build/release"
 APP_DIR="$ROOT_DIR/dist/TrueMac.app"
 
-echo "🔨 Building TrueMac & truemac-smc-helper (release)..."
+echo "🔨 Building TrueMac & truemac-smc-helper (arm64 + x86_64 Universal via lipo)..."
 cd "$ROOT_DIR"
-swift build -c release
 
-echo "📦 Packaging $APP_DIR..."
+swift build -c release --arch arm64
+ARM_BIN_DIR="$(swift build -c release --arch arm64 --show-bin-path)"
+
+swift build -c release --arch x86_64
+X86_BIN_DIR="$(swift build -c release --arch x86_64 --show-bin-path)"
+
+echo "📦 Packaging Universal $APP_DIR..."
 rm -rf "$APP_DIR"
 mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 
-cp "$BUILD_DIR/TrueMac" "$APP_DIR/Contents/MacOS/TrueMac"
-cp "$BUILD_DIR/truemac-smc-helper" "$APP_DIR/Contents/MacOS/truemac-smc-helper"
+lipo -create "$ARM_BIN_DIR/TrueMac" "$X86_BIN_DIR/TrueMac" -output "$APP_DIR/Contents/MacOS/TrueMac"
+lipo -create "$ARM_BIN_DIR/truemac-smc-helper" "$X86_BIN_DIR/truemac-smc-helper" -output "$APP_DIR/Contents/MacOS/truemac-smc-helper"
 cp "$ROOT_DIR/Resources/Info.plist" "$APP_DIR/Contents/Info.plist"
 if [ -f "$ROOT_DIR/Resources/AppIcon.icns" ]; then
     cp "$ROOT_DIR/Resources/AppIcon.icns" "$APP_DIR/Contents/Resources/AppIcon.icns"

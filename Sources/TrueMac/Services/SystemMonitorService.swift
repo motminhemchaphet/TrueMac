@@ -198,6 +198,8 @@ final class SystemMonitorService: ObservableObject {
 
             if let dev = (perf["Device Utilization %"] as? NSNumber)?.doubleValue {
                 maxDeviceUtil = max(maxDeviceUtil, dev)
+            } else if let dev = (perf["GPU Activity(%)"] as? NSNumber)?.doubleValue {
+                maxDeviceUtil = max(maxDeviceUtil, dev)
             } else if let dev = (perf["GPU Core Utilization"] as? NSNumber)?.doubleValue {
                 maxDeviceUtil = max(maxDeviceUtil, dev / 10_000_000.0)
             }
