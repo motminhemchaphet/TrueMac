@@ -7,6 +7,7 @@ enum StorageToolMode: String, CaseIterable, Identifiable {
     case largeFiles = "File lớn"
     case duplicates = "Trùng lặp"
     case speedTest = "Tốc độ"
+    case uninstaller = "Gỡ App"
 
     var id: String { rawValue }
     var icon: String {
@@ -15,8 +16,41 @@ enum StorageToolMode: String, CaseIterable, Identifiable {
         case .largeFiles: return "doc.badge.arrow.up"
         case .duplicates: return "doc.on.doc"
         case .speedTest: return "speedometer"
+        case .uninstaller: return "xmark.app.fill"
         }
     }
+}
+
+struct InstalledAppEntry: Identifiable, Hashable, Sendable {
+    var id: String { url.path }
+    let url: URL
+    let name: String
+    let bundleID: String
+    let version: String
+    let appSizeBytes: Int64
+}
+
+enum AppLeftoverCategory: String, CaseIterable, Identifiable, Sendable {
+    case appBundle = "Ứng dụng (.app)"
+    case appSupport = "Application Support"
+    case caches = "Caches"
+    case preferences = "Preferences"
+    case containers = "Containers"
+    case savedState = "Saved State"
+    case logs = "Logs"
+    case launchAgents = "LaunchAgents"
+    case other = "Tệp liên quan khác"
+
+    var id: String { rawValue }
+}
+
+struct AppLeftoverItem: Identifiable, Sendable {
+    let id: UUID
+    let category: AppLeftoverCategory
+    let name: String
+    let url: URL
+    let sizeBytes: Int64
+    var isSelected: Bool
 }
 
 enum JunkCategoryKind: String, CaseIterable, Identifiable, Sendable {
@@ -145,6 +179,16 @@ final class StorageCleanerService: ObservableObject {
     @Published var duplicateCustomFolder: URL? = nil
     @Published var duplicateMinSizeKB: Int = 1024 // 1 MB default for instant results
 
+    // App Uninstaller state (AppCleaner style)
+    @Published var installedApps: [InstalledAppEntry] = []
+    @Published var isLoadingApps: Bool = false
+    @Published var hasLoadedApps: Bool = false
+    @Published var selectedUninstallApp: InstalledAppEntry? = nil
+    @Published var leftoverItems: [AppLeftoverItem] = []
+    @Published var isScanningLeftovers: Bool = false
+    @Published var isUninstallingApp: Bool = false
+    @Published var isTargetedForAppDrop: Bool = false
+
     // Last action feedback
     @Published var lastActionMessage: String = ""
     @Published var lastActionIsError: Bool = false
@@ -154,6 +198,7 @@ final class StorageCleanerService: ObservableObject {
     private var junkTask: Task<Void, Never>?
     private var largeTask: Task<Void, Never>?
     private var duplicateTask: Task<Void, Never>?
+    private var uninstallerScanTask: Task<Void, Never>?
 
     static func formatBytes(_ bytes: Int64) -> String {
         ByteCountFormatter.string(fromByteCount: max(0, bytes), countStyle: .file)
@@ -195,6 +240,14 @@ final class StorageCleanerService: ObservableObject {
 
     var selectedDuplicateCount: Int {
         duplicateGroups.flatMap(\.files).filter(\.isSelected).count
+    }
+
+    var selectedLeftoverBytes: Int64 {
+        leftoverItems.filter(\.isSelected).reduce(0) { $0 + $1.sizeBytes }
+    }
+
+    var selectedLeftoverCount: Int {
+        leftoverItems.filter(\.isSelected).count
     }
 
     // MARK: - Cancel Active Tasks
@@ -924,5 +977,357 @@ final class StorageCleanerService: ObservableObject {
             hasher.update(data: data)
         }
         return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+
+    // MARK: - 4. Deep App Uninstaller (AppCleaner-Grade Leftover Scanner)
+
+    func loadInstalledApps(force: Bool = false) {
+        if isLoadingApps || (hasLoadedApps && !force) { return }
+        isLoadingApps = true
+
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let apps = Self.scanInstalledAppsSync()
+            await MainActor.run { [weak self] in
+                guard let self = self else { return }
+                self.installedApps = apps
+                self.isLoadingApps = false
+                self.hasLoadedApps = true
+            }
+        }
+    }
+
+    func pickAppToUninstall() {
+        let panel = NSOpenPanel()
+        panel.title = "Chọn ứng dụng (.app) muốn gỡ sạch"
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.treatsFilePackagesAsDirectories = false
+        NSApp.activate(ignoringOtherApps: true)
+        if panel.runModal() == .OK, let url = panel.url, url.pathExtension.lowercased() == "app" {
+            inspectDroppedOrSelectedApp(at: url)
+        }
+    }
+
+    func inspectDroppedOrSelectedApp(at rawURL: URL) {
+        let url = rawURL.standardizedFileURL
+        guard url.pathExtension.lowercased() == "app",
+              FileManager.default.fileExists(atPath: url.path) else {
+            lastActionMessage = "Vui lòng chọn hoặc kéo thả một tệp ứng dụng (.app) hợp lệ."
+            lastActionIsError = true
+            return
+        }
+        if url.path.hasPrefix("/System/Applications") || url.path.hasPrefix("/System/Library") {
+            lastActionMessage = "Không thể gỡ bỏ ứng dụng hệ thống của macOS."
+            lastActionIsError = true
+            return
+        }
+        if let entry = Self.buildInstalledAppEntry(at: url, computeSize: true) {
+            if !installedApps.contains(where: { $0.url.path == entry.url.path }) {
+                installedApps.insert(entry, at: 0)
+            }
+            selectAppForUninstall(entry)
+        }
+    }
+
+    func selectAppForUninstall(_ app: InstalledAppEntry) {
+        uninstallerScanTask?.cancel()
+        selectedUninstallApp = app
+        leftoverItems = []
+        isScanningLeftovers = true
+        lastActionMessage = ""
+
+        uninstallerScanTask = Task.detached(priority: .userInitiated) { [weak self] in
+            let items = Self.scanAppLeftoversSync(for: app)
+            guard !Task.isCancelled else { return }
+            await MainActor.run { [weak self] in
+                guard let self = self else { return }
+                self.leftoverItems = items
+                self.isScanningLeftovers = false
+            }
+        }
+    }
+
+    func toggleLeftoverItem(_ id: UUID) {
+        if let idx = leftoverItems.firstIndex(where: { $0.id == id }) {
+            leftoverItems[idx].isSelected.toggle()
+        }
+    }
+
+    func isAppCurrentlyRunning(_ app: InstalledAppEntry) -> Bool {
+        guard !app.bundleID.isEmpty else { return false }
+        return !NSRunningApplication.runningApplications(withBundleIdentifier: app.bundleID).isEmpty
+    }
+
+    func uninstallSelectedApp() {
+        guard let app = selectedUninstallApp else { return }
+        let targets = leftoverItems.filter(\.isSelected)
+        guard !targets.isEmpty, !isUninstallingApp else { return }
+
+        if app.bundleID == Bundle.main.bundleIdentifier {
+            lastActionMessage = "Không thể tự gỡ bỏ True Mac khi ứng dụng đang chạy."
+            lastActionIsError = true
+            return
+        }
+
+        isUninstallingApp = true
+        lastActionMessage = ""
+        lastActionIsError = false
+
+        // Terminate running instances of the target app cleanly first
+        if !app.bundleID.isEmpty {
+            let running = NSRunningApplication.runningApplications(withBundleIdentifier: app.bundleID)
+            for inst in running {
+                if !inst.terminate() {
+                    _ = inst.forceTerminate()
+                }
+            }
+        }
+
+        Task.detached(priority: .userInitiated) { [weak self] in
+            if !app.bundleID.isEmpty {
+                try? await Task.sleep(nanoseconds: 250_000_000)
+            }
+            let fm = FileManager.default
+            var freedBytes: Int64 = 0
+            var removedIDs = Set<UUID>()
+            var protectedURLs: [(UUID, URL, Int64)] = []
+            var failedCount = 0
+
+            for item in targets {
+                guard fm.fileExists(atPath: item.url.path) else {
+                    removedIDs.insert(item.id)
+                    continue
+                }
+                do {
+                    try fm.trashItem(at: item.url, resultingItemURL: nil)
+                    removedIDs.insert(item.id)
+                    freedBytes += item.sizeBytes
+                } catch {
+                    if item.category == .appBundle || item.url.path.hasPrefix("/Applications/") {
+                        protectedURLs.append((item.id, item.url, item.sizeBytes))
+                    } else {
+                        failedCount += 1
+                    }
+                }
+            }
+
+            // If /Applications/<App>.app is root-owned, move to user Trash via AppleScript admin prompt
+            if !protectedURLs.isEmpty {
+                let trashPath = fm.homeDirectoryForCurrentUser.appendingPathComponent(".Trash").path
+                var cmds: [String] = []
+                for (_, u, _) in protectedURLs {
+                    let src = u.path.replacingOccurrences(of: "'", with: "'\\''")
+                    let baseName = u.deletingPathExtension().lastPathComponent
+                    let ext = u.pathExtension
+                    let ts = Int(Date().timeIntervalSince1970)
+                    let dstName = ext.isEmpty ? "\(baseName)-\(ts)" : "\(baseName)-\(ts).\(ext)"
+                    let dst = "\(trashPath)/\(dstName)".replacingOccurrences(of: "'", with: "'\\''")
+                    cmds.append("mv '\(src)' '\(dst)'")
+                }
+                let joined = cmds.joined(separator: " && ")
+                let escaped = joined.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+                let appleScript = "do shell script \"\(escaped)\" with administrator privileges"
+                let ok = await MainActor.run { () -> Bool in
+                    NSApp.activate(ignoringOtherApps: true)
+                    var err: NSDictionary?
+                    if let script = NSAppleScript(source: appleScript) {
+                        script.executeAndReturnError(&err)
+                        return err == nil
+                    }
+                    return false
+                }
+                if ok {
+                    for (id, _, sz) in protectedURLs {
+                        removedIDs.insert(id)
+                        freedBytes += sz
+                    }
+                } else {
+                    failedCount += protectedURLs.count
+                }
+            }
+
+            await MainActor.run { [weak self] in
+                guard let self = self else { return }
+                self.isUninstallingApp = false
+                let removedAllApp = removedIDs.contains(where: { id in
+                    self.leftoverItems.first(where: { $0.id == id })?.category == .appBundle
+                })
+                self.leftoverItems.removeAll { removedIDs.contains($0.id) }
+                if removedAllApp {
+                    self.installedApps.removeAll { $0.url.path == app.url.path }
+                    self.selectedUninstallApp = nil
+                }
+                if freedBytes > 0 || !removedIDs.isEmpty {
+                    let extra = failedCount > 0 ? " (\(failedCount) mục không đủ quyền)" : ""
+                    self.lastActionMessage = "Đã gỡ sạch \(app.name) (\(removedIDs.count) mục vào Thùng rác — giải phóng \(Self.formatBytes(freedBytes)))\(extra)"
+                    self.lastActionIsError = false
+                    self.onDiskSpaceChanged?()
+                } else {
+                    self.lastActionMessage = "Không thể gỡ bỏ \(app.name) (\(failedCount) mục lỗi quyền)."
+                    self.lastActionIsError = true
+                }
+            }
+        }
+    }
+
+    private nonisolated static func buildInstalledAppEntry(at url: URL, computeSize: Bool) -> InstalledAppEntry? {
+        let bundle = Bundle(url: url)
+        let info = bundle?.infoDictionary
+        let displayName = (info?["CFBundleDisplayName"] as? String)
+            ?? (info?["CFBundleName"] as? String)
+            ?? url.deletingPathExtension().lastPathComponent
+        let bundleID = bundle?.bundleIdentifier ?? ""
+        let version = (info?["CFBundleShortVersionString"] as? String) ?? ""
+        let size = computeSize ? directoryOrFileSize(at: url) : 0
+        return InstalledAppEntry(
+            url: url,
+            name: displayName,
+            bundleID: bundleID,
+            version: version,
+            appSizeBytes: size
+        )
+    }
+
+    private nonisolated static func scanInstalledAppsSync() -> [InstalledAppEntry] {
+        let fm = FileManager.default
+        let home = fm.homeDirectoryForCurrentUser
+        let roots: [URL] = [
+            URL(fileURLWithPath: "/Applications"),
+            home.appendingPathComponent("Applications")
+        ]
+
+        var entries: [InstalledAppEntry] = []
+        var seenPaths = Set<String>()
+        let selfPath = Bundle.main.bundleURL.standardizedFileURL.path
+
+        func inspectDir(_ dir: URL, depth: Int) {
+            guard let children = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]) else {
+                return
+            }
+            for child in children {
+                let std = child.standardizedFileURL
+                if std.pathExtension.lowercased() == "app" {
+                    guard std.path != selfPath, !seenPaths.contains(std.path) else { continue }
+                    seenPaths.insert(std.path)
+                    if let entry = buildInstalledAppEntry(at: std, computeSize: false) {
+                        // Never list Apple system apps
+                        if entry.bundleID.hasPrefix("com.apple.") && !std.path.hasPrefix(home.path) {
+                            continue
+                        }
+                        entries.append(entry)
+                    }
+                } else if depth == 0 {
+                    var isDir: ObjCBool = false
+                    if fm.fileExists(atPath: std.path, isDirectory: &isDir), isDir.boolValue {
+                        inspectDir(std, depth: 1)
+                    }
+                }
+            }
+        }
+
+        for r in roots {
+            inspectDir(r, depth: 0)
+        }
+
+        return entries.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    private nonisolated static func scanAppLeftoversSync(for app: InstalledAppEntry) -> [AppLeftoverItem] {
+        let fm = FileManager.default
+        let home = fm.homeDirectoryForCurrentUser
+        let lib = home.appendingPathComponent("Library")
+        var items: [AppLeftoverItem] = []
+        var seen = Set<String>()
+
+        func appendIfExists(_ url: URL, category: AppLeftoverCategory) {
+            let std = url.standardizedFileURL
+            guard fm.fileExists(atPath: std.path), !seen.contains(std.path) else { return }
+            seen.insert(std.path)
+            let sz = directoryOrFileSize(at: std)
+            items.append(AppLeftoverItem(
+                id: UUID(),
+                category: category,
+                name: std.lastPathComponent,
+                url: std,
+                sizeBytes: sz,
+                isSelected: true
+            ))
+        }
+
+        // 1. Main .app bundle
+        appendIfExists(app.url, category: .appBundle)
+
+        let rawBundleID = app.bundleID.trimmingCharacters(in: .whitespacesAndNewlines)
+        let bundleLower = rawBundleID.lowercased()
+        let appName = app.url.deletingPathExtension().lastPathComponent
+        let cleanName = app.name.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        // Exact token matching for safely identifying leftover folders & plists
+        func matchesToken(_ folderName: String, allowAppName: Bool) -> Bool {
+            let lower = folderName.lowercased()
+            if !bundleLower.isEmpty && bundleLower.count >= 5 {
+                if lower == bundleLower || lower.hasPrefix(bundleLower + ".") || lower.hasPrefix(bundleLower + "-") || lower.contains("." + bundleLower) || lower.contains(bundleLower) {
+                    return true
+                }
+            }
+            if allowAppName {
+                let candidates = [appName, cleanName].filter { $0.count >= 3 }
+                for cand in candidates {
+                    let cl = cand.lowercased()
+                    if lower == cl || lower == cl + ".plist" {
+                        return true
+                    }
+                }
+            }
+            return false
+        }
+
+        let searchDirs: [(URL, AppLeftoverCategory, Bool)] = [
+            (lib.appendingPathComponent("Application Support"), .appSupport, true),
+            (lib.appendingPathComponent("Caches"), .caches, true),
+            (lib.appendingPathComponent("Preferences"), .preferences, false),
+            (lib.appendingPathComponent("Preferences/ByHost"), .preferences, false),
+            (lib.appendingPathComponent("Containers"), .containers, false),
+            (lib.appendingPathComponent("Group Containers"), .containers, false),
+            (lib.appendingPathComponent("Application Scripts"), .containers, false),
+            (lib.appendingPathComponent("Saved Application State"), .savedState, false),
+            (lib.appendingPathComponent("Logs"), .logs, true),
+            (lib.appendingPathComponent("LaunchAgents"), .launchAgents, false),
+            (lib.appendingPathComponent("HTTPStorages"), .other, false),
+            (lib.appendingPathComponent("WebKit"), .other, false),
+            (lib.appendingPathComponent("Cookies"), .other, false)
+        ]
+
+        for (dirURL, category, allowAppName) in searchDirs {
+            guard let children = try? fm.contentsOfDirectory(at: dirURL, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) else {
+                continue
+            }
+            for child in children {
+                let name = child.lastPathComponent
+                if name == "com.truemac.app" { continue }
+                if matchesToken(name, allowAppName: allowAppName) {
+                    appendIfExists(child, category: category)
+                }
+            }
+        }
+
+        // Also match ~/Library/Logs/DiagnosticReports/<AppName>*
+        let diagDir = lib.appendingPathComponent("Logs/DiagnosticReports")
+        if let diags = try? fm.contentsOfDirectory(at: diagDir, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]),
+           appName.count >= 4 {
+            for d in diags where d.lastPathComponent.lowercased().hasPrefix(appName.lowercased()) {
+                appendIfExists(d, category: .logs)
+            }
+        }
+
+        items.sort { lhs, rhs in
+            if (lhs.category == .appBundle) != (rhs.category == .appBundle) {
+                return lhs.category == .appBundle
+            }
+            return lhs.sizeBytes > rhs.sizeBytes
+        }
+        return items
     }
 }

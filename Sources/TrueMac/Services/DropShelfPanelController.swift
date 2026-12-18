@@ -52,7 +52,25 @@ final class DropShelfPanelController: NSObject {
     private var panel: DropShelfPanel?
     private var hostingController: NSHostingController<DropShelfView>?
     private var hasUserRepositioned: Bool = false
+    private var isProgrammaticFrameUpdate: Bool = false
     private var wasVisibleBeforeFullScreen: Bool = false
+    private var isFullScreenHidden: Bool = false
+
+    // Drag-to-auto-reveal state (Dropover / Yoink gesture & edge detection)
+    nonisolated(unsafe) private var mouseDownMonitor: Any?
+    nonisolated(unsafe) private var mouseUpMonitor: Any?
+    nonisolated(unsafe) private var dragPollTimer: Timer?
+    private var pendingAutoCollapseWork: DispatchWorkItem?
+    private var dockFrameProvider: () -> NSRect? = { nil }
+    private var isTrackingMouseDrag: Bool = false
+    private var dragStartTime: CFAbsoluteTime = 0
+    private var initialDragPBChangeCount: Int = 0
+    private var lastSamplePoint: NSPoint = .zero
+    private var lastDXSign: Int = 0
+    private var lastDYSign: Int = 0
+    private var shakeReversalTimes: [CFAbsoluteTime] = []
+    private var autoOpenedForCurrentDrag: Bool = false
+    private var itemsCountAtAutoOpen: Int = 0
 
     private let shelf: DropShelfService
     private let settings: AppSettings
@@ -61,6 +79,17 @@ final class DropShelfPanelController: NSObject {
         self.shelf = shelf
         self.settings = settings
         super.init()
+
+        shelf.onExternalDragOutFinished = { [weak self] op in
+            guard let self = self, op != [], self.settings.dropShelfAutoCollapseAfterDrag else { return }
+            self.scheduleAutoCollapse(delay: self.shelf.items.isEmpty ? 0.35 : 1.1)
+        }
+    }
+
+    deinit {
+        dragPollTimer?.invalidate()
+        if let m = mouseDownMonitor { NSEvent.removeMonitor(m) }
+        if let m = mouseUpMonitor { NSEvent.removeMonitor(m) }
     }
 
     var isVisible: Bool {
@@ -68,6 +97,7 @@ final class DropShelfPanelController: NSObject {
     }
 
     func toggle(anchoredAbove dockFrame: NSRect?) {
+        pendingAutoCollapseWork?.cancel()
         if isVisible {
             hide()
         } else {
@@ -76,12 +106,15 @@ final class DropShelfPanelController: NSObject {
     }
 
     func show(anchoredAbove dockFrame: NSRect?) {
+        guard !isFullScreenHidden else { return }
+        pendingAutoCollapseWork?.cancel()
+        autoOpenedForCurrentDrag = false
         if panel == nil {
             createPanel()
         }
         guard let panel = panel else { return }
         shelf.pruneMissingFiles()
-        resizeToFit(anchorDockFrame: hasUserRepositioned ? nil : dockFrame)
+        resizeToFit(anchorDockFrame: hasUserRepositioned ? nil : dockFrame, nearCursor: nil)
         panel.alphaValue = 0.0
         panel.orderFrontRegardless()
         shelf.isShelfVisible = true
@@ -92,7 +125,30 @@ final class DropShelfPanelController: NSObject {
         }
     }
 
+    func showNearCursorForDrag(_ cursorPoint: NSPoint) {
+        guard !isFullScreenHidden else { return }
+        pendingAutoCollapseWork?.cancel()
+        if panel == nil {
+            createPanel()
+        }
+        guard let panel = panel else { return }
+        shelf.pruneMissingFiles()
+        resizeToFit(anchorDockFrame: nil, nearCursor: cursorPoint)
+        if !panel.isVisible {
+            panel.alphaValue = 0.0
+            panel.orderFrontRegardless()
+            shelf.isShelfVisible = true
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.16
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                panel.animator().alphaValue = 1.0
+            }
+        }
+    }
+
     func hide() {
+        pendingAutoCollapseWork?.cancel()
+        autoOpenedForCurrentDrag = false
         guard let panel = panel else { return }
         shelf.isShelfVisible = false
         panel.orderOut(nil)
@@ -101,11 +157,12 @@ final class DropShelfPanelController: NSObject {
     func refreshSizeIfVisible() {
         guard isVisible else { return }
         DispatchQueue.main.async { [weak self] in
-            self?.resizeToFit(anchorDockFrame: nil)
+            self?.resizeToFit(anchorDockFrame: nil, nearCursor: nil)
         }
     }
 
     func setHiddenForFullScreen(_ hidden: Bool) {
+        isFullScreenHidden = hidden
         if hidden {
             wasVisibleBeforeFullScreen = isVisible
             if isVisible {
@@ -115,6 +172,176 @@ final class DropShelfPanelController: NSObject {
             wasVisibleBeforeFullScreen = false
             panel?.orderFrontRegardless()
         }
+    }
+
+    // MARK: - Dropover / Yoink Style Global File-Drag Auto-Reveal & Auto-Collapse
+
+    func startDragAutoRevealMonitor(dockFrameProvider: @escaping () -> NSRect?) {
+        self.dockFrameProvider = dockFrameProvider
+
+        mouseDownMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.beginPotentialDragWatch()
+            }
+        }
+
+        mouseUpMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.finishDragWatch()
+            }
+        }
+    }
+
+    private func beginPotentialDragWatch() {
+        guard settings.dropShelfAutoRevealOnDrag, !isFullScreenHidden, !shelf.isInternalDragOutActive else {
+            return
+        }
+        dragPollTimer?.invalidate()
+        isTrackingMouseDrag = true
+        dragStartTime = CFAbsoluteTimeGetCurrent()
+        initialDragPBChangeCount = NSPasteboard(name: .drag).changeCount
+        lastSamplePoint = NSEvent.mouseLocation
+        lastDXSign = 0
+        lastDYSign = 0
+        shakeReversalTimes.removeAll(keepingCapacity: true)
+        autoOpenedForCurrentDrag = false
+        itemsCountAtAutoOpen = shelf.items.count
+
+        let timer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.pollActiveDrag()
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        dragPollTimer = timer
+    }
+
+    private func pollActiveDrag() {
+        guard isTrackingMouseDrag else {
+            dragPollTimer?.invalidate()
+            dragPollTimer = nil
+            return
+        }
+
+        // If mouse button is no longer held, end drag watch cleanly
+        if (NSEvent.pressedMouseButtons & 1) == 0 {
+            finishDragWatch()
+            return
+        }
+
+        guard settings.dropShelfAutoRevealOnDrag, !isFullScreenHidden, !shelf.isInternalDragOutActive else {
+            return
+        }
+
+        // If already visible (manually or auto-opened), stop searching until drop finishes
+        if isVisible {
+            return
+        }
+
+        let dragPB = NSPasteboard(name: .drag)
+        let pbChanged = (dragPB.changeCount != initialDragPBChangeCount)
+        guard pbChanged,
+              dragPB.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) else {
+            // Update baseline point while waiting for Finder drag session to populate drag pasteboard
+            lastSamplePoint = NSEvent.mouseLocation
+            return
+        }
+
+        let now = CFAbsoluteTimeGetCurrent()
+        let pt = NSEvent.mouseLocation
+        let dx = pt.x - lastSamplePoint.x
+        let dy = pt.y - lastSamplePoint.y
+
+        // 1. Shake Gesture Detection (Dropover style): 3 rapid direction reversals within 0.65s
+        var didTrigger = false
+        if abs(dx) >= 12.0 {
+            let sign = dx > 0 ? 1 : -1
+            if lastDXSign != 0 && sign != lastDXSign {
+                shakeReversalTimes.append(now)
+            }
+            lastDXSign = sign
+            lastSamplePoint.x = pt.x
+        }
+        if abs(dy) >= 12.0 {
+            let sign = dy > 0 ? 1 : -1
+            if lastDYSign != 0 && sign != lastDYSign {
+                shakeReversalTimes.append(now)
+            }
+            lastDYSign = sign
+            lastSamplePoint.y = pt.y
+        }
+        shakeReversalTimes.removeAll { now - $0 > 0.65 }
+        if shakeReversalTimes.count >= 3 {
+            didTrigger = true
+        }
+
+        // 2. Screen Edge or Dock Proximity Detection (Yoink style): cursor near left/right edge or Dock Bar
+        if !didTrigger && (now - dragStartTime) >= 0.16 {
+            if let scr = NSScreen.screens.first(where: { $0.frame.contains(pt) }) ?? NSScreen.main {
+                let nearLeftEdge = (pt.x <= scr.frame.minX + 12.0)
+                let nearRightEdge = (pt.x >= scr.frame.maxX - 12.0)
+                if nearLeftEdge || nearRightEdge {
+                    didTrigger = true
+                }
+            }
+            if !didTrigger, let dockRect = dockFrameProvider(), dockRect.insetBy(dx: -20, dy: -20).contains(pt) {
+                didTrigger = true
+            }
+        }
+
+        if didTrigger {
+            autoOpenedForCurrentDrag = true
+            itemsCountAtAutoOpen = shelf.items.count
+            showNearCursorForDrag(pt)
+        }
+    }
+
+    private func finishDragWatch() {
+        dragPollTimer?.invalidate()
+        dragPollTimer = nil
+        guard isTrackingMouseDrag else { return }
+        isTrackingMouseDrag = false
+
+        guard autoOpenedForCurrentDrag else { return }
+
+        // Slight delay so performDragOperation completes before we inspect item count
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
+            guard let self = self else { return }
+            let droppedFiles = self.shelf.items.count > self.itemsCountAtAutoOpen
+            if !droppedFiles && !self.shelf.isDragHoveringShelf {
+                // User dragged away without dropping -> collapse right away
+                self.scheduleAutoCollapse(delay: 0.20)
+            } else if droppedFiles && self.settings.dropShelfAutoCollapseAfterDrag {
+                // User dropped files -> show confirmation briefly, then tuck away cleanly if cursor left shelf
+                self.scheduleAutoCollapse(delay: 1.45)
+            }
+        }
+    }
+
+    private func scheduleAutoCollapse(delay: TimeInterval) {
+        pendingAutoCollapseWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self = self, let panel = self.panel, panel.isVisible else { return }
+            // Keep open if user is currently hovering/interacting inside the shelf panel
+            if panel.frame.insetBy(dx: -6, dy: -6).contains(NSEvent.mouseLocation) || self.shelf.isInternalDragOutActive {
+                return
+            }
+            NSAnimationContext.runAnimationGroup({ ctx in
+                ctx.duration = 0.20
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                panel.animator().alphaValue = 0.0
+            }, completionHandler: { [weak self] in
+                Task { @MainActor [weak self] in
+                    guard let self = self else { return }
+                    self.shelf.isShelfVisible = false
+                    self.panel?.orderOut(nil)
+                    self.panel?.alphaValue = 1.0
+                    self.autoOpenedForCurrentDrag = false
+                }
+            })
+        }
+        pendingAutoCollapseWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
     private func createPanel() {
@@ -154,8 +381,11 @@ final class DropShelfPanelController: NSObject {
         p.onFilesDropped = { [weak self] urls in
             Task { @MainActor [weak self] in
                 guard let self = self else { return }
-                _ = self.shelf.addURLs(urls)
+                let added = self.shelf.addURLs(urls)
                 self.refreshSizeIfVisible()
+                if added > 0 && self.autoOpenedForCurrentDrag && self.settings.dropShelfAutoCollapseAfterDrag {
+                    self.scheduleAutoCollapse(delay: 1.45)
+                }
             }
         }
 
@@ -165,7 +395,7 @@ final class DropShelfPanelController: NSObject {
             queue: .main
         ) { [weak self] _ in
             Task { @MainActor [weak self] in
-                if self?.isVisible == true {
+                if self?.isVisible == true && self?.isProgrammaticFrameUpdate == false {
                     self?.hasUserRepositioned = true
                 }
             }
@@ -175,7 +405,7 @@ final class DropShelfPanelController: NSObject {
         self.panel = p
     }
 
-    private func resizeToFit(anchorDockFrame: NSRect?) {
+    private func resizeToFit(anchorDockFrame: NSRect?, nearCursor cursorPoint: NSPoint?) {
         guard let panel = panel, let hosting = hostingController else { return }
         hosting.view.layoutSubtreeIfNeeded()
         let fitting = hosting.view.fittingSize
@@ -183,6 +413,9 @@ final class DropShelfPanelController: NSObject {
         let h = max(180, min(520, ceil(fitting.height)))
 
         let screen = NSScreen.screens.first(where: {
+            if let cursor = cursorPoint {
+                return $0.frame.contains(cursor)
+            }
             if let anchor = anchorDockFrame {
                 return $0.frame.contains(CGPoint(x: anchor.midX, y: anchor.midY))
             }
@@ -190,19 +423,27 @@ final class DropShelfPanelController: NSObject {
         }) ?? NSScreen.main ?? NSScreen.screens.first
 
         var newOrigin = panel.frame.origin
-        if let anchor = anchorDockFrame, let scr = screen {
+        if let cursor = cursorPoint, let scr = screen {
+            // Place shelf right beside/slightly above cursor so user drops in one effortless wrist motion
+            let preferredX = (cursor.x >= scr.frame.midX) ? (cursor.x - w + 48) : (cursor.x - 48)
+            let clampedX = min(scr.frame.maxX - w - 12, max(scr.frame.minX + 12, preferredX))
+            let preferredY = cursor.y - h * 0.45
+            let clampedY = min(scr.visibleFrame.maxY - h - 10, max(scr.visibleFrame.minY + 10, preferredY))
+            newOrigin = CGPoint(x: clampedX, y: clampedY)
+        } else if let anchor = anchorDockFrame, let scr = screen {
             let desiredX = anchor.midX - w / 2.0
             let clampedX = min(scr.frame.maxX - w - 10, max(scr.frame.minX + 10, desiredX))
             let desiredY = anchor.maxY + 8.0
             let clampedY = min(scr.visibleFrame.maxY - h - 10, max(scr.frame.minY + 10, desiredY))
             newOrigin = CGPoint(x: clampedX, y: clampedY)
         } else if let scr = screen {
-            // Keep bottom edge anchored cleanly when items are added/removed
             let clampedX = min(scr.frame.maxX - w - 8, max(scr.frame.minX + 8, newOrigin.x))
             let clampedY = min(scr.visibleFrame.maxY - h - 8, max(scr.frame.minY + 8, newOrigin.y))
             newOrigin = CGPoint(x: clampedX, y: clampedY)
         }
 
+        isProgrammaticFrameUpdate = true
         panel.setFrame(NSRect(origin: newOrigin, size: NSSize(width: w, height: h)), display: true)
+        isProgrammaticFrameUpdate = false
     }
 }

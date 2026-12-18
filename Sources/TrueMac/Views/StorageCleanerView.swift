@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import UniformTypeIdentifiers
 
 struct StorageCleanerView: View {
     @ObservedObject var systemMonitor: SystemMonitorService
@@ -11,7 +12,9 @@ struct StorageCleanerView: View {
     @State private var showCleanJunkConfirm: Bool = false
     @State private var showTrashLargeConfirm: Bool = false
     @State private var showTrashDuplicatesConfirm: Bool = false
+    @State private var showUninstallAppConfirm: Bool = false
     @State private var duplicateAllCopiesWarning: Bool = false
+    @State private var appSearchQuery: String = ""
 
     private static let dateFormatter: DateFormatter = {
         let df = DateFormatter()
@@ -93,6 +96,8 @@ struct StorageCleanerView: View {
                 duplicateFilesPane
             case .speedTest:
                 speedBenchmarkPane
+            case .uninstaller:
+                uninstallerPane
             }
         }
         .onAppear {
@@ -129,6 +134,14 @@ struct StorageCleanerView: View {
             Text(duplicateAllCopiesWarning
                  ? "Có ít nhất một nhóm file trùng lặp bạn đang chọn xóa hết mọi bản (kể cả bản gốc). Toàn bộ sẽ được đưa vào Thùng rác."
                  : "Sẽ chuyển \(cleaner.selectedDuplicateCount) file trùng lặp vào Thùng rác macOS và giữ lại bản gốc an toàn.")
+        }
+        .alert("Gỡ bỏ hoàn toàn \(cleaner.selectedUninstallApp?.name ?? "ứng dụng")?", isPresented: $showUninstallAppConfirm) {
+            Button("Hủy", role: .cancel) {}
+            Button("Gỡ sạch (\(StorageCleanerService.formatBytes(cleaner.selectedLeftoverBytes)))", role: .destructive) {
+                cleaner.uninstallSelectedApp()
+            }
+        } message: {
+            Text("Sẽ thoát ứng dụng (nếu đang chạy) và đưa \(cleaner.selectedLeftoverCount) mục đã chọn gồm gói .app cùng các tệp rác đi kèm vào Thùng rác macOS.")
         }
     }
 
@@ -173,6 +186,8 @@ struct StorageCleanerView: View {
                 return String(format: "%.0f MB/s", r.seqReadMBps)
             }
             return nil
+        case .uninstaller:
+            return cleaner.installedApps.isEmpty ? nil : "\(cleaner.installedApps.count)"
         }
     }
 
@@ -1031,6 +1046,340 @@ struct StorageCleanerView: View {
         }
         .onAppear {
             benchmark.refreshVolumes()
+        }
+    }
+
+    // MARK: - Pane 5: Deep App Uninstaller (AppCleaner Style)
+
+    private var uninstallerPane: some View {
+        let q = appSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let filteredApps = cleaner.installedApps.filter { app in
+            q.isEmpty || app.name.lowercased().contains(q) || app.bundleID.lowercased().contains(q)
+        }
+
+        return VStack(spacing: 0) {
+            // Top Drop Zone + Search + Picker
+            VStack(spacing: 7) {
+                HStack(spacing: 8) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        TextField("Tìm ứng dụng đã cài (hoặc kéo .app vào đây)...", text: $appSearchQuery)
+                            .textFieldStyle(.plain)
+                            .font(.caption)
+                        if !appSearchQuery.isEmpty {
+                            Button {
+                                appSearchQuery = ""
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
+
+                    Button {
+                        cleaner.pickAppToUninstall()
+                    } label: {
+                        Label("Chọn .app...", systemImage: "folder")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+
+                    Button {
+                        cleaner.loadInstalledApps(force: true)
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.caption)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .help("Quét lại thư mục Applications")
+                }
+
+                // Compact Drag-and-Drop Strip
+                HStack(spacing: 8) {
+                    Image(systemName: cleaner.isTargetedForAppDrop ? "arrow.down.app.fill" : "square.and.arrow.down")
+                        .font(.caption)
+                        .foregroundStyle(cleaner.isTargetedForAppDrop ? .orange : .secondary)
+                    Text(cleaner.isTargetedForAppDrop
+                         ? "Thả ứng dụng (.app) vào đây để quét toàn bộ file tàn dư!"
+                         : "Kéo thả file .app từ Finder / Applications vào đây hoặc chọn từ danh sách bên dưới")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(cleaner.isTargetedForAppDrop ? .orange : .secondary)
+                        .lineLimit(1)
+                    Spacer()
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(
+                    RoundedRectangle(cornerRadius: 8)
+                        .strokeBorder(
+                            cleaner.isTargetedForAppDrop ? Color.orange : Color.secondary.opacity(0.25),
+                            style: StrokeStyle(lineWidth: cleaner.isTargetedForAppDrop ? 1.8 : 1.0, dash: [5, 3])
+                        )
+                        .background(
+                            (cleaner.isTargetedForAppDrop ? Color.orange.opacity(0.12) : Color.secondary.opacity(0.05))
+                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                        )
+                )
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+
+            Divider()
+
+            // Split Master-Detail: Left Installed Apps | Right Leftover Inspector
+            HStack(spacing: 0) {
+                // Left column: Installed Apps List
+                Group {
+                    if cleaner.isLoadingApps && cleaner.installedApps.isEmpty {
+                        VStack(spacing: 8) {
+                            Spacer()
+                            ProgressView().controlSize(.small)
+                            Text("Đang liệt kê ứng dụng...")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                        }
+                    } else if filteredApps.isEmpty {
+                        VStack(spacing: 6) {
+                            Spacer()
+                            Text("Không thấy ứng dụng nào")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                        }
+                    } else {
+                        ScrollView {
+                            LazyVStack(spacing: 3) {
+                                ForEach(filteredApps) { app in
+                                    let isSelected = (cleaner.selectedUninstallApp?.url.path == app.url.path)
+                                    Button {
+                                        cleaner.selectAppForUninstall(app)
+                                    } label: {
+                                        HStack(spacing: 7) {
+                                            Image(nsImage: NSWorkspace.shared.icon(forFile: app.url.path))
+                                                .resizable()
+                                                .frame(width: 22, height: 22)
+                                            VStack(alignment: .leading, spacing: 1) {
+                                                Text(app.name)
+                                                    .font(.caption.weight(isSelected ? .bold : .medium))
+                                                    .lineLimit(1)
+                                                Text(app.bundleID.isEmpty ? app.url.lastPathComponent : app.bundleID)
+                                                    .font(.system(size: 9, design: .monospaced))
+                                                    .foregroundStyle(isSelected ? AnyShapeStyle(.white.opacity(0.8)) : AnyShapeStyle(.tertiary))
+                                                    .lineLimit(1)
+                                                    .truncationMode(.middle)
+                                            }
+                                            Spacer()
+                                        }
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 5)
+                                        .background(isSelected ? Color.orange : Color.clear, in: RoundedRectangle(cornerRadius: 7))
+                                        .foregroundStyle(isSelected ? .white : .primary)
+                                        .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            .padding(8)
+                        }
+                    }
+                }
+                .frame(width: 225)
+
+                Divider()
+
+                // Right column: Leftover Files Checklist & Clean Uninstall
+                VStack(spacing: 0) {
+                    if let selectedApp = cleaner.selectedUninstallApp {
+                        // Selected App Header
+                        HStack(spacing: 10) {
+                            Image(nsImage: NSWorkspace.shared.icon(forFile: selectedApp.url.path))
+                                .resizable()
+                                .frame(width: 32, height: 32)
+                            VStack(alignment: .leading, spacing: 1) {
+                                HStack(spacing: 5) {
+                                    Text(selectedApp.name)
+                                        .font(.subheadline.weight(.bold))
+                                        .lineLimit(1)
+                                    if !selectedApp.version.isEmpty {
+                                        Text("v\(selectedApp.version)")
+                                            .font(.system(size: 9.5, design: .monospaced))
+                                            .padding(.horizontal, 5)
+                                            .padding(.vertical, 1)
+                                            .background(.secondary.opacity(0.16), in: Capsule())
+                                    }
+                                    if cleaner.isAppCurrentlyRunning(selectedApp) {
+                                        Text("Đang chạy")
+                                            .font(.system(size: 9, weight: .bold))
+                                            .padding(.horizontal, 5)
+                                            .padding(.vertical, 1)
+                                            .background(Color.green.opacity(0.18), in: Capsule())
+                                            .foregroundStyle(.green)
+                                    }
+                                }
+                                Text(selectedApp.bundleID.isEmpty ? selectedApp.url.path : selectedApp.bundleID)
+                                    .font(.system(size: 9.5, design: .monospaced))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                            Spacer()
+                        }
+                        .padding(10)
+                        .background(.quaternary.opacity(0.35))
+
+                        Divider()
+
+                        if cleaner.isScanningLeftovers {
+                            VStack(spacing: 8) {
+                                Spacer()
+                                ProgressView().controlSize(.small)
+                                Text("Đang quét Application Support, Caches, Preferences, Containers & LaunchAgents...")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .multilineTextAlignment(.center)
+                                    .padding(.horizontal, 16)
+                                Spacer()
+                            }
+                        } else if cleaner.leftoverItems.isEmpty {
+                            VStack(spacing: 6) {
+                                Spacer()
+                                Text("Không tìm thấy tệp liên quan.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                            }
+                        } else {
+                            ScrollView {
+                                LazyVStack(spacing: 4) {
+                                    ForEach(cleaner.leftoverItems) { item in
+                                        HStack(spacing: 7) {
+                                            Button {
+                                                cleaner.toggleLeftoverItem(item.id)
+                                            } label: {
+                                                Image(systemName: item.isSelected ? "checkmark.square.fill" : "square")
+                                                    .foregroundStyle(item.isSelected ? .red : .secondary)
+                                                    .font(.caption)
+                                            }
+                                            .buttonStyle(.plain)
+
+                                            VStack(alignment: .leading, spacing: 1) {
+                                                HStack(spacing: 5) {
+                                                    Text(item.name)
+                                                        .font(.caption.weight(.medium))
+                                                        .lineLimit(1)
+                                                        .truncationMode(.middle)
+                                                    Text(item.category.rawValue)
+                                                        .font(.system(size: 8.5, weight: .bold))
+                                                        .padding(.horizontal, 5)
+                                                        .padding(.vertical, 1)
+                                                        .background(item.category == .appBundle ? Color.orange.opacity(0.2) : Color.secondary.opacity(0.16), in: Capsule())
+                                                        .foregroundStyle(item.category == .appBundle ? .orange : .secondary)
+                                                }
+                                                Text(item.url.deletingLastPathComponent().path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))
+                                                    .font(.system(size: 9, design: .monospaced))
+                                                    .foregroundStyle(.tertiary)
+                                                    .lineLimit(1)
+                                                    .truncationMode(.head)
+                                            }
+
+                                            Spacer()
+
+                                            Text(StorageCleanerService.formatBytes(item.sizeBytes))
+                                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                                .foregroundStyle(.secondary)
+
+                                            Button {
+                                                cleaner.revealInFinder(item.url)
+                                            } label: {
+                                                Image(systemName: "folder")
+                                                    .font(.caption2)
+                                                    .foregroundStyle(.secondary)
+                                            }
+                                            .buttonStyle(.plain)
+                                            .help("Mở trong Finder")
+                                        }
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 5)
+                                        .background(.quaternary.opacity(0.38), in: RoundedRectangle(cornerRadius: 7))
+                                    }
+                                }
+                                .padding(10)
+                            }
+                        }
+
+                        Divider()
+
+                        HStack {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("Đã chọn \(cleaner.selectedLeftoverCount)/\(cleaner.leftoverItems.count) mục")
+                                    .font(.caption.weight(.semibold))
+                                Text("Giải phóng \(StorageCleanerService.formatBytes(cleaner.selectedLeftoverBytes))")
+                                    .font(.caption2.monospacedDigit())
+                                    .foregroundStyle(.red)
+                            }
+                            Spacer()
+                            Button {
+                                showUninstallAppConfirm = true
+                            } label: {
+                                if cleaner.isUninstallingApp {
+                                    HStack(spacing: 5) {
+                                        ProgressView().controlSize(.small)
+                                        Text("Đang gỡ...")
+                                    }
+                                } else {
+                                    Label("Gỡ bỏ hoàn toàn", systemImage: "trash.fill")
+                                        .font(.caption.weight(.bold))
+                                }
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(.red)
+                            .controlSize(.small)
+                            .disabled(cleaner.selectedLeftoverCount == 0 || cleaner.isScanningLeftovers || cleaner.isUninstallingApp)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                    } else {
+                        VStack(spacing: 8) {
+                            Spacer()
+                            Image(systemName: "xmark.app.fill")
+                                .font(.system(size: 34))
+                                .foregroundStyle(.orange)
+                            Text("Gỡ ứng dụng sạch sâu (như AppCleaner)")
+                                .font(.subheadline.weight(.semibold))
+                            Text("Chọn một ứng dụng bên trái hoặc kéo thả tệp .app vào khung phía trên để quét sạch toàn bộ file rác đi kèm.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 24)
+                            Spacer()
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .onAppear {
+            cleaner.loadInstalledApps()
+        }
+        .onDrop(of: [UTType.fileURL], isTargeted: $cleaner.isTargetedForAppDrop) { providers in
+            guard let provider = providers.first else { return false }
+            provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
+                guard let data = item as? Data,
+                      let url = URL(dataRepresentation: data, relativeTo: nil) else { return }
+                Task { @MainActor in
+                    cleaner.inspectDroppedOrSelectedApp(at: url)
+                }
+            }
+            return true
         }
     }
 }

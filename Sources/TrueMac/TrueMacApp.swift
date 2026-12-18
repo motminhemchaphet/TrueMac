@@ -30,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let storageCleaner = StorageCleanerService()
     private let diskBenchmark = DiskBenchmarkService()
     private let terminalCommands = TerminalCommandService()
+    private let appUpdater = AppUpdateService()
     private let dropShelf = DropShelfService()
     private let thermalFan = ThermalFanService()
     private let displayManager = DisplayManagerService()
@@ -51,6 +52,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         dropShelfController = DropShelfPanelController(shelf: dropShelf, settings: settings)
         setupPopover()
         setupDockBar()
+        dropShelfController.startDragAutoRevealMonitor { [weak self] in
+            self?.dockBarController?.panelFrame
+        }
         setupAutoDismissMonitors()
         bindUpdates()
         restartTimers()
@@ -202,6 +206,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             storageCleaner: storageCleaner,
             diskBenchmark: diskBenchmark,
             terminalCommands: terminalCommands,
+            appUpdater: appUpdater,
             thermalFan: thermalFan,
             displayManager: displayManager,
             dockService: dockService,
@@ -341,6 +346,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             storageCleaner: storageCleaner,
             diskBenchmark: diskBenchmark,
             terminalCommands: terminalCommands,
+            appUpdater: appUpdater,
             thermalFan: thermalFan,
             displayManager: displayManager,
             dockService: dockService,

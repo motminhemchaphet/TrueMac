@@ -42,6 +42,7 @@ struct MainPopoverView: View {
     @ObservedObject var storageCleaner: StorageCleanerService
     @ObservedObject var diskBenchmark: DiskBenchmarkService
     @ObservedObject var terminalCommands: TerminalCommandService
+    @ObservedObject var appUpdater: AppUpdateService
     @ObservedObject var thermalFan: ThermalFanService
     @ObservedObject var displayManager: DisplayManagerService
     @ObservedObject var dockService: DockMinimizeService
@@ -179,7 +180,7 @@ struct MainPopoverView: View {
                         onSettingsChanged: onSettingsChanged
                     )
                 case .about:
-                    AboutDonateTabView()
+                    AboutDonateTabView(updater: appUpdater)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

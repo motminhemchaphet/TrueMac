@@ -630,7 +630,7 @@ final class DockBarPanelController: NSObject {
             guard let self = self, let v = self.panel?.contentView else { return }
             self.onSelectTab(.settings, v)
         })
-        menu.addItem(makeActionItem("Thông tin & Ủng hộ (Donate)") { [weak self] in
+        menu.addItem(makeActionItem("Thông tin, Cập nhật & Donate") { [weak self] in
             guard let self = self, let v = self.panel?.contentView else { return }
             self.onSelectTab(.about, v)
         })

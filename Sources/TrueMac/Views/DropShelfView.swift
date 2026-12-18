@@ -5,6 +5,7 @@ import AppKit
 
 private final class MultiFileDragSourceNSView: NSView, NSDraggingSource {
     var urlsProvider: () -> [URL] = { [] }
+    var onDragStarted: () -> Void = {}
     var onDragCompleted: ([URL], NSDragOperation) -> Void = { _, _ in }
 
     private var mouseDownEvent: NSEvent?
@@ -32,6 +33,7 @@ private final class MultiFileDragSourceNSView: NSView, NSDraggingSource {
 
         mouseDownEvent = nil
         activeDraggedURLs = urls
+        onDragStarted()
 
         var draggingItems: [NSDraggingItem] = []
         for (idx, url) in urls.enumerated() {
@@ -83,17 +85,20 @@ private final class MultiFileDragSourceNSView: NSView, NSDraggingSource {
 /// Overlay that turns any SwiftUI handle/row into a genuine multi-file AppKit `NSDraggingSource`.
 private struct NativeMultiFileDragOverlay: NSViewRepresentable {
     let urls: [URL]
+    let onDragStarted: () -> Void
     let onDragCompleted: ([URL], NSDragOperation) -> Void
 
     func makeNSView(context: Context) -> MultiFileDragSourceNSView {
         let v = MultiFileDragSourceNSView()
         v.urlsProvider = { urls }
+        v.onDragStarted = onDragStarted
         v.onDragCompleted = onDragCompleted
         return v
     }
 
     func updateNSView(_ nsView: MultiFileDragSourceNSView, context: Context) {
         nsView.urlsProvider = { urls }
+        nsView.onDragStarted = onDragStarted
         nsView.onDragCompleted = onDragCompleted
     }
 }
@@ -323,18 +328,24 @@ struct DropShelfView: View {
                     }
 
                     HStack {
-                        Toggle("Tự dọn ngăn sau khi kéo đi", isOn: $shelf.autoClearAfterDragOut)
+                        Toggle("Tự dọn sau khi kéo đi", isOn: $shelf.autoClearAfterDragOut)
                             .toggleStyle(.checkbox)
-                            .font(.system(size: 10.5))
+                            .font(.system(size: 10))
                             .foregroundStyle(secondaryText)
+
+                        Toggle("Tự bật/thu khi kéo file", isOn: $settings.dropShelfAutoRevealOnDrag)
+                            .toggleStyle(.checkbox)
+                            .font(.system(size: 10))
+                            .foregroundStyle(secondaryText)
+                            .help("Lắc nhẹ chuột hoặc chạm cạnh màn hình khi đang kéo file từ Finder để tự mở ngăn tạm, và tự thu gọn sau khi thả xong")
 
                         Spacer()
 
                         Button {
                             shelf.clearShelf()
                         } label: {
-                            Text("Làm trống ngăn")
-                                .font(.system(size: 10.5, weight: .semibold))
+                            Text("Làm trống")
+                                .font(.system(size: 10, weight: .semibold))
                                 .foregroundStyle(.orange)
                         }
                         .buttonStyle(.plain)
@@ -420,6 +431,9 @@ struct DropShelfView: View {
             // Native multi-file drag source directly over the banner!
             NativeMultiFileDragOverlay(
                 urls: shelf.validFileURLs,
+                onDragStarted: {
+                    shelf.isInternalDragOutActive = true
+                },
                 onDragCompleted: { urls, op in
                     shelf.handleDragOutCompleted(draggedURLs: urls, operation: op)
                 }
@@ -441,7 +455,7 @@ struct DropShelfView: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(primaryText)
 
-            Text("Gom nhiều file từ các thư mục khác nhau, sau đó kéo cả ngăn sang Chrome, Zalo, Mail, Finder để chia sẻ, copy, di chuyển hoặc xóa.")
+            Text("Gom nhiều file từ các thư mục khác nhau, hoặc lắc nhẹ chuột / đưa ra cạnh màn hình khi đang kéo file từ Finder để ngăn tạm tự bật ra.")
                 .font(.caption2)
                 .foregroundStyle(secondaryText)
                 .multilineTextAlignment(.center)
@@ -512,6 +526,9 @@ struct DropShelfView: View {
                 // Individual native drag source for dragging just this 1 file out!
                 NativeMultiFileDragOverlay(
                     urls: [item.url],
+                    onDragStarted: {
+                        shelf.isInternalDragOutActive = true
+                    },
                     onDragCompleted: { urls, op in
                         shelf.handleDragOutCompleted(draggedURLs: urls, operation: op)
                     }

@@ -16,11 +16,13 @@ final class DropShelfService: ObservableObject {
     @Published var isDragHoveringDockBar: Bool = false
     @Published var isDragHoveringShelf: Bool = false
     @Published var isShelfVisible: Bool = false
+    @Published var isInternalDragOutActive: Bool = false
     @Published var autoClearAfterDragOut: Bool = false
     @Published var statusMessage: String = ""
     @Published var statusIsError: Bool = false
 
     var onDiskSpaceChanged: (() -> Void)?
+    var onExternalDragOutFinished: ((NSDragOperation) -> Void)?
 
     var totalSizeBytes: Int64 {
         items.reduce(0) { $0 + $1.sizeBytes }
@@ -109,6 +111,7 @@ final class DropShelfService: ObservableObject {
     }
 
     func handleDragOutCompleted(draggedURLs: [URL], operation: NSDragOperation) {
+        isInternalDragOutActive = false
         pruneMissingFiles()
         guard operation != [] else { return }
 
@@ -123,6 +126,7 @@ final class DropShelfService: ObservableObject {
         } else {
             showStatus("Đã kéo \(draggedURLs.count) mục sang ứng dụng khác", isError: false)
         }
+        onExternalDragOutFinished?(operation)
     }
 
     // MARK: - Quick File Actions (Share / Copy / Move / Trash / Add)

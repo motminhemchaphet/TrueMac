@@ -2,7 +2,14 @@ import SwiftUI
 import AppKit
 
 struct AboutDonateTabView: View {
+    @ObservedObject var updater: AppUpdateService
     @State private var copiedAccount: Bool = false
+
+    private static let dateFormatter: DateFormatter = {
+        let df = DateFormatter()
+        df.dateFormat = "dd/MM/yyyy HH:mm"
+        return df
+    }()
 
     private let appVersion: String = {
         (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "1.0.0"
@@ -57,6 +64,9 @@ struct AboutDonateTabView: View {
                 }
                 .padding(12)
                 .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 12))
+
+                // 1.5 GitHub Releases Update Checker Card
+                updateCheckerCard
 
                 // 2. Contact & Links Card
                 VStack(alignment: .leading, spacing: 8) {
@@ -186,6 +196,133 @@ struct AboutDonateTabView: View {
                 .font(mono ? .system(.callout, design: .monospaced).weight(.bold) : .callout.weight(.semibold))
                 .textSelection(.enabled)
         }
+    }
+
+    private var updateCheckerCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label("Cập nhật ứng dụng (GitHub Releases)", systemImage: "arrow.triangle.2.circlepath.circle.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.blue)
+                Spacer()
+
+                if case .checking = updater.state {
+                    ProgressView().controlSize(.small)
+                } else if case .downloading = updater.state {
+                    ProgressView().controlSize(.small)
+                }
+
+                Button {
+                    updater.checkForUpdates()
+                } label: {
+                    Label("Kiểm tra bản mới", systemImage: "magnifyingglass")
+                        .font(.caption.weight(.semibold))
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.blue)
+                .controlSize(.small)
+                .disabled({
+                    if case .checking = updater.state { return true }
+                    if case .downloading = updater.state { return true }
+                    return false
+                }())
+            }
+
+            switch updater.state {
+            case .idle:
+                Text("So sánh trực tiếp với bản phát hành mới nhất tại github.com/motminhemchaphet/TrueMac.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+
+            case .checking:
+                Text("Đang kiểm tra phiên bản mới từ GitHub Releases...")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+            case .upToDate(let tag, let assetDate):
+                HStack(spacing: 6) {
+                    Image(systemName: "checkmark.seal.fill")
+                        .foregroundStyle(.green)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Bạn đang dùng bản mới nhất (\(tag))!")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.green)
+                        if let dt = assetDate {
+                            Text("Bản phát hành gần nhất cập nhật lúc \(Self.dateFormatter.string(from: dt))")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    Spacer()
+                    Button("Xem Releases") {
+                        updater.openReleasesPage()
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.mini)
+                }
+
+            case .updateAvailable(let tag, let notes, let sizeBytes):
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "sparkles")
+                            .foregroundStyle(.orange)
+                        Text("Có bản cập nhật mới: \(tag)")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.orange)
+                        if sizeBytes > 0 {
+                            Text("(\(ByteCountFormatter.string(fromByteCount: sizeBytes, countStyle: .file)))")
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    if !notes.isEmpty {
+                        Text(notes)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(3)
+                    }
+                    HStack(spacing: 8) {
+                        Button {
+                            updater.downloadAndInstallLatest()
+                        } label: {
+                            Label("Tải & Cập nhật tự động", systemImage: "arrow.down.circle.fill")
+                                .font(.caption.weight(.bold))
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.green)
+                        .controlSize(.small)
+
+                        Button("Mở trang GitHub Releases") {
+                            updater.openReleasesPage()
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+                }
+
+            case .downloading(let progressText):
+                Text(progressText)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.blue)
+
+            case .error(let msg):
+                HStack(spacing: 6) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                    Text(msg)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Mở GitHub") {
+                        updater.openReleasesPage()
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.mini)
+                }
+            }
+        }
+        .padding(12)
+        .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 12))
     }
 
     private func openURL(_ raw: String) {
