@@ -1,6 +1,7 @@
 import Foundation
 import AppKit
 import SwiftUI
+import Combine
 
 /// Non-activating floating panel that accepts Finder file drops anywhere on its surface
 /// and stays visible while the user switches between Finder, Chrome, Mail, Zalo, etc.
@@ -74,6 +75,7 @@ final class DropShelfPanelController: NSObject {
 
     private let shelf: DropShelfService
     private let settings: AppSettings
+    private var cancellables = Set<AnyCancellable>()
 
     init(shelf: DropShelfService, settings: AppSettings) {
         self.shelf = shelf
@@ -84,6 +86,16 @@ final class DropShelfPanelController: NSObject {
             guard let self = self, op != [], self.settings.dropShelfAutoCollapseAfterDrag else { return }
             self.scheduleAutoCollapse(delay: self.shelf.items.isEmpty ? 0.35 : 1.1)
         }
+
+        Publishers.CombineLatest(shelf.$items.map(\.count), shelf.$previewItemID)
+            .dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _, _ in
+                DispatchQueue.main.async { [weak self] in
+                    self?.refreshSizeIfVisible()
+                }
+            }
+            .store(in: &cancellables)
     }
 
     deinit {
@@ -410,7 +422,7 @@ final class DropShelfPanelController: NSObject {
         hosting.view.layoutSubtreeIfNeeded()
         let fitting = hosting.view.fittingSize
         let w = max(424, ceil(fitting.width))
-        let h = max(180, min(520, ceil(fitting.height)))
+        let h = max(180, min(560, ceil(fitting.height)))
 
         let screen = NSScreen.screens.first(where: {
             if let cursor = cursorPoint {

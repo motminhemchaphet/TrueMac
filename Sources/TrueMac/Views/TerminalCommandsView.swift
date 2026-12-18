@@ -57,6 +57,16 @@ struct TerminalCommandsView: View {
                     .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
 
                     Button {
+                        service.restoreBuiltInPresets()
+                    } label: {
+                        Label("Nạp lệnh mẫu", systemImage: "sparkles")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .help("Bổ sung các lệnh Terminal hữu ích còn thiếu vào danh sách (không ghi đè lệnh tự tạo)")
+
+                    Button {
                         openNewEditor()
                     } label: {
                         Label("Thêm lệnh", systemImage: "plus")
@@ -68,24 +78,28 @@ struct TerminalCommandsView: View {
                 }
 
                 // Category Filter Pills
-                HStack(spacing: 5) {
-                    ForEach(["Tất cả"] + TerminalCommandService.categories, id: \.self) { cat in
-                        Button {
-                            selectedCategory = cat
-                        } label: {
-                            Text(cat)
-                                .font(.system(size: 10.5, weight: .semibold))
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 3.5)
-                                .background(selectedCategory == cat ? Color.accentColor : Color.secondary.opacity(0.14), in: Capsule())
-                                .foregroundStyle(selectedCategory == cat ? .white : .primary)
+                HStack(spacing: 8) {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 5) {
+                            ForEach(["Tất cả"] + TerminalCommandService.categories, id: \.self) { cat in
+                                Button {
+                                    selectedCategory = cat
+                                } label: {
+                                    Text(cat)
+                                        .font(.system(size: 10.5, weight: .semibold))
+                                        .padding(.horizontal, 9)
+                                        .padding(.vertical, 3.5)
+                                        .background(selectedCategory == cat ? Color.accentColor : Color.secondary.opacity(0.14), in: Capsule())
+                                        .foregroundStyle(selectedCategory == cat ? .white : .primary)
+                                }
+                                .buttonStyle(.plain)
+                            }
                         }
-                        .buttonStyle(.plain)
                     }
-                    Spacer()
-                    Text("\(service.commands.count) lệnh đã lưu")
+                    Text("\(filteredCommands.count)/\(service.commands.count) lệnh")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
+                        .fixedSize()
                 }
 
                 // Status Toast
@@ -342,12 +356,12 @@ struct TerminalCommandsView: View {
                         .padding(.vertical, 1)
                         .background(Color.accentColor.opacity(0.16), in: Capsule())
                         .foregroundStyle(Color.accentColor)
-                    Text(cmd.terminalChoice.displayName)
+                    Text(cmd.terminalChoice == .inlineOutput ? "Xem tại đây" : cmd.terminalChoice.displayName)
                         .font(.system(size: 9, weight: .semibold))
                         .padding(.horizontal, 5)
                         .padding(.vertical, 1)
-                        .background(Color.secondary.opacity(0.15), in: Capsule())
-                        .foregroundStyle(.secondary)
+                        .background((cmd.terminalChoice == .inlineOutput ? Color.teal : Color.secondary).opacity(0.15), in: Capsule())
+                        .foregroundStyle(cmd.terminalChoice == .inlineOutput ? Color.teal : Color.secondary)
                     if !cmd.workingDirectory.isEmpty {
                         Text(cmd.workingDirectory)
                             .font(.system(size: 9, design: .monospaced))
@@ -362,6 +376,7 @@ struct TerminalCommandsView: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
+                    .help(cmd.command)
             }
 
             Spacer(minLength: 4)

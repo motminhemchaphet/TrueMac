@@ -5,8 +5,10 @@ import AppKit
 
 private final class MultiFileDragSourceNSView: NSView, NSDraggingSource {
     var urlsProvider: () -> [URL] = { [] }
+    var previewImageProvider: ((URL) -> NSImage?)? = nil
     var onDragStarted: () -> Void = {}
     var onDragCompleted: ([URL], NSDragOperation) -> Void = { _, _ in }
+    var onDoubleClick: (() -> Void)? = nil
 
     private var mouseDownEvent: NSEvent?
     private var mouseDownPoint: NSPoint = .zero
@@ -40,8 +42,9 @@ private final class MultiFileDragSourceNSView: NSView, NSDraggingSource {
             let nsURL = url as NSURL
             let item = NSDraggingItem(pasteboardWriter: nsURL)
 
-            let icon = NSWorkspace.shared.icon(forFile: url.path)
-            icon.size = NSSize(width: 44, height: 44)
+            let icon = previewImageProvider?(url) ?? NSWorkspace.shared.icon(forFile: url.path)
+            let dragIcon = (icon.copy() as? NSImage) ?? icon
+            dragIcon.size = NSSize(width: 44, height: 44)
             let offset = CGFloat(min(idx, 4)) * 5.0
             let frame = NSRect(
                 x: currentPt.x - 22 + offset,
@@ -49,7 +52,7 @@ private final class MultiFileDragSourceNSView: NSView, NSDraggingSource {
                 width: 44,
                 height: 44
             )
-            item.setDraggingFrame(frame, contents: icon)
+            item.setDraggingFrame(frame, contents: dragIcon)
             draggingItems.append(item)
         }
 
@@ -59,7 +62,11 @@ private final class MultiFileDragSourceNSView: NSView, NSDraggingSource {
     }
 
     override func mouseUp(with event: NSEvent) {
+        let wasMouseDown = (mouseDownEvent != nil)
         mouseDownEvent = nil
+        if wasMouseDown && event.clickCount == 2 {
+            onDoubleClick?()
+        }
     }
 
     func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
@@ -85,21 +92,27 @@ private final class MultiFileDragSourceNSView: NSView, NSDraggingSource {
 /// Overlay that turns any SwiftUI handle/row into a genuine multi-file AppKit `NSDraggingSource`.
 private struct NativeMultiFileDragOverlay: NSViewRepresentable {
     let urls: [URL]
+    var previewImageProvider: ((URL) -> NSImage?)? = nil
     let onDragStarted: () -> Void
     let onDragCompleted: ([URL], NSDragOperation) -> Void
+    var onDoubleClick: (() -> Void)? = nil
 
     func makeNSView(context: Context) -> MultiFileDragSourceNSView {
         let v = MultiFileDragSourceNSView()
         v.urlsProvider = { urls }
+        v.previewImageProvider = previewImageProvider
         v.onDragStarted = onDragStarted
         v.onDragCompleted = onDragCompleted
+        v.onDoubleClick = onDoubleClick
         return v
     }
 
     func updateNSView(_ nsView: MultiFileDragSourceNSView, context: Context) {
         nsView.urlsProvider = { urls }
+        nsView.previewImageProvider = previewImageProvider
         nsView.onDragStarted = onDragStarted
         nsView.onDragCompleted = onDragCompleted
+        nsView.onDoubleClick = onDoubleClick
     }
 }
 
@@ -146,6 +159,8 @@ struct DropShelfView: View {
     var onClose: () -> Void
 
     @State private var showTrashAllConfirm: Bool = false
+    @State private var previewFullImage: NSImage? = nil
+    @State private var isLoadingPreview: Bool = false
 
     private var isLightTheme: Bool {
         settings.dockBarTheme == .frostedLight
@@ -257,9 +272,13 @@ struct DropShelfView: View {
                 .padding(.bottom, 6)
             }
 
-            // 4. Main Drop Area / File List
+            // 4. Main Drop Area / Image Preview / File List
             if shelf.items.isEmpty {
                 emptyDropZone
+            } else if let previewItem = shelf.previewItem {
+                imagePreviewCard(previewItem)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
             } else {
                 ScrollView {
                     LazyVStack(spacing: 5) {
@@ -378,6 +397,26 @@ struct DropShelfView: View {
         } message: {
             Text("Sẽ chuyển \(shelf.items.count) tệp/thư mục gốc (\(DropShelfService.formatBytes(shelf.totalSizeBytes))) vào Thùng rác macOS. Bạn vẫn có thể khôi phục từ Thùng rác.")
         }
+        .task(id: shelf.previewItemID) {
+            guard let item = shelf.previewItem else {
+                previewFullImage = nil
+                isLoadingPreview = false
+                return
+            }
+            previewFullImage = shelf.thumbnails[item.url]
+            isLoadingPreview = true
+            let url = item.url
+            let targetID = item.id
+            let fullImg = await Task.detached(priority: .userInitiated) {
+                DropShelfService.loadPreviewImage(for: url, maxPixelSize: 1400)
+            }.value
+            if shelf.previewItemID == targetID {
+                if let fullImg {
+                    previewFullImage = fullImg
+                }
+                isLoadingPreview = false
+            }
+        }
     }
 
     // MARK: - Subviews
@@ -385,14 +424,28 @@ struct DropShelfView: View {
     private var dragAllBanner: some View {
         ZStack {
             HStack(spacing: 10) {
-                // Stacked miniature file icons
+                // Stacked miniature file icons / image thumbnails
                 ZStack(alignment: .leading) {
                     ForEach(Array(shelf.items.prefix(3).enumerated()), id: \.element.id) { idx, item in
-                        Image(nsImage: NSWorkspace.shared.icon(forFile: item.url.path))
-                            .resizable()
-                            .frame(width: 28, height: 28)
-                            .offset(x: CGFloat(idx) * 10)
-                            .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
+                        Group {
+                            if let thumb = shelf.thumbnails[item.url] {
+                                Image(nsImage: thumb)
+                                    .resizable()
+                                    .aspectRatio(contentMode: .fill)
+                                    .frame(width: 28, height: 28)
+                                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                            .strokeBorder(Color.white.opacity(0.45), lineWidth: 0.8)
+                                    )
+                            } else {
+                                Image(nsImage: NSWorkspace.shared.icon(forFile: item.url.path))
+                                    .resizable()
+                                    .frame(width: 28, height: 28)
+                            }
+                        }
+                        .offset(x: CGFloat(idx) * 10)
+                        .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
                     }
                 }
                 .frame(width: CGFloat(min(shelf.items.count, 3) - 1) * 10 + 30, height: 30, alignment: .leading)
@@ -431,6 +484,7 @@ struct DropShelfView: View {
             // Native multi-file drag source directly over the banner!
             NativeMultiFileDragOverlay(
                 urls: shelf.validFileURLs,
+                previewImageProvider: { url in shelf.thumbnails[url] },
                 onDragStarted: {
                     shelf.isInternalDragOutActive = true
                 },
@@ -487,16 +541,199 @@ struct DropShelfView: View {
         .padding(12)
     }
 
+    private func imagePreviewCard(_ item: ShelfItem) -> some View {
+        let images = shelf.imageItems
+        let currentIndex = images.firstIndex(where: { $0.id == item.id }) ?? 0
+
+        return VStack(spacing: 8) {
+            // Top Preview Navigation Bar
+            HStack(spacing: 6) {
+                Button {
+                    shelf.closePreview()
+                } label: {
+                    Label("Danh sách", systemImage: "chevron.left")
+                        .font(.caption.weight(.semibold))
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(item.name)
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(primaryText)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    HStack(spacing: 4) {
+                        if let dims = shelf.imageDimensions[item.url] {
+                            Text(dims)
+                                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(.cyan)
+                        }
+                        if item.sizeBytes > 0 {
+                            Text("• \(DropShelfService.formatBytes(item.sizeBytes))")
+                                .font(.system(size: 9.5, design: .monospaced))
+                                .foregroundStyle(secondaryText)
+                        }
+                    }
+                }
+
+                Spacer()
+
+                if images.count > 1 {
+                    HStack(spacing: 4) {
+                        Button {
+                            shelf.stepPreview(delta: -1)
+                        } label: {
+                            Image(systemName: "chevron.left")
+                                .font(.system(size: 10, weight: .bold))
+                                .frame(width: 22, height: 22)
+                                .background(primaryText.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+                        }
+                        .buttonStyle(.plain)
+                        .help("Ảnh trước")
+
+                        Text("\(currentIndex + 1)/\(images.count)")
+                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(secondaryText)
+
+                        Button {
+                            shelf.stepPreview(delta: 1)
+                        } label: {
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 10, weight: .bold))
+                                .frame(width: 22, height: 22)
+                                .background(primaryText.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+                        }
+                        .buttonStyle(.plain)
+                        .help("Ảnh tiếp theo")
+                    }
+                }
+            }
+
+            // Preview Canvas
+            ZStack {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Color.black.opacity(isLightTheme ? 0.08 : 0.38))
+
+                if let img = previewFullImage {
+                    Image(nsImage: img)
+                        .resizable()
+                        .interpolation(.high)
+                        .aspectRatio(contentMode: .fit)
+                        .frame(maxWidth: .infinity, maxHeight: 215)
+                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        .padding(6)
+                } else {
+                    VStack(spacing: 6) {
+                        ProgressView()
+                            .controlSize(.small)
+                        Text("Đang tải ảnh xem trước...")
+                            .font(.caption2)
+                            .foregroundStyle(secondaryText)
+                    }
+                }
+
+                if isLoadingPreview && previewFullImage != nil {
+                    VStack {
+                        HStack {
+                            Spacer()
+                            ProgressView()
+                                .controlSize(.mini)
+                                .padding(6)
+                                .background(.ultraThinMaterial, in: Circle())
+                        }
+                        Spacer()
+                    }
+                    .padding(6)
+                }
+            }
+            .frame(height: 225)
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(primaryText.opacity(0.14), lineWidth: 1)
+            )
+
+            // Quick Image Actions
+            HStack(spacing: 6) {
+                Button {
+                    shelf.copyImageToClipboard(item)
+                } label: {
+                    Label("Copy ảnh", systemImage: "doc.on.doc")
+                        .font(.caption.weight(.medium))
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+
+                Button {
+                    shelf.openItem(item.url)
+                } label: {
+                    Label("Mở Preview", systemImage: "arrow.up.forward.square")
+                        .font(.caption.weight(.medium))
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+
+                Button {
+                    shelf.revealInFinder(item.url)
+                } label: {
+                    Label("Finder", systemImage: "folder")
+                        .font(.caption.weight(.medium))
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+
+                Spacer()
+
+                Button {
+                    shelf.trashItemOnDisk(item.id)
+                } label: {
+                    Image(systemName: "trash")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.red)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .help("Đưa ảnh này vào Thùng rác")
+            }
+        }
+        .padding(10)
+        .background(primaryText.opacity(isLightTheme ? 0.05 : 0.07), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
     private func shelfItemRow(_ item: ShelfItem) -> some View {
         HStack(spacing: 8) {
-            // Left draggable portion (icon + filename + path)
+            // Left draggable portion (thumbnail/icon + filename + path)
             ZStack {
                 HStack(spacing: 8) {
-                    Image(nsImage: NSWorkspace.shared.icon(forFile: item.url.path))
-                        .resizable()
-                        .frame(width: 24, height: 24)
+                    if item.isImage {
+                        if let thumb = shelf.thumbnails[item.url] {
+                            Image(nsImage: thumb)
+                                .resizable()
+                                .interpolation(.high)
+                                .aspectRatio(contentMode: .fill)
+                                .frame(width: 38, height: 38)
+                                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                        .strokeBorder(Color.white.opacity(isLightTheme ? 0.55 : 0.25), lineWidth: 0.9)
+                                )
+                        } else {
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .fill(primaryText.opacity(0.08))
+                                .frame(width: 38, height: 38)
+                                .overlay(
+                                    Image(systemName: "photo")
+                                        .font(.system(size: 14))
+                                        .foregroundStyle(secondaryText)
+                                )
+                        }
+                    } else {
+                        Image(nsImage: NSWorkspace.shared.icon(forFile: item.url.path))
+                            .resizable()
+                            .frame(width: 26, height: 26)
+                    }
 
-                    VStack(alignment: .leading, spacing: 1) {
+                    VStack(alignment: .leading, spacing: 2) {
                         Text(item.name)
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(primaryText)
@@ -508,6 +745,11 @@ struct DropShelfView: View {
                                 .foregroundStyle(secondaryText)
                                 .lineLimit(1)
                                 .truncationMode(.head)
+                            if let dims = shelf.imageDimensions[item.url] {
+                                Text("• \(dims)")
+                                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(isLightTheme ? .blue : .cyan)
+                            }
                             if item.sizeBytes > 0 {
                                 Text("• \(DropShelfService.formatBytes(item.sizeBytes))")
                                     .font(.system(size: 9.5, design: .monospaced))
@@ -526,19 +768,41 @@ struct DropShelfView: View {
                 // Individual native drag source for dragging just this 1 file out!
                 NativeMultiFileDragOverlay(
                     urls: [item.url],
+                    previewImageProvider: { url in shelf.thumbnails[url] },
                     onDragStarted: {
                         shelf.isInternalDragOutActive = true
                     },
                     onDragCompleted: { urls, op in
                         shelf.handleDragOutCompleted(draggedURLs: urls, operation: op)
+                    },
+                    onDoubleClick: {
+                        if item.isImage {
+                            shelf.openPreview(for: item.id)
+                        } else {
+                            shelf.openItem(item.url)
+                        }
                     }
                 )
             }
             .frame(maxWidth: .infinity)
-            .help("Kéo mục này sang ứng dụng khác")
+            .help(item.isImage ? "Kéo sang app khác hoặc double-click để xem ảnh" : "Kéo mục này sang ứng dụng khác hoặc double-click để mở")
 
-            // Right utility buttons (Finder, Trash, Remove from shelf)
+            // Right utility buttons (Preview for images, Finder, Trash, Remove from shelf)
             HStack(spacing: 4) {
+                if item.isImage {
+                    Button {
+                        shelf.openPreview(for: item.id)
+                    } label: {
+                        Image(systemName: "eye.fill")
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(isLightTheme ? .blue : .cyan)
+                            .frame(width: 22, height: 22)
+                            .background(Color.cyan.opacity(0.16), in: RoundedRectangle(cornerRadius: 6))
+                    }
+                    .buttonStyle(.plain)
+                    .help("Xem ảnh ngay trong Ngăn chứa tạm")
+                }
+
                 Button {
                     shelf.revealInFinder(item.url)
                 } label: {

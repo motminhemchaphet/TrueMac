@@ -1,5 +1,7 @@
 import Foundation
 import AppKit
+import UniformTypeIdentifiers
+import ImageIO
 
 struct ShelfItem: Identifiable, Equatable, Sendable {
     let id: UUID
@@ -8,11 +10,15 @@ struct ShelfItem: Identifiable, Equatable, Sendable {
     let parentFolder: String
     let sizeBytes: Int64
     let isDirectory: Bool
+    let isImage: Bool
 }
 
 @MainActor
 final class DropShelfService: ObservableObject {
     @Published var items: [ShelfItem] = []
+    @Published var thumbnails: [URL: NSImage] = [:]
+    @Published var imageDimensions: [URL: String] = [:]
+    @Published var previewItemID: UUID? = nil
     @Published var isDragHoveringDockBar: Bool = false
     @Published var isDragHoveringShelf: Bool = false
     @Published var isShelfVisible: Bool = false
@@ -26,6 +32,15 @@ final class DropShelfService: ObservableObject {
 
     var totalSizeBytes: Int64 {
         items.reduce(0) { $0 + $1.sizeBytes }
+    }
+
+    var imageItems: [ShelfItem] {
+        items.filter(\.isImage)
+    }
+
+    var previewItem: ShelfItem? {
+        guard let id = previewItemID else { return nil }
+        return items.first(where: { $0.id == id })
     }
 
     var validFileURLs: [URL] {
@@ -57,6 +72,7 @@ final class DropShelfService: ObservableObject {
             let isDir = (rv?.isDirectory == true) && (rv?.isPackage != true)
             let immediateSize = isDir ? 0 : Int64(rv?.totalFileAllocatedSize ?? rv?.fileSize ?? 0)
             let parent = url.deletingLastPathComponent().path.replacingOccurrences(of: homePath, with: "~")
+            let isImage = !isDir && (rv?.isPackage != true) && Self.isImageFile(url)
 
             let itemID = UUID()
             items.append(ShelfItem(
@@ -65,9 +81,26 @@ final class DropShelfService: ObservableObject {
                 name: url.lastPathComponent,
                 parentFolder: parent,
                 sizeBytes: immediateSize,
-                isDirectory: isDir
+                isDirectory: isDir,
+                isImage: isImage
             ))
             addedCount += 1
+
+            if isImage {
+                Task.detached(priority: .userInitiated) { [weak self] in
+                    let (thumb, dims) = Self.loadThumbnailAndDimensions(for: url, maxPixelSize: 160)
+                    await MainActor.run { [weak self] in
+                        guard let self = self,
+                              self.items.contains(where: { $0.id == itemID }) else { return }
+                        if let thumb {
+                            self.thumbnails[url] = thumb
+                        }
+                        if let dims {
+                            self.imageDimensions[url] = dims
+                        }
+                    }
+                }
+            }
 
             // Compute folder/package size asynchronously without stalling drop UX
             if isDir || rv?.isPackage == true {
@@ -83,7 +116,8 @@ final class DropShelfService: ObservableObject {
                             name: old.name,
                             parentFolder: old.parentFolder,
                             sizeBytes: computed,
-                            isDirectory: old.isDirectory
+                            isDirectory: old.isDirectory,
+                            isImage: old.isImage
                         )
                     }
                 }
@@ -98,16 +132,19 @@ final class DropShelfService: ObservableObject {
 
     func removeItem(_ id: UUID) {
         items.removeAll { $0.id == id }
+        syncAuxiliaryCaches()
     }
 
     func clearShelf() {
         items.removeAll()
+        syncAuxiliaryCaches()
         showStatus("Đã làm trống ngăn chứa tạm (không xóa file gốc)", isError: false)
     }
 
     func pruneMissingFiles() {
         let fm = FileManager.default
         items.removeAll { !fm.fileExists(atPath: $0.url.path) }
+        syncAuxiliaryCaches()
     }
 
     func handleDragOutCompleted(draggedURLs: [URL], operation: NSDragOperation) {
@@ -118,6 +155,7 @@ final class DropShelfService: ObservableObject {
         if autoClearAfterDragOut || operation == .move {
             let set = Set(draggedURLs.map { $0.standardizedFileURL.path })
             items.removeAll { set.contains($0.url.standardizedFileURL.path) }
+            syncAuxiliaryCaches()
             if operation == .move {
                 showStatus("Đã di chuyển \(draggedURLs.count) mục sang vị trí mới", isError: false)
             } else {
@@ -230,6 +268,7 @@ final class DropShelfService: ObservableObject {
         }
 
         items.removeAll { movedIDs.contains($0.id) }
+        syncAuxiliaryCaches()
         if !movedIDs.isEmpty {
             let extra = failCount > 0 ? " (\(failCount) lỗi)" : ""
             showStatus("Đã di chuyển \(movedIDs.count) mục vào \(destFolder.lastPathComponent)\(extra)", isError: false)
@@ -244,6 +283,7 @@ final class DropShelfService: ObservableObject {
         do {
             try FileManager.default.trashItem(at: item.url, resultingItemURL: nil)
             items.removeAll { $0.id == id }
+            syncAuxiliaryCaches()
             showStatus("Đã đưa \"\(item.name)\" vào Thùng rác", isError: false)
             onDiskSpaceChanged?()
         } catch {
@@ -271,6 +311,7 @@ final class DropShelfService: ObservableObject {
         }
 
         items.removeAll { trashedIDs.contains($0.id) }
+        syncAuxiliaryCaches()
         if !trashedIDs.isEmpty {
             let extra = failCount > 0 ? " (\(failCount) lỗi)" : ""
             showStatus("Đã đưa \(trashedIDs.count) mục vào Thùng rác (\(Self.formatBytes(freedBytes)))\(extra)", isError: false)
@@ -286,6 +327,105 @@ final class DropShelfService: ObservableObject {
 
     func openItem(_ url: URL) {
         NSWorkspace.shared.open(url)
+    }
+
+    func openPreview(for id: UUID) {
+        guard items.contains(where: { $0.id == id }) else { return }
+        previewItemID = id
+    }
+
+    func closePreview() {
+        previewItemID = nil
+    }
+
+    func stepPreview(delta: Int) {
+        let images = imageItems
+        guard !images.isEmpty else {
+            previewItemID = nil
+            return
+        }
+        guard let currentID = previewItemID,
+              let idx = images.firstIndex(where: { $0.id == currentID }) else {
+            previewItemID = images.first?.id
+            return
+        }
+        let nextIdx = (idx + delta + images.count) % images.count
+        previewItemID = images[nextIdx].id
+    }
+
+    func copyImageToClipboard(_ item: ShelfItem) {
+        let pb = NSPasteboard.general
+        pb.clearContents()
+        var objects: [NSPasteboardWriting] = [item.url as NSURL]
+        if let img = NSImage(contentsOf: item.url) ?? thumbnails[item.url] {
+            objects.insert(img, at: 0)
+        }
+        pb.writeObjects(objects)
+        showStatus("Đã copy ảnh \"\(item.name)\" vào Clipboard", isError: false)
+    }
+
+    private func syncAuxiliaryCaches() {
+        let activeURLs = Set(items.map(\.url))
+        thumbnails = thumbnails.filter { activeURLs.contains($0.key) }
+        imageDimensions = imageDimensions.filter { activeURLs.contains($0.key) }
+        if let pid = previewItemID, !items.contains(where: { $0.id == pid }) {
+            previewItemID = nil
+        }
+    }
+
+    nonisolated static func isImageFile(_ url: URL) -> Bool {
+        let ext = url.pathExtension.lowercased()
+        guard !ext.isEmpty else { return false }
+        if let ut = UTType(filenameExtension: ext), ut.conforms(to: .image) {
+            return true
+        }
+        let extraExts: Set<String> = ["png", "jpg", "jpeg", "heic", "heif", "gif", "webp", "tiff", "tif", "bmp", "svg", "icns", "avif", "raw", "dng", "cr2", "nef", "arw"]
+        return extraExts.contains(ext)
+    }
+
+    nonisolated static func loadThumbnailAndDimensions(for url: URL, maxPixelSize: CGFloat = 160) -> (NSImage?, String?) {
+        let options: [CFString: Any] = [kCGImageSourceShouldCache: false]
+        var dimsText: String? = nil
+
+        if let src = CGImageSourceCreateWithURL(url as CFURL, options as CFDictionary) {
+            if let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
+               let w = props[kCGImagePropertyPixelWidth] as? Int,
+               let h = props[kCGImagePropertyPixelHeight] as? Int,
+               w > 0, h > 0 {
+                let orientation = (props[kCGImagePropertyOrientation] as? Int) ?? 1
+                // Swap W/H for rotated EXIF orientations 5...8
+                if orientation >= 5 && orientation <= 8 {
+                    dimsText = "\(h)×\(w)"
+                } else {
+                    dimsText = "\(w)×\(h)"
+                }
+            }
+
+            let thumbOpts: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+                kCGImageSourceShouldCacheImmediately: true
+            ]
+            if let cgThumb = CGImageSourceCreateThumbnailAtIndex(src, 0, thumbOpts as CFDictionary) {
+                let nsThumb = NSImage(cgImage: cgThumb, size: NSSize(width: cgThumb.width, height: cgThumb.height))
+                return (nsThumb, dimsText)
+            }
+        }
+
+        // Fallback for SVG / vector / formats handled directly by NSImage
+        if let fallback = NSImage(contentsOf: url) {
+            let size = fallback.size
+            if dimsText == nil && size.width > 0 && size.height > 0 {
+                dimsText = "\(Int(size.width))×\(Int(size.height))"
+            }
+            return (fallback, dimsText)
+        }
+        return (nil, dimsText)
+    }
+
+    nonisolated static func loadPreviewImage(for url: URL, maxPixelSize: CGFloat = 1400) -> NSImage? {
+        loadThumbnailAndDimensions(for: url, maxPixelSize: maxPixelSize).0
     }
 
     // MARK: - Helpers

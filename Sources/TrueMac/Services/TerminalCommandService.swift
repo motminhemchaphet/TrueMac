@@ -64,7 +64,7 @@ struct SavedTerminalCommand: Identifiable, Codable, Equatable, Sendable {
 
 @MainActor
 final class TerminalCommandService: ObservableObject {
-    static let categories: [String] = ["Hệ thống", "Dev", "Mạng", "Tuỳ chọn"]
+    static let categories: [String] = ["Hệ thống", "Dọn dẹp", "Dev", "Mạng", "macOS", "Tuỳ chọn"]
 
     @Published var commands: [SavedTerminalCommand] = []
     @Published var statusMessage: String = ""
@@ -78,6 +78,7 @@ final class TerminalCommandService: ObservableObject {
 
     private let storageKey = "truemac_saved_terminal_commands_v1"
     private let seededKey = "truemac_saved_terminal_commands_seeded_v1"
+    private let seededV2Key = "truemac_saved_terminal_commands_seeded_v2"
 
     init() {
         loadCommands()
@@ -337,46 +338,300 @@ final class TerminalCommandService: ObservableObject {
 
     // MARK: - Persistence & Starter Templates
 
+    static let builtInPresetCommands: [SavedTerminalCommand] = [
+        // Dev
+        SavedTerminalCommand(
+            name: "Cập nhật Homebrew",
+            command: "brew update && brew upgrade",
+            category: "Dev",
+            terminalChoice: .terminalApp,
+            isPinned: true
+        ),
+        SavedTerminalCommand(
+            name: "Kiểm tra môi trường Homebrew (Doctor)",
+            command: "brew doctor",
+            category: "Dev",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Giải phóng nhanh Port đang bị kẹt",
+            command: "printf 'Nhập số Port cần tắt (VD 3000): '; read port; pids=$(lsof -ti :\"$port\"); [ -n \"$pids\" ] && kill -9 $pids && echo \"✅ Đã tắt port $port\" || echo \"Không có tiến trình chạy trên port $port\"",
+            category: "Dev",
+            terminalChoice: .terminalApp,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Xem phiên bản Swift, Git, Node & Python",
+            command: "echo \"Swift: $(swift --version 2>/dev/null | head -n1)\"; git --version 2>/dev/null; which node >/dev/null && echo \"Node: $(node -v) | npm: $(npm -v)\"; which python3 >/dev/null && python3 --version",
+            category: "Dev",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Liệt kê gói Homebrew & Casks đã cài",
+            command: "echo '=== Formulae ===' && brew leaves && echo '\\n=== Casks ===' && brew list --cask",
+            category: "Dev",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Dọn Docker images & build cache dư thừa",
+            command: "docker system df && docker system prune -f",
+            category: "Dev",
+            terminalChoice: .terminalApp,
+            isPinned: false
+        ),
+
+        // Mạng
+        SavedTerminalCommand(
+            name: "Xóa DNS Cache macOS",
+            command: "sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder && echo '✅ Đã làm mới DNS Cache!'",
+            category: "Mạng",
+            terminalChoice: .terminalApp,
+            isPinned: true
+        ),
+        SavedTerminalCommand(
+            name: "Xem các Port đang mở (Listening)",
+            command: "lsof -iTCP -sTCP:LISTEN -n -P",
+            category: "Mạng",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Xem IP nội bộ, Gateway & IP Public",
+            command: "iface=$(route get default 2>/dev/null | awk '/interface:/{print $2}'); gw=$(route get default 2>/dev/null | awk '/gateway:/{print $2}'); localip=$(ipconfig getifaddr \"$iface\" 2>/dev/null); pubip=$(curl -s --max-time 4 https://api.ipify.org); echo \"Interface: $iface\\nLocal IP:  $localip\\nGateway:   $gw\\nPublic IP: $pubip\"",
+            category: "Mạng",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Ping kiểm tra độ trễ 1.1.1.1 & 8.8.8.8",
+            command: "ping -c 4 1.1.1.1 && echo '---' && ping -c 4 8.8.8.8",
+            category: "Mạng",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Quét thiết bị đang online trong mạng LAN",
+            command: "arp -a | grep -v 'incomplete'",
+            category: "Mạng",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Xem thông số Wi-Fi & tốc độ kết nối",
+            command: "system_profiler SPAirPortDataType 2>/dev/null | awk '/Current Network Information:/,/Other Local Wi-Fi Networks:/' | head -n 16",
+            category: "Mạng",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Khởi động lại kết nối Wi-Fi (en0)",
+            command: "networksetup -setairportpower en0 off && sleep 1 && networksetup -setairportpower en0 on && echo '📶 Đã khởi động lại Wi-Fi (en0)!'",
+            category: "Mạng",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+
+        // Hệ thống
+        SavedTerminalCommand(
+            name: "Thông tin macOS & Uptime",
+            command: "sw_vers && uname -m && uptime",
+            category: "Hệ thống",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Kiểm tra Pin & Chu kỳ sạc",
+            command: "pmset -g batt && system_profiler SPPowerDataType 2>/dev/null | grep -E 'Cycle Count|Condition|Maximum Capacity|State of Charge' || true",
+            category: "Hệ thống",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Xem app đang ngăn Mac ngủ (Assertions)",
+            command: "pmset -g assertions",
+            category: "Hệ thống",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Dung lượng phân vùng & Ổ đĩa (df -h)",
+            command: "df -h / /System/Volumes/Data",
+            category: "Hệ thống",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Giải phóng RAM Cache bị chiếm dụng (Purge)",
+            command: "sudo purge && echo '✅ Đã làm mới bộ nhớ RAM Cache!'",
+            category: "Hệ thống",
+            terminalChoice: .terminalApp,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Giữ Mac không ngủ trong 1 giờ (Caffeinate)",
+            command: "echo '☕ Đang giữ Mac thức 60 phút (nhấn Ctrl+C để dừng)...' && caffeinate -dims -t 3600",
+            category: "Hệ thống",
+            terminalChoice: .terminalApp,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Lịch sử khởi động / tắt máy gần đây",
+            command: "last reboot | head -n 15",
+            category: "Hệ thống",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Kiểm tra bảo mật SIP & Gatekeeper",
+            command: "csrutil status; spctl --status || true",
+            category: "Hệ thống",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+
+        // Dọn dẹp
+        SavedTerminalCommand(
+            name: "Đo dung lượng Cache Dev (Xcode/npm/Brew)",
+            command: "du -sh ~/Library/Developer/Xcode/DerivedData ~/Library/Caches/CocoaPods ~/.npm ~/.pnpm-store ~/Library/Caches/Homebrew 2>/dev/null || true",
+            category: "Dọn dẹp",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Dọn sạch cache & gói cũ của Homebrew",
+            command: "brew cleanup --prune=all && brew autoremove && echo '✅ Đã dọn sạch cache Homebrew!'",
+            category: "Dọn dẹp",
+            terminalChoice: .terminalApp,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Tìm Top 20 file nặng (>100MB) trong Home",
+            command: "find ~ -maxdepth 4 -type f -size +100M -exec ls -lh {} + 2>/dev/null | sort -k5 -hr | head -n 20",
+            category: "Dọn dẹp",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Xoá sạch Xcode DerivedData",
+            command: "du -sh ~/Library/Developer/Xcode/DerivedData 2>/dev/null; rm -rf ~/Library/Developer/Xcode/DerivedData/* && echo '✅ Đã dọn Xcode DerivedData!'",
+            category: "Dọn dẹp",
+            terminalChoice: .terminalApp,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Đánh lại chỉ mục tìm kiếm Spotlight",
+            command: "sudo mdutil -E / && echo '🔍 Đang xây dựng lại chỉ mục Spotlight!'",
+            category: "Dọn dẹp",
+            terminalChoice: .terminalApp,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Làm mới Cache Font hệ thống",
+            command: "sudo atsutil databases -remove && atsutil server -shutdown && atsutil server -ping && echo '✅ Đã làm mới Font Cache!'",
+            category: "Dọn dẹp",
+            terminalChoice: .terminalApp,
+            isPinned: false
+        ),
+
+        // macOS
+        SavedTerminalCommand(
+            name: "Hiện / Ẩn file ẩn trong Finder (Bật/Tắt)",
+            command: "cur=$(defaults read com.apple.finder AppleShowAllFiles 2>/dev/null || echo 0); if [ \"$cur\" = \"1\" ] || [ \"$cur\" = \"TRUE\" ] || [ \"$cur\" = \"true\" ]; then defaults write com.apple.finder AppleShowAllFiles -bool false; echo '🙈 Đã ẨN file ẩn'; else defaults write com.apple.finder AppleShowAllFiles -bool true; echo '👁️ Đã HIỆN file ẩn'; fi; killall Finder",
+            category: "macOS",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Gỡ lỗi \"App bị hỏng\" / Quarantine (xattr)",
+            command: "printf 'Kéo thả app/file vào đây rồi nhấn Enter: '; read target; xattr -cr \"$target\" && echo '✅ Đã gỡ thuộc tính quarantine!'",
+            category: "macOS",
+            terminalChoice: .terminalApp,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Khởi động lại Finder, Dock & Control Center",
+            command: "killall Finder Dock SystemUIServer && echo '✅ Đã làm mới Finder, Dock & Menu Bar!'",
+            category: "macOS",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Làm mới menu \"Mở bằng...\" (LaunchServices)",
+            command: "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -kill -r -domain local -domain system -domain user && echo '✅ Đã làm mới LaunchServices!'",
+            category: "macOS",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Đổi Screenshot giữa PNG và JPG",
+            command: "cur=$(defaults read com.apple.screencapture type 2>/dev/null || echo png); if [ \"$cur\" = \"jpg\" ]; then defaults write com.apple.screencapture type png; echo '📸 Đã đổi Screenshot về PNG'; else defaults write com.apple.screencapture type jpg; echo '📸 Đã đổi Screenshot sang JPG (nhẹ hơn)'; fi; killall SystemUIServer",
+            category: "macOS",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Tắt độ trễ ẩn/hiện Dock (Instant Dock)",
+            command: "defaults write com.apple.dock autohide-delay -float 0 && defaults write com.apple.dock autohide-time-modifier -float 0.15 && killall Dock && echo '⚡ Dock hiện tức thì!'",
+            category: "macOS",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Khôi phục tốc độ Dock macOS mặc định",
+            command: "defaults delete com.apple.dock autohide-delay 2>/dev/null; defaults delete com.apple.dock autohide-time-modifier 2>/dev/null; killall Dock && echo '↩️ Đã khôi phục tốc độ Dock mặc định!'",
+            category: "macOS",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        )
+    ]
+
+    @discardableResult
+    func restoreBuiltInPresets(silentIfZero: Bool = false) -> Int {
+        var existingCommands = Set(commands.map { $0.command.trimmingCharacters(in: .whitespacesAndNewlines) })
+        var existingNames = Set(commands.map { $0.name.lowercased() })
+        var addedCount = 0
+
+        for preset in Self.builtInPresetCommands {
+            let trimmedCmd = preset.command.trimmingCharacters(in: .whitespacesAndNewlines)
+            if existingCommands.contains(trimmedCmd) || existingNames.contains(preset.name.lowercased()) {
+                continue
+            }
+            commands.append(preset)
+            existingCommands.insert(trimmedCmd)
+            existingNames.insert(preset.name.lowercased())
+            addedCount += 1
+        }
+
+        if addedCount > 0 {
+            saveCommands()
+            showStatus("Đã thêm \(addedCount) lệnh Terminal hữu ích vào danh sách", isError: false)
+        } else if !silentIfZero {
+            showStatus("Tất cả \(Self.builtInPresetCommands.count) lệnh mẫu hữu ích đều đã có sẵn", isError: false)
+        }
+        return addedCount
+    }
+
     private func loadCommands() {
         if let data = UserDefaults.standard.data(forKey: storageKey),
            let decoded = try? JSONDecoder().decode([SavedTerminalCommand].self, from: data) {
             commands = decoded
+        } else if !UserDefaults.standard.bool(forKey: seededKey) {
+            commands = Self.builtInPresetCommands
+            UserDefaults.standard.set(true, forKey: seededKey)
+            UserDefaults.standard.set(true, forKey: seededV2Key)
+            saveCommands()
             return
         }
 
-        if !UserDefaults.standard.bool(forKey: seededKey) {
-            commands = [
-                SavedTerminalCommand(
-                    name: "Cập nhật Homebrew",
-                    command: "brew update && brew upgrade",
-                    category: "Dev",
-                    terminalChoice: .terminalApp,
-                    isPinned: true
-                ),
-                SavedTerminalCommand(
-                    name: "Xóa DNS Cache macOS",
-                    command: "sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder && echo '✅ Đã làm mới DNS Cache!'",
-                    category: "Mạng",
-                    terminalChoice: .terminalApp,
-                    isPinned: true
-                ),
-                SavedTerminalCommand(
-                    name: "Xem các Port đang mở (Listening)",
-                    command: "lsof -iTCP -sTCP:LISTEN -n -P",
-                    category: "Mạng",
-                    terminalChoice: .inlineOutput,
-                    isPinned: false
-                ),
-                SavedTerminalCommand(
-                    name: "Thông tin macOS & Uptime",
-                    command: "sw_vers && uname -m && uptime",
-                    category: "Hệ thống",
-                    terminalChoice: .inlineOutput,
-                    isPinned: false
-                )
-            ]
+        // Non-destructive upgrade: append newly added built-in utility commands once without overwriting user edits
+        if !UserDefaults.standard.bool(forKey: seededV2Key) {
             UserDefaults.standard.set(true, forKey: seededKey)
-            saveCommands()
+            UserDefaults.standard.set(true, forKey: seededV2Key)
+            _ = restoreBuiltInPresets(silentIfZero: true)
+            statusMessage = ""
         }
     }
 
