@@ -222,6 +222,9 @@ final class DockBarPanelController: NSObject {
         var hostingController: NSHostingController<DockBarView>?
         var velocityX: Double = 0
         var velocityY: Double = 0
+        var cached1xWidth: Double = 0
+        var cached1xHeight: Double = 0
+        var lastScaleSetAt: CFAbsoluteTime = 0
 
         init(slot: DockSlot) {
             self.slot = slot
@@ -450,6 +453,8 @@ final class DockBarPanelController: NSObject {
     func refreshLayout(animated: Bool = true) {
         guard !isUserInteracting, !isHiddenForFullScreen else { return }
         for h in allHolders {
+            h.cached1xWidth = 0
+            h.cached1xHeight = 0
             if shouldShowSlot(h.slot) {
                 if h.panel == nil { createPanel(for: h) }
                 if h.panel?.isVisible == false {
@@ -832,14 +837,18 @@ final class DockBarPanelController: NSObject {
         case .top: band = 0
         }
 
+        let isVertEdge = (edge == .left || edge == .right)
+        let innerTrim = isVertEdge ? 6.0 : 4.0
+        let tilePad = isVertEdge ? 14.5 : 16.0
+
         if band >= 24.0 {
             if tile >= 14.0 {
-                return min(132.0, max(30.0, min(band - 4.0, tile + 16.0).rounded()))
+                return min(132.0, max(30.0, min(band - innerTrim, tile + tilePad).rounded()))
             }
-            return min(132.0, max(30.0, (band - 4.0).rounded()))
+            return min(132.0, max(30.0, (band - innerTrim).rounded()))
         }
         if tile >= 14.0 {
-            return min(132.0, max(30.0, (tile + 16.0).rounded()))
+            return min(132.0, max(30.0, (tile + tilePad).rounded()))
         }
         return Self.referenceDockBarHeight
     }
@@ -859,20 +868,25 @@ final class DockBarPanelController: NSObject {
 
     private func measured1xGlassWidth(for slot: DockSlot) -> Double {
         let holder = self.holder(for: slot)
+        if holder.cached1xWidth > 0 && (CFAbsoluteTimeGetCurrent() - holder.lastScaleSetAt) < 0.14 {
+            return holder.cached1xWidth
+        }
         let appliedScale = max(0.35, min(2.40, min(settings.dockBarScale, layoutState.maxScale(for: slot))))
         var currentGlassW: Double = 0
         if let hosting = holder.hostingController {
             hosting.view.layoutSubtreeIfNeeded()
             let fw = Double(hosting.view.fittingSize.width) - 16.0
-            if fw >= 40.0 {
+            if fw >= 24.0 {
                 currentGlassW = fw
             }
         }
-        if currentGlassW < 40.0, let p = holder.panel, p.frame.width >= 60.0 {
+        if currentGlassW < 24.0, let p = holder.panel, p.frame.width >= 40.0 {
             currentGlassW = Double(p.frame.width) - 16.0
         }
-        guard currentGlassW >= 40.0 else { return 0 }
-        return currentGlassW / appliedScale
+        guard currentGlassW >= 24.0 else { return holder.cached1xWidth }
+        let w1x = currentGlassW / appliedScale
+        holder.cached1xWidth = w1x
+        return w1x
     }
 
     private func refreshSlowDockMetrics(on screen: NSScreen, dockRect: CGRect?) {
@@ -914,20 +928,25 @@ final class DockBarPanelController: NSObject {
 
     private func measured1xGlassHeight(for slot: DockSlot) -> Double {
         let holder = self.holder(for: slot)
+        if holder.cached1xHeight > 0 && (CFAbsoluteTimeGetCurrent() - holder.lastScaleSetAt) < 0.14 {
+            return holder.cached1xHeight
+        }
         let appliedScale = max(0.35, min(2.40, min(settings.dockBarScale, layoutState.maxScale(for: slot))))
         var currentGlassH: Double = 0
         if let hosting = holder.hostingController {
             hosting.view.layoutSubtreeIfNeeded()
             let fh = Double(hosting.view.fittingSize.height) - 16.0
-            if fh >= 40.0 {
+            if fh >= 32.0 {
                 currentGlassH = fh
             }
         }
-        if currentGlassH < 40.0, let p = holder.panel, p.frame.height >= 60.0 {
+        if currentGlassH < 32.0, let p = holder.panel, p.frame.height >= 48.0 {
             currentGlassH = Double(p.frame.height) - 16.0
         }
-        guard currentGlassH >= 40.0 else { return 0 }
-        return currentGlassH / appliedScale
+        guard currentGlassH >= 32.0 else { return holder.cached1xHeight }
+        let h1x = currentGlassH / appliedScale
+        holder.cached1xHeight = h1x
+        return h1x
     }
 
     @discardableResult
@@ -946,7 +965,12 @@ final class DockBarPanelController: NSObject {
         let orientationChanged = (layoutState.isVertical != shouldBeVertical)
         if orientationChanged {
             layoutState.isVertical = shouldBeVertical
-            // Reset fit caps when rotating so the new axis measures fresh 1x dimensions cleanly
+            let now = CFAbsoluteTimeGetCurrent()
+            for h in allHolders {
+                h.cached1xWidth = 0
+                h.cached1xHeight = 0
+                h.lastScaleSetAt = now
+            }
             layoutState.setMaxScale(2.40, for: .left)
             layoutState.setMaxScale(2.40, for: .right)
             if settings.autoSyncMacDockSize {
@@ -956,6 +980,12 @@ final class DockBarPanelController: NSObject {
                 settings.dockBarScale = target
             }
             return true
+        }
+
+        // Prevent cap recalculation while SwiftUI is settling from a very recent scale change
+        let recentlyScaled = (CFAbsoluteTimeGetCurrent() - max(leftHolder.lastScaleSetAt, rightHolder.lastScaleSetAt)) < 0.14
+        if recentlyScaled && !force {
+            return false
         }
 
         var targetBaseScale = settings.dockBarScale
@@ -1011,6 +1041,10 @@ final class DockBarPanelController: NSObject {
                     nextRightCap = sharedCap
                 }
             }
+            // Keep both Top & Bottom vertical bars identical width!
+            let uniformVertCap = min(nextLeftCap, nextRightCap)
+            nextLeftCap = uniformVertCap
+            nextRightCap = uniformVertCap
         } else {
             let leftW1x = measured1xGlassWidth(for: .left)
             let rightW1x = hasRight ? measured1xGlassWidth(for: .right) : 0
@@ -1051,6 +1085,11 @@ final class DockBarPanelController: NSObject {
         layoutState.setMaxScale(nextRightCap, for: .right)
 
         let capChanged = abs(prevLeftCap - nextLeftCap) > 0.012 || abs(prevRightCap - nextRightCap) > 0.012
+        if baseScaleChanged || capChanged {
+            let now = CFAbsoluteTimeGetCurrent()
+            leftHolder.lastScaleSetAt = now
+            rightHolder.lastScaleSetAt = now
+        }
         return baseScaleChanged || capChanged
     }
 
@@ -1073,7 +1112,7 @@ final class DockBarPanelController: NSObject {
             guard let panel = holder.panel, panel.isVisible, let hosting = holder.hostingController else { continue }
             hosting.view.layoutSubtreeIfNeeded()
             let fitting = hosting.view.fittingSize
-            let newW = max(80, ceil(fitting.width))
+            let newW = max(32, ceil(fitting.width))
             let newH = max(28, ceil(fitting.height))
             var frame = panel.frame
             frame.size = NSSize(width: newW, height: newH)
@@ -1529,12 +1568,12 @@ final class DockBarPanelController: NSObject {
                     let visualGlassW = Double(panelW - shadowInset * 2.0)
                     if dockEdge == .left {
                         let leftBand = Double(max(0, visFrame.minX - scrFrame.minX))
-                        let margin = leftBand >= 24.0 ? CGFloat(max(4.0, min(5.5, leftBand - dockThickness))) : 4.5
+                        let margin = leftBand >= 24.0 ? CGFloat(max(4.0, min(6.0, (leftBand - dockThickness) * 0.85))) : 4.5
                         let centerX = scrFrame.minX + margin + CGFloat(dockThickness) / 2.0
                         return centerX - CGFloat(visualGlassW) / 2.0 - shadowInset
                     } else {
                         let rightBand = Double(max(0, scrFrame.maxX - visFrame.maxX))
-                        let margin = rightBand >= 24.0 ? CGFloat(max(4.0, min(5.5, rightBand - dockThickness))) : 4.5
+                        let margin = rightBand >= 24.0 ? CGFloat(max(4.0, min(6.0, (rightBand - dockThickness) * 0.85))) : 4.5
                         let centerX = scrFrame.maxX - margin - CGFloat(dockThickness) / 2.0
                         return centerX - CGFloat(visualGlassW) / 2.0 - shadowInset
                     }
@@ -1616,7 +1655,7 @@ final class DockBarPanelController: NSObject {
         }
         hosting.view.layoutSubtreeIfNeeded()
         let fitting = hosting.view.fittingSize
-        let measuredW = max(80, ceil(fitting.width))
+        let measuredW = max(32, ceil(fitting.width))
         let measuredH = max(28, ceil(fitting.height))
         let panelW = (forceSizeUpdate || abs(panel.frame.width - measuredW) > 2.0) ? measuredW : panel.frame.width
         let panelH = (forceSizeUpdate || abs(panel.frame.height - measuredH) > 2.0) ? measuredH : panel.frame.height

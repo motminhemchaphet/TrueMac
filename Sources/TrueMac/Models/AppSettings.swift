@@ -165,8 +165,8 @@ enum DockModuleID: String, CaseIterable, Identifiable, Codable, Hashable, Sendab
         }
     }
 
-    static let defaultLeftModules: [DockModuleID] = [.cpu, .gpu, .ram, .ssd, .display, .clock]
-    static let defaultRightModules: [DockModuleID] = [.thermal, .input, .shelf, .terminal, .remote]
+    static let defaultLeftModules: [DockModuleID] = [.cpu, .gpu, .ram, .ssd, .display]
+    static let defaultRightModules: [DockModuleID] = [.thermal, .input, .shelf, .terminal, .remote, .clock]
 }
 
 enum DockPairPlacementMode: String, CaseIterable, Identifiable, Codable, Sendable {
@@ -247,6 +247,16 @@ final class AppSettings: ObservableObject {
     @AppStorage("dock_rightModulesJSON") var dockRightModulesJSON: String = ""
     @AppStorage("dock_rightFloatX") var dockRightFloatX: Double = -1
     @AppStorage("dock_rightFloatY") var dockRightFloatY: Double = -1
+    @AppStorage("dock_v2_clock_right_migrated") private var clockRightMigrated: Bool = false
+
+    func migrateDefaultClockIfNeeded() {
+        guard !clockRightMigrated else { return }
+        clockRightMigrated = true
+        let oldDefaultLeft: [DockModuleID] = [.cpu, .gpu, .ram, .ssd, .display, .clock]
+        if leftDockModules == oldDefaultLeft && !rightDockModules.contains(.clock) {
+            setModule(.clock, side: .right)
+        }
+    }
 
     var dockPairPlacement: DockPairPlacementMode {
         get { DockPairPlacementMode(rawValue: dockPairPlacementRaw) ?? .followMacDock }

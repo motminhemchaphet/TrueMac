@@ -44,6 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     nonisolated(unsafe) private var resignActiveObserver: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        settings.migrateDefaultClockIfNeeded()
         storageCleaner.onDiskSpaceChanged = { [weak self] in
             self?.systemMonitor.sample()
         }
