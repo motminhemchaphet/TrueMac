@@ -39,7 +39,27 @@ struct NativeGlassBackground: NSViewRepresentable {
 
 // MARK: - DockFix-Style Liquid Glass Dock Extension Bar (Scalable, Draggable, Zero Jitter)
 
+@MainActor
+final class DockBarLayoutState: ObservableObject {
+    @Published var leftMaxScale: Double = 2.40
+    @Published var rightMaxScale: Double = 2.40
+
+    func maxScale(for slot: DockSlot) -> Double {
+        slot == .left ? leftMaxScale : rightMaxScale
+    }
+
+    func setMaxScale(_ val: Double, for slot: DockSlot) {
+        if slot == .left {
+            if abs(leftMaxScale - val) > 0.005 { leftMaxScale = val }
+        } else {
+            if abs(rightMaxScale - val) > 0.005 { rightMaxScale = val }
+        }
+    }
+}
+
 struct DockBarView: View {
+    let slot: DockSlot
+    @ObservedObject var layoutState: DockBarLayoutState
     @ObservedObject var settings: AppSettings
     @ObservedObject var systemMonitor: SystemMonitorService
     @ObservedObject var thermalFan: ThermalFanService
@@ -54,7 +74,8 @@ struct DockBarView: View {
     @State private var isHoveringResizeEdge: Bool = false
 
     private var s: CGFloat {
-        CGFloat(min(2.40, max(0.35, settings.dockBarScale)))
+        let fitted = min(settings.dockBarScale, layoutState.maxScale(for: slot))
+        return CGFloat(min(2.40, max(0.35, fitted)))
     }
 
     private var effectiveHeight: CGFloat {
@@ -77,28 +98,28 @@ struct DockBarView: View {
         min(32, max(10, effectiveHeight * 0.31))
     }
 
-    private var hasAnyHardwareMetric: Bool {
-        settings.showCPUInMenuBar || settings.showGPUInMenuBar || settings.showRAMInMenuBar || settings.showDiskInMenuBar
+    private var activeModules: [DockModuleID] {
+        settings.visibleModules(for: slot).filter { mod in
+            if mod == .display { return displayManager.primaryDisplay != nil }
+            return true
+        }
     }
 
-    private var hasAnyThermalMetric: Bool {
-        settings.showTempInMenuBar || settings.showFanInMenuBar
-    }
-
-    private var hasAnyVisibleSection: Bool {
-        hasAnyHardwareMetric || hasAnyThermalMetric || (settings.hasAnyDisplayMetricEnabled && displayManager.primaryDisplay != nil) || settings.showInputIndicator || settings.showShelfInDockBar || settings.showTerminalInDockBar || settings.showClockInDockBar
+    private func isHardwareRingGroup(_ mod: DockModuleID) -> Bool {
+        mod == .cpu || mod == .gpu || mod == .ram || mod == .ssd
     }
 
     var body: some View {
+        let modules = activeModules
         HStack(spacing: 5 * s) {
             // Subtle drag handle on the left
             Image(systemName: "line.3.horizontal")
                 .font(.system(size: 8.5 * s, weight: .bold))
                 .foregroundStyle(secondaryText.opacity(0.55))
                 .frame(width: 10 * s)
-                .help("Kéo giữ bất kỳ đâu để di chuyển thanh này")
+                .help("Kéo giữ để di chuyển • Double-Click để tự canh chỉnh")
 
-            if !hasAnyVisibleSection {
+            if modules.isEmpty {
                 HoverGlassPill(isLight: isLightTheme, scale: s, action: { onSelectTab(.settings) }) {
                     HStack(spacing: 5 * s) {
                         Image(systemName: "macstudio.fill")
@@ -109,207 +130,12 @@ struct DockBarView: View {
                             .foregroundStyle(primaryText)
                     }
                 }
-            }
-
-            // 1. Hardware Telemetry Cluster
-            if hasAnyHardwareMetric {
-                HStack(spacing: 4 * s) {
-                    if settings.showCPUInMenuBar {
-                        RingMetricPill(
-                            label: "CPU",
-                            valueText: String(format: "%.0f%%", systemMonitor.stats.cpuTotalPercent),
-                            progress: systemMonitor.stats.cpuTotalPercent / 100.0,
-                            accent: loadColor(systemMonitor.stats.cpuTotalPercent, base: .cyan, mid: .blue),
-                            primaryText: primaryText,
-                            secondaryText: secondaryText,
-                            isLight: isLightTheme,
-                            scale: s
-                        ) {
-                            onOpenProcesses(.cpu)
-                        }
-                        .help("Click để xem tiến trình ngốn CPU cao nhất")
+            } else {
+                ForEach(Array(modules.enumerated()), id: \.element) { idx, mod in
+                    if idx > 0 && !(isHardwareRingGroup(modules[idx - 1]) && isHardwareRingGroup(mod)) {
+                        glassDivider
                     }
-
-                    if settings.showGPUInMenuBar {
-                        RingMetricPill(
-                            label: "GPU",
-                            valueText: String(format: "%.0f%%", systemMonitor.stats.gpuTotalPercent),
-                            progress: systemMonitor.stats.gpuTotalPercent / 100.0,
-                            accent: loadColor(systemMonitor.stats.gpuTotalPercent, base: .purple, mid: .pink),
-                            primaryText: primaryText,
-                            secondaryText: secondaryText,
-                            isLight: isLightTheme,
-                            scale: s
-                        ) {
-                            onOpenProcesses(.gpu)
-                        }
-                        .help("Click để xem tiến trình dùng GPU cao nhất")
-                    }
-
-                    if settings.showRAMInMenuBar {
-                        RingMetricPill(
-                            label: "RAM",
-                            valueText: String(format: "%.0f%%", systemMonitor.stats.ramUsedPercent),
-                            progress: systemMonitor.stats.ramUsedPercent / 100.0,
-                            accent: loadColor(systemMonitor.stats.ramUsedPercent, base: .mint, mid: .green),
-                            primaryText: primaryText,
-                            secondaryText: secondaryText,
-                            isLight: isLightTheme,
-                            scale: s
-                        ) {
-                            onOpenProcesses(.ram)
-                        }
-                        .help("Click để xem tiến trình chiếm RAM nhiều nhất")
-                    }
-
-                    if settings.showDiskInMenuBar {
-                        IconMetricPill(
-                            icon: "internaldrive.fill",
-                            label: "SSD",
-                            valueText: formatDiskFree(systemMonitor.stats.diskFreeGB),
-                            accent: .orange,
-                            primaryText: primaryText,
-                            secondaryText: secondaryText,
-                            isLight: isLightTheme,
-                            scale: s
-                        ) {
-                            onSelectTab(.storage)
-                        }
-                        .help("Click để dọn rác SSD, tìm file lớn/trùng lặp & đo tốc độ ổ cứng")
-                    }
-                }
-            }
-
-            // 2. Thermal & Fan Pill
-            if hasAnyThermalMetric {
-                if hasAnyHardwareMetric { glassDivider }
-                ThermalDockPill(
-                    tempC: max(thermalFan.state.cpuTempC, thermalFan.state.gpuTempC),
-                    fanRPM: thermalFan.state.fans.first?.currentRPM,
-                    showTemp: settings.showTempInMenuBar,
-                    showFan: settings.showFanInMenuBar,
-                    primaryText: primaryText,
-                    secondaryText: secondaryText,
-                    isLight: isLightTheme,
-                    scale: s
-                ) {
-                    onSelectTab(.fan)
-                }
-            }
-
-            // 3. Display Specs Pill (Each sub-metric independently toggleable!)
-            if settings.hasAnyDisplayMetricEnabled, let disp = displayManager.primaryDisplay {
-                if hasAnyHardwareMetric || hasAnyThermalMetric { glassDivider }
-                DisplayDockPill(
-                    display: disp,
-                    showRes: settings.showDisplayRes,
-                    showRefresh: settings.showDisplayRefresh,
-                    showColorBit: settings.showDisplayColorBit,
-                    showProfile: settings.showDisplayProfile,
-                    primaryText: primaryText,
-                    secondaryText: secondaryText,
-                    isLight: isLightTheme,
-                    scale: s
-                ) {
-                    onSelectTab(.display)
-                }
-            }
-
-            // 4. Vietnamese Simple Telex Indicator Pill
-            if settings.showInputIndicator {
-                if hasAnyHardwareMetric || hasAnyThermalMetric || (settings.hasAnyDisplayMetricEnabled && displayManager.primaryDisplay != nil) {
-                    glassDivider
-                }
-                InputModeDockPill(
-                    vietnameseInput: vietnameseInput,
-                    primaryText: primaryText,
-                    secondaryText: secondaryText,
-                    isLight: isLightTheme,
-                    scale: s,
-                    onToggle: { vietnameseInput.toggleVietnameseMode() }
-                )
-            }
-
-            // 4.5. Temporary File Drop Shelf Pill ("Ngăn chứa tạm")
-            if settings.showShelfInDockBar {
-                if hasAnyHardwareMetric || hasAnyThermalMetric || (settings.hasAnyDisplayMetricEnabled && displayManager.primaryDisplay != nil) || settings.showInputIndicator {
-                    glassDivider
-                }
-                DropShelfDockPill(
-                    shelf: dropShelf,
-                    primaryText: primaryText,
-                    secondaryText: secondaryText,
-                    isLight: isLightTheme,
-                    scale: s,
-                    action: onToggleDropShelf
-                )
-            }
-
-            // 4.6. Compact Terminal Command List Quick Button
-            if settings.showTerminalInDockBar {
-                if hasAnyHardwareMetric || hasAnyThermalMetric || (settings.hasAnyDisplayMetricEnabled && displayManager.primaryDisplay != nil) || settings.showInputIndicator || settings.showShelfInDockBar {
-                    glassDivider
-                }
-                HoverGlassPill(isLight: isLightTheme, scale: s, action: { onSelectTab(.terminal) }) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 6 * s, style: .continuous)
-                            .fill(isLightTheme ? Color.black.opacity(0.10) : Color(red: 0.08, green: 0.14, blue: 0.12).opacity(0.85))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 6 * s, style: .continuous)
-                                    .strokeBorder(Color.green.opacity(0.55), lineWidth: 0.9)
-                            )
-                            .frame(width: 24 * s, height: 22 * s)
-                        Image(systemName: "terminal.fill")
-                            .font(.system(size: 10.5 * s, weight: .bold))
-                            .foregroundStyle(.green)
-                    }
-                }
-                .help("Danh sách lệnh Terminal đã lưu — Click để mở hoặc chạy nhanh bằng chuột phải")
-            }
-
-            // 4.7. QR Remote & LAN Share Quick Button
-            if settings.showRemoteInDockBar {
-                if hasAnyHardwareMetric || hasAnyThermalMetric || (settings.hasAnyDisplayMetricEnabled && displayManager.primaryDisplay != nil) || settings.showInputIndicator || settings.showShelfInDockBar || settings.showTerminalInDockBar {
-                    glassDivider
-                }
-                HoverGlassPill(isLight: isLightTheme, scale: s, action: { onSelectTab(.remote) }) {
-                    ZStack(alignment: .topTrailing) {
-                        RoundedRectangle(cornerRadius: 6 * s, style: .continuous)
-                            .fill(isLightTheme ? Color.black.opacity(0.10) : Color(red: 0.08, green: 0.13, blue: 0.22).opacity(0.85))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 6 * s, style: .continuous)
-                                    .strokeBorder((remoteService.connectedClients.isEmpty ? Color.cyan : Color.green).opacity(0.65), lineWidth: 0.9)
-                            )
-                            .frame(width: 24 * s, height: 22 * s)
-                        Image(systemName: "iphone.radiowaves.left.and.right")
-                            .font(.system(size: 10.5 * s, weight: .bold))
-                            .foregroundStyle(remoteService.connectedClients.isEmpty ? .cyan : .green)
-                            .frame(width: 24 * s, height: 22 * s)
-                        if !remoteService.connectedClients.isEmpty {
-                            Circle()
-                                .fill(Color.green)
-                                .frame(width: 5 * s, height: 5 * s)
-                                .offset(x: -1.5 * s, y: 1.5 * s)
-                        }
-                    }
-                }
-                .help("QR Remote (Chuột/Phím/Media), Gửi File LAN & Đo tốc độ mạng LAN")
-            }
-
-            // 5. Clean Digital Clock Widget
-            if settings.showClockInDockBar {
-                if hasAnyHardwareMetric || hasAnyThermalMetric || (settings.hasAnyDisplayMetricEnabled && displayManager.primaryDisplay != nil) || settings.showInputIndicator || settings.showShelfInDockBar || settings.showTerminalInDockBar || settings.showRemoteInDockBar {
-                    glassDivider
-                }
-                DockDigitalClockWidget(
-                    showDate: settings.showClockDate,
-                    showSeconds: settings.showClockSeconds,
-                    primaryText: primaryText,
-                    secondaryText: secondaryText,
-                    isLight: isLightTheme,
-                    scale: s
-                ) {
-                    onSelectTab(.overview)
+                    moduleView(for: mod)
                 }
             }
 
@@ -332,6 +158,175 @@ struct DockBarView: View {
         .shadow(color: .black.opacity(isLightTheme ? 0.14 : 0.30), radius: 8, x: 0, y: 3)
         .padding(8)
         .fixedSize()
+    }
+
+    @ViewBuilder
+    private func moduleView(for mod: DockModuleID) -> some View {
+        switch mod {
+        case .cpu:
+            RingMetricPill(
+                label: "CPU",
+                valueText: String(format: "%.0f%%", systemMonitor.stats.cpuTotalPercent),
+                progress: systemMonitor.stats.cpuTotalPercent / 100.0,
+                accent: loadColor(systemMonitor.stats.cpuTotalPercent, base: .cyan, mid: .blue),
+                primaryText: primaryText,
+                secondaryText: secondaryText,
+                isLight: isLightTheme,
+                scale: s
+            ) {
+                onOpenProcesses(.cpu)
+            }
+            .help("Click để xem tiến trình ngốn CPU cao nhất")
+
+        case .gpu:
+            RingMetricPill(
+                label: "GPU",
+                valueText: String(format: "%.0f%%", systemMonitor.stats.gpuTotalPercent),
+                progress: systemMonitor.stats.gpuTotalPercent / 100.0,
+                accent: loadColor(systemMonitor.stats.gpuTotalPercent, base: .purple, mid: .pink),
+                primaryText: primaryText,
+                secondaryText: secondaryText,
+                isLight: isLightTheme,
+                scale: s
+            ) {
+                onOpenProcesses(.gpu)
+            }
+            .help("Click để xem tiến trình dùng GPU cao nhất")
+
+        case .ram:
+            RingMetricPill(
+                label: "RAM",
+                valueText: String(format: "%.0f%%", systemMonitor.stats.ramUsedPercent),
+                progress: systemMonitor.stats.ramUsedPercent / 100.0,
+                accent: loadColor(systemMonitor.stats.ramUsedPercent, base: .mint, mid: .green),
+                primaryText: primaryText,
+                secondaryText: secondaryText,
+                isLight: isLightTheme,
+                scale: s
+            ) {
+                onOpenProcesses(.ram)
+            }
+            .help("Click để xem tiến trình chiếm RAM nhiều nhất")
+
+        case .ssd:
+            IconMetricPill(
+                icon: "internaldrive.fill",
+                label: "SSD",
+                valueText: formatDiskFree(systemMonitor.stats.diskFreeGB),
+                accent: .orange,
+                primaryText: primaryText,
+                secondaryText: secondaryText,
+                isLight: isLightTheme,
+                scale: s
+            ) {
+                onSelectTab(.storage)
+            }
+            .help("Click để dọn rác SSD, tìm file lớn/trùng lặp & đo tốc độ ổ cứng")
+
+        case .thermal:
+            ThermalDockPill(
+                tempC: max(thermalFan.state.cpuTempC, thermalFan.state.gpuTempC),
+                fanRPM: thermalFan.state.fans.first?.currentRPM,
+                showTemp: settings.showTempInMenuBar,
+                showFan: settings.showFanInMenuBar,
+                primaryText: primaryText,
+                secondaryText: secondaryText,
+                isLight: isLightTheme,
+                scale: s
+            ) {
+                onSelectTab(.fan)
+            }
+
+        case .display:
+            if let disp = displayManager.primaryDisplay {
+                DisplayDockPill(
+                    display: disp,
+                    showRes: settings.showDisplayRes,
+                    showRefresh: settings.showDisplayRefresh,
+                    showColorBit: settings.showDisplayColorBit,
+                    showProfile: settings.showDisplayProfile,
+                    primaryText: primaryText,
+                    secondaryText: secondaryText,
+                    isLight: isLightTheme,
+                    scale: s
+                ) {
+                    onSelectTab(.display)
+                }
+            }
+
+        case .input:
+            InputModeDockPill(
+                vietnameseInput: vietnameseInput,
+                primaryText: primaryText,
+                secondaryText: secondaryText,
+                isLight: isLightTheme,
+                scale: s,
+                onToggle: { vietnameseInput.toggleVietnameseMode() }
+            )
+
+        case .shelf:
+            DropShelfDockPill(
+                shelf: dropShelf,
+                primaryText: primaryText,
+                secondaryText: secondaryText,
+                isLight: isLightTheme,
+                scale: s,
+                action: onToggleDropShelf
+            )
+
+        case .terminal:
+            HoverGlassPill(isLight: isLightTheme, scale: s, action: { onSelectTab(.terminal) }) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 6 * s, style: .continuous)
+                        .fill(isLightTheme ? Color.black.opacity(0.10) : Color(red: 0.08, green: 0.14, blue: 0.12).opacity(0.85))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6 * s, style: .continuous)
+                                .strokeBorder(Color.green.opacity(0.55), lineWidth: 0.9)
+                        )
+                        .frame(width: 24 * s, height: 22 * s)
+                    Image(systemName: "terminal.fill")
+                        .font(.system(size: 10.5 * s, weight: .bold))
+                        .foregroundStyle(.green)
+                }
+            }
+            .help("Danh sách lệnh Terminal đã lưu — Click để mở hoặc chạy nhanh bằng chuột phải")
+
+        case .remote:
+            HoverGlassPill(isLight: isLightTheme, scale: s, action: { onSelectTab(.remote) }) {
+                ZStack(alignment: .topTrailing) {
+                    RoundedRectangle(cornerRadius: 6 * s, style: .continuous)
+                        .fill(isLightTheme ? Color.black.opacity(0.10) : Color(red: 0.08, green: 0.13, blue: 0.22).opacity(0.85))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6 * s, style: .continuous)
+                                .strokeBorder((remoteService.connectedClients.isEmpty ? Color.cyan : Color.green).opacity(0.65), lineWidth: 0.9)
+                        )
+                        .frame(width: 24 * s, height: 22 * s)
+                    Image(systemName: "iphone.radiowaves.left.and.right")
+                        .font(.system(size: 10.5 * s, weight: .bold))
+                        .foregroundStyle(remoteService.connectedClients.isEmpty ? .cyan : .green)
+                        .frame(width: 24 * s, height: 22 * s)
+                    if !remoteService.connectedClients.isEmpty {
+                        Circle()
+                            .fill(Color.green)
+                            .frame(width: 5 * s, height: 5 * s)
+                            .offset(x: -1.5 * s, y: 1.5 * s)
+                    }
+                }
+            }
+            .help("QR Remote (Chuột/Phím/Media), Gửi File LAN & Đo tốc độ mạng LAN")
+
+        case .clock:
+            DockDigitalClockWidget(
+                showDate: settings.showClockDate,
+                showSeconds: settings.showClockSeconds,
+                primaryText: primaryText,
+                secondaryText: secondaryText,
+                isLight: isLightTheme,
+                scale: s
+            ) {
+                onSelectTab(.overview)
+            }
+        }
     }
 
     // MARK: - Glass Layers

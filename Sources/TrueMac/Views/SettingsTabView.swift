@@ -82,70 +82,84 @@ struct SettingsTabView: View {
     }
 
     private var dockPositionControls: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                Toggle("Chia đôi 2 Dock (Trái & Phải)", isOn: $settings.dockDualModeEnabled)
+                    .font(.caption.weight(.semibold))
+                    .onChange(of: settings.dockDualModeEnabled) { _, _ in onSettingsChanged() }
+
+                Spacer()
+
+                Button {
+                    settings.swapLeftAndRightDocks()
+                    onSettingsChanged()
+                } label: {
+                    Label("Đổi chỗ Trái ↔ Phải", systemImage: "arrow.left.arrow.right")
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .disabled(!settings.dockDualModeEnabled)
+            }
+
             HStack {
-                Text("Vị trí đặt thanh Dock Bar:")
+                Text("Vị trí đặt 2 Dock:")
                     .font(.caption)
                 Spacer()
                 Picker("", selection: Binding(
-                    get: { settings.dockBarPlacement },
+                    get: { settings.dockPairPlacement },
                     set: { val in
-                        settings.dockBarPlacement = val
-                        if val == .freeFloating && settings.dockBarFloatX < 0 {
-                            settings.dockBarFloatX = max(20, screenWidth - 560)
-                            settings.dockBarFloatY = 10
-                        }
+                        settings.dockPairPlacement = val
                         onSettingsChanged()
                     }
                 )) {
-                    ForEach(DockBarPlacement.allCases) { p in
+                    ForEach(DockPairPlacementMode.allCases) { p in
                         Text(p.displayName).tag(p)
                     }
                 }
                 .labelsHidden()
-                .frame(width: 210)
+                .frame(width: 280)
             }
 
-            HStack {
-                Text("Tọa độ ngang (X):")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .frame(width: 105, alignment: .leading)
-                Slider(
-                    value: Binding(
-                        get: { settings.dockBarFloatX >= 0 ? settings.dockBarFloatX : max(0, screenWidth - 520) },
-                        set: { val in
-                            settings.dockBarPlacement = .freeFloating
-                            settings.dockBarFloatX = val
-                            onSettingsChanged()
-                        }
-                    ),
-                    in: 0...max(400, screenWidth - 120)
-                )
-                Text("\(Int(max(0, settings.dockBarFloatX)))px")
-                    .font(.system(size: 10, design: .monospaced))
-                    .frame(width: 44, alignment: .trailing)
-            }
+            if settings.dockPairPlacement == .freeFloating {
+                HStack {
+                    Text("Dock Trái (X/Y):")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .frame(width: 105, alignment: .leading)
+                    Slider(
+                        value: Binding(
+                            get: { settings.dockBarFloatX >= 0 ? settings.dockBarFloatX : 12 },
+                            set: { val in
+                                settings.dockBarFloatX = val
+                                onSettingsChanged()
+                            }
+                        ),
+                        in: 0...max(400, screenWidth - 120)
+                    )
+                    Text("\(Int(max(0, settings.dockBarFloatX)))px")
+                        .font(.system(size: 10, design: .monospaced))
+                        .frame(width: 44, alignment: .trailing)
+                }
 
-            HStack {
-                Text("Tọa độ dọc (Y):")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .frame(width: 105, alignment: .leading)
-                Slider(
-                    value: Binding(
-                        get: { settings.dockBarFloatY >= 0 ? settings.dockBarFloatY : 8 },
-                        set: { val in
-                            settings.dockBarPlacement = .freeFloating
-                            settings.dockBarFloatY = val
-                            onSettingsChanged()
-                        }
-                    ),
-                    in: 0...max(300, screenHeight - 50)
-                )
-                Text("\(Int(max(0, settings.dockBarFloatY)))px")
-                    .font(.system(size: 10, design: .monospaced))
-                    .frame(width: 44, alignment: .trailing)
+                HStack {
+                    Text("Dock Trái (Cao Y):")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .frame(width: 105, alignment: .leading)
+                    Slider(
+                        value: Binding(
+                            get: { settings.dockBarFloatY >= 0 ? settings.dockBarFloatY : 8 },
+                            set: { val in
+                                settings.dockBarFloatY = val
+                                onSettingsChanged()
+                            }
+                        ),
+                        in: 0...max(300, screenHeight - 50)
+                    )
+                    Text("\(Int(max(0, settings.dockBarFloatY)))px")
+                        .font(.system(size: 10, design: .monospaced))
+                        .frame(width: 44, alignment: .trailing)
+                }
             }
 
             HStack {
@@ -167,53 +181,101 @@ struct SettingsTabView: View {
                 .frame(width: 210)
             }
 
-            Text("Mẹo: Kéo giữ bất kỳ đâu để di chuyển • Kéo mép phải để phóng to/thu nhỏ • Double-Click để tự canh thẳng hàng & khớp chiều cao chuẩn với Dock macOS.")
+            Text("Mẹo: Kéo giữ bất kỳ đâu để di chuyển • Kéo mép phải để phóng to/thu nhỏ • Double-Click để tự canh thẳng hàng 1:1 theo Dock macOS (Dưới / Trái / Phải / Trên).")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }
     }
 
-    // MARK: - Section 2: Granular Per-Metric Toggles
+    // MARK: - Section 2: Dual Dock Customizer + Granular Toggles
     private var metricsSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label("Bật / Tắt từng thông số hiển thị", systemImage: "checklist")
-                .font(.subheadline.weight(.semibold))
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("Tuỳ chỉnh từng mục cho Dock Trái & Dock Phải", systemImage: "rectangle.split.2x1")
+                    .font(.subheadline.weight(.semibold))
+                Spacer()
+                Button("Khôi phục mặc định") {
+                    settings.resetDockModulesToDefault()
+                    onSettingsChanged()
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.mini)
+            }
 
-            Text("Phần cứng & Nhiệt độ")
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.secondary)
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 6) {
-                metricToggle("%CPU (tổng tất cả nhân)", binding: $settings.showCPUInMenuBar)
-                metricToggle("%GPU (tổng tất cả nhân)", binding: $settings.showGPUInMenuBar)
-                metricToggle("%RAM đang dùng", binding: $settings.showRAMInMenuBar)
-                metricToggle("Dung lượng ổ cứng (SSD)", binding: $settings.showDiskInMenuBar)
-                metricToggle("Nhiệt độ CPU/GPU (°C)", binding: $settings.showTempInMenuBar)
-                metricToggle("Tốc độ quạt (RPM)", binding: $settings.showFanInMenuBar)
+            VStack(spacing: 5) {
+                ForEach(DockModuleID.allCases) { mod in
+                    let side = settings.assignment(for: mod)
+                    HStack(spacing: 8) {
+                        Image(systemName: mod.icon)
+                            .font(.system(size: 12))
+                            .foregroundStyle(side == .hidden ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color.accentColor))
+                            .frame(width: 18)
+
+                        Text(mod.displayName)
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(side == .hidden ? .secondary : .primary)
+
+                        Spacer()
+
+                        if side != .hidden {
+                            HStack(spacing: 2) {
+                                Button {
+                                    settings.moveModule(mod, delta: -1)
+                                    onSettingsChanged()
+                                } label: {
+                                    Image(systemName: "arrow.up")
+                                        .font(.system(size: 9.5, weight: .bold))
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.mini)
+                                .help("Đưa lên trước")
+
+                                Button {
+                                    settings.moveModule(mod, delta: 1)
+                                    onSettingsChanged()
+                                } label: {
+                                    Image(systemName: "arrow.down")
+                                        .font(.system(size: 9.5, weight: .bold))
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.mini)
+                                .help("Đưa xuống sau")
+                            }
+                        }
+
+                        Picker("", selection: Binding(
+                            get: { settings.assignment(for: mod) },
+                            set: { newSide in
+                                settings.setModule(mod, side: newSide)
+                                onSettingsChanged()
+                            }
+                        )) {
+                            ForEach(DockSideAssignment.allCases) { s in
+                                Text(s.shortLabel).tag(s)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .frame(width: 148)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Color.black.opacity(0.10), in: RoundedRectangle(cornerRadius: 7))
+                }
             }
 
             Divider()
 
-            Text("Thông số màn hình")
+            Text("Chi tiết phụ (Nhiệt độ / Quạt, Màn hình & Đồng hồ)")
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(.secondary)
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 6) {
+                metricToggle("Nhiệt độ CPU/GPU (°C)", binding: $settings.showTempInMenuBar)
+                metricToggle("Tốc độ quạt (RPM)", binding: $settings.showFanInMenuBar)
                 metricToggle("Độ phân giải & HiDPI", binding: $settings.showDisplayRes)
                 metricToggle("Tần số quét (Hz)", binding: $settings.showDisplayRefresh)
                 metricToggle("Mã hóa màu & Bit (RGB/YCbCr)", binding: $settings.showDisplayColorBit)
                 metricToggle("Color Profile (ICC)", binding: $settings.showDisplayProfile)
-            }
-
-            Divider()
-
-            Text("Bộ gõ, Ngăn tạm & Đồng hồ")
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.secondary)
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 6) {
-                metricToggle("Nút chuyển nhanh VI / EN", binding: $settings.showInputIndicator)
-                metricToggle("Ngăn chứa tạm (Kéo thả file)", binding: $settings.showShelfInDockBar)
-                metricToggle("Nút Lệnh Terminal (>_)", binding: $settings.showTerminalInDockBar)
-                metricToggle("Nút QR Remote & LAN", binding: $settings.showRemoteInDockBar)
-                metricToggle("Đồng hồ (Dock Bar)", binding: $settings.showClockInDockBar)
                 metricToggle("Hiển thị ngày (T4, 16/12)", binding: $settings.showClockDate)
                     .disabled(!settings.showClockInDockBar)
                 metricToggle("Hiển thị giây (:ss)", binding: $settings.showClockSeconds)

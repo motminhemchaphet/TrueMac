@@ -99,6 +99,93 @@ enum InputToggleShortcut: String, CaseIterable, Identifiable, Codable {
     }
 }
 
+enum DockSlot: String, CaseIterable, Identifiable, Codable, Sendable {
+    case left = "left"
+    case right = "right"
+
+    var id: String { rawValue }
+    var displayName: String {
+        switch self {
+        case .left: return "Dock Trái"
+        case .right: return "Dock Phải"
+        }
+    }
+}
+
+enum DockSideAssignment: String, CaseIterable, Identifiable, Codable, Sendable {
+    case left = "left"
+    case right = "right"
+    case hidden = "hidden"
+
+    var id: String { rawValue }
+    var shortLabel: String {
+        switch self {
+        case .left: return "Trái"
+        case .right: return "Phải"
+        case .hidden: return "Ẩn"
+        }
+    }
+}
+
+enum DockModuleID: String, CaseIterable, Identifiable, Codable, Hashable, Sendable {
+    case cpu, gpu, ram, ssd, display, clock
+    case thermal, input, shelf, terminal, remote
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .cpu: return "%CPU (tổng nhân)"
+        case .gpu: return "%GPU (tổng nhân)"
+        case .ram: return "%RAM đang dùng"
+        case .ssd: return "Ổ cứng (SSD)"
+        case .display: return "Thông số Màn hình"
+        case .clock: return "Đồng hồ & Ngày"
+        case .thermal: return "Nhiệt độ & Quạt"
+        case .input: return "Bộ gõ VI / EN"
+        case .shelf: return "Ngăn chứa tạm"
+        case .terminal: return "Lệnh Terminal"
+        case .remote: return "QR Remote & LAN"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .cpu: return "cpu"
+        case .gpu: return "cube.transparent"
+        case .ram: return "memorychip"
+        case .ssd: return "internaldrive.fill"
+        case .display: return "display"
+        case .clock: return "clock.fill"
+        case .thermal: return "fanblades.fill"
+        case .input: return "keyboard"
+        case .shelf: return "tray.and.arrow.down.fill"
+        case .terminal: return "terminal.fill"
+        case .remote: return "iphone.radiowaves.left.and.right"
+        }
+    }
+
+    static let defaultLeftModules: [DockModuleID] = [.cpu, .gpu, .ram, .ssd, .display, .clock]
+    static let defaultRightModules: [DockModuleID] = [.thermal, .input, .shelf, .terminal, .remote]
+}
+
+enum DockPairPlacementMode: String, CaseIterable, Identifiable, Codable, Sendable {
+    case followMacDock = "followDock"
+    case bottomCorners = "bottomCorners"
+    case topCorners = "topCorners"
+    case freeFloating = "freeFloating"
+
+    var id: String { rawValue }
+    var displayName: String {
+        switch self {
+        case .followMacDock: return "Tự động theo Dock macOS (Dưới / Trái / Phải / Trên)"
+        case .bottomCorners: return "2 góc cạnh Dưới màn hình"
+        case .topCorners: return "2 góc cạnh Trên màn hình"
+        case .freeFloating: return "Tự do (Kéo thả từng thanh riêng)"
+        }
+    }
+}
+
 struct AutoEnglishApp: Identifiable, Codable, Hashable, Sendable {
     var id: String { bundleID }
     let bundleID: String
@@ -152,6 +239,222 @@ final class AppSettings: ObservableObject {
     @AppStorage("dockbar_autoSyncMacDockSize") var autoSyncMacDockSize: Bool = true
     @AppStorage("dockbar_floatX") var dockBarFloatX: Double = -1
     @AppStorage("dockbar_floatY") var dockBarFloatY: Double = -1
+
+    // MARK: - Dual Dock Configuration (Left & Right Split + Swap + Per-Item Customization)
+    @AppStorage("dock_dualModeEnabled") var dockDualModeEnabled: Bool = true
+    @AppStorage("dock_pairPlacement") var dockPairPlacementRaw: String = DockPairPlacementMode.followMacDock.rawValue
+    @AppStorage("dock_leftModulesJSON") var dockLeftModulesJSON: String = ""
+    @AppStorage("dock_rightModulesJSON") var dockRightModulesJSON: String = ""
+    @AppStorage("dock_rightFloatX") var dockRightFloatX: Double = -1
+    @AppStorage("dock_rightFloatY") var dockRightFloatY: Double = -1
+
+    var dockPairPlacement: DockPairPlacementMode {
+        get { DockPairPlacementMode(rawValue: dockPairPlacementRaw) ?? .followMacDock }
+        set { dockPairPlacementRaw = newValue.rawValue; objectWillChange.send() }
+    }
+
+    var leftDockModules: [DockModuleID] {
+        get { decodedDockModules(from: dockLeftModulesJSON, defaultList: DockModuleID.defaultLeftModules, excluding: []) }
+        set {
+            dockLeftModulesJSON = encodedDockModules(newValue)
+            objectWillChange.send()
+        }
+    }
+
+    var rightDockModules: [DockModuleID] {
+        get {
+            let leftSet = Set(leftDockModules)
+            return decodedDockModules(from: dockRightModulesJSON, defaultList: DockModuleID.defaultRightModules, excluding: leftSet)
+        }
+        set {
+            dockRightModulesJSON = encodedDockModules(newValue)
+            objectWillChange.send()
+        }
+    }
+
+    private func decodedDockModules(from json: String, defaultList: [DockModuleID], excluding: Set<DockModuleID>) -> [DockModuleID] {
+        if let data = json.data(using: .utf8),
+           let raw = try? JSONDecoder().decode([String].self, from: data),
+           !json.isEmpty {
+            var seen = Set<DockModuleID>()
+            var parsed: [DockModuleID] = []
+            for r in raw {
+                if let m = DockModuleID(rawValue: r), !seen.contains(m), !excluding.contains(m) {
+                    seen.insert(m)
+                    parsed.append(m)
+                }
+            }
+            return parsed
+        }
+        return defaultList.filter { !excluding.contains($0) }
+    }
+
+    private func encodedDockModules(_ list: [DockModuleID]) -> String {
+        let raw = list.map(\.rawValue)
+        guard let data = try? JSONEncoder().encode(raw),
+              let str = String(data: data, encoding: .utf8) else {
+            return "[]"
+        }
+        return str
+    }
+
+    func isModuleVisible(_ mod: DockModuleID) -> Bool {
+        switch mod {
+        case .cpu: return showCPUInMenuBar
+        case .gpu: return showGPUInMenuBar
+        case .ram: return showRAMInMenuBar
+        case .ssd: return showDiskInMenuBar
+        case .display: return hasAnyDisplayMetricEnabled
+        case .clock: return showClockInDockBar
+        case .thermal: return showTempInMenuBar || showFanInMenuBar
+        case .input: return showInputIndicator
+        case .shelf: return showShelfInDockBar
+        case .terminal: return showTerminalInDockBar
+        case .remote: return showRemoteInDockBar
+        }
+    }
+
+    func assignment(for mod: DockModuleID) -> DockSideAssignment {
+        guard isModuleVisible(mod) else { return .hidden }
+        if leftDockModules.contains(mod) { return .left }
+        if rightDockModules.contains(mod) { return .right }
+        return DockModuleID.defaultLeftModules.contains(mod) ? .left : .right
+    }
+
+    func setModule(_ mod: DockModuleID, side: DockSideAssignment) {
+        switch side {
+        case .hidden:
+            setModuleVisibility(mod, visible: false)
+        case .left:
+            setModuleVisibility(mod, visible: true)
+            var left = leftDockModules.filter { $0 != mod }
+            let right = rightDockModules.filter { $0 != mod }
+            left.append(mod)
+            dockRightModulesJSON = encodedDockModules(right)
+            dockLeftModulesJSON = encodedDockModules(left)
+            objectWillChange.send()
+        case .right:
+            setModuleVisibility(mod, visible: true)
+            let left = leftDockModules.filter { $0 != mod }
+            var right = rightDockModules.filter { $0 != mod }
+            right.append(mod)
+            dockLeftModulesJSON = encodedDockModules(left)
+            dockRightModulesJSON = encodedDockModules(right)
+            objectWillChange.send()
+        }
+    }
+
+    private func setModuleVisibility(_ mod: DockModuleID, visible: Bool) {
+        switch mod {
+        case .cpu: showCPUInMenuBar = visible
+        case .gpu: showGPUInMenuBar = visible
+        case .ram: showRAMInMenuBar = visible
+        case .ssd: showDiskInMenuBar = visible
+        case .display:
+            if visible {
+                if !hasAnyDisplayMetricEnabled { showDisplayRes = true }
+            } else {
+                showDisplayRes = false
+                showDisplayRefresh = false
+                showDisplayColorBit = false
+                showDisplayProfile = false
+            }
+        case .clock: showClockInDockBar = visible
+        case .thermal:
+            if visible {
+                if !showTempInMenuBar && !showFanInMenuBar { showTempInMenuBar = true }
+            } else {
+                showTempInMenuBar = false
+                showFanInMenuBar = false
+            }
+        case .input: showInputIndicator = visible
+        case .shelf: showShelfInDockBar = visible
+        case .terminal: showTerminalInDockBar = visible
+        case .remote: showRemoteInDockBar = visible
+        }
+        objectWillChange.send()
+    }
+
+    func moveModule(_ mod: DockModuleID, delta: Int) {
+        let side = assignment(for: mod)
+        guard side != .hidden else { return }
+        var list = (side == .left) ? leftDockModules : rightDockModules
+        guard let idx = list.firstIndex(of: mod) else { return }
+        let target = idx + delta
+        guard target >= 0 && target < list.count else { return }
+        list.swapAt(idx, target)
+        if side == .left {
+            leftDockModules = list
+        } else {
+            rightDockModules = list
+        }
+    }
+
+    func visibleModules(for slot: DockSlot) -> [DockModuleID] {
+        // Ensure any newly added module (not present in either saved list yet) gets placed cleanly
+        let savedLeft = leftDockModules
+        let savedRight = rightDockModules
+        let known = Set(savedLeft).union(savedRight)
+        let missingLeft = DockModuleID.defaultLeftModules.filter { !known.contains($0) }
+        let missingRight = DockModuleID.defaultRightModules.filter { !known.contains($0) }
+
+        let allLeft = (savedLeft + missingLeft).filter { isModuleVisible($0) }
+        let allRight = (savedRight + missingRight).filter { isModuleVisible($0) }
+
+        if !dockDualModeEnabled {
+            return slot == .left ? (allLeft + allRight) : []
+        }
+        return slot == .left ? allLeft : allRight
+    }
+
+    func swapLeftAndRightDocks() {
+        let savedLeft = leftDockModules
+        let savedRight = rightDockModules
+        let known = Set(savedLeft).union(savedRight)
+        let missingLeft = DockModuleID.defaultLeftModules.filter { !known.contains($0) }
+        let missingRight = DockModuleID.defaultRightModules.filter { !known.contains($0) }
+
+        let currentLeft = savedLeft + missingLeft
+        let currentRight = savedRight + missingRight
+        dockLeftModulesJSON = encodedDockModules(currentRight)
+        dockRightModulesJSON = encodedDockModules(currentLeft)
+        objectWillChange.send()
+    }
+
+    func resetDockModulesToDefault() {
+        dockLeftModulesJSON = encodedDockModules(DockModuleID.defaultLeftModules)
+        dockRightModulesJSON = encodedDockModules(DockModuleID.defaultRightModules)
+        showCPUInMenuBar = true
+        showGPUInMenuBar = true
+        showRAMInMenuBar = true
+        showDiskInMenuBar = true
+        showDisplayRes = true
+        showDisplayRefresh = true
+        showDisplayColorBit = true
+        showDisplayProfile = true
+        showClockInDockBar = true
+        showInputIndicator = true
+        showShelfInDockBar = true
+        showTerminalInDockBar = true
+        showRemoteInDockBar = true
+        objectWillChange.send()
+    }
+
+    func floatPoint(for slot: DockSlot) -> CGPoint {
+        slot == .left
+            ? CGPoint(x: dockBarFloatX, y: dockBarFloatY)
+            : CGPoint(x: dockRightFloatX, y: dockRightFloatY)
+    }
+
+    func setFloatPoint(_ pt: CGPoint, for slot: DockSlot) {
+        if slot == .left {
+            dockBarFloatX = Double(pt.x)
+            dockBarFloatY = Double(pt.y)
+        } else {
+            dockRightFloatX = Double(pt.x)
+            dockRightFloatY = Double(pt.y)
+        }
+    }
 
     // MARK: - Vietnamese Simple Telex Input Method
     @AppStorage("ime_engineEnabled") var imeEngineEnabled: Bool = true

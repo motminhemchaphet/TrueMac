@@ -3,10 +3,8 @@ import AppKit
 import SwiftUI
 @preconcurrency import ApplicationServices
 
-/// Custom NSPanel supporting:
-/// 1. Short click (< 4pt) -> triggers SwiftUI widget button normally
-/// 2. Drag anywhere on bar (>= 4pt) -> smoothly moves panel anywhere across all screens
-/// 3. Drag right edge (last 18pt) -> smoothly scales panel size up/down (75% .. 160%)
+/// Custom borderless non-activating NSPanel supporting click, free-float drag, right-edge resize,
+/// double-click snap-to-Dock, right-click context menu, and native file drag-and-drop.
 private final class DraggableDockPanel: NSPanel, NSDraggingDestination {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
@@ -59,7 +57,7 @@ private final class DraggableDockPanel: NSPanel, NSDraggingDestination {
             if event.clickCount == 2 {
                 mode = .doubleClickSwallow
                 onDoubleClickAlign?()
-                return // Swallow double-click so it cleanly aligns with macOS Dock
+                return
             }
             let locInWin = event.locationInWindow
             mouseDownScreenPoint = NSEvent.mouseLocation
@@ -69,7 +67,7 @@ private final class DraggableDockPanel: NSPanel, NSDraggingDestination {
                 mode = .potentialResize
                 resizeStartScale = currentScaleProvider?() ?? 1.0
                 NSCursor.resizeLeftRight.set()
-                return // Consume so resize handle doesn't click adjacent widget
+                return
             } else {
                 mode = .potentialDrag
                 super.sendEvent(event)
@@ -127,13 +125,13 @@ private final class DraggableDockPanel: NSPanel, NSDraggingDestination {
             switch prevMode {
             case .doubleClickSwallow:
                 return
-            case .resizing:
+            case .resizing, .potentialResize:
                 onResizeEnded?()
                 return
             case .dragging:
                 onDragEnded?(self.frame.origin)
-                return // Swallow mouseUp so dragged widget button doesn't fire
-            default:
+                return
+            case .potentialDrag, .none:
                 super.sendEvent(event)
             }
 
@@ -150,8 +148,8 @@ private final class DraggableDockPanel: NSPanel, NSDraggingDestination {
     }
 
     private func applyDraggedOrigin(dx: CGFloat, dy: CGFloat, pointer: NSPoint) {
-        var newOrigin = NSPoint(x: mouseDownWindowOrigin.x + dx, y: mouseDownWindowOrigin.y + dy)
-        if let screen = NSScreen.screens.first(where: { $0.frame.contains(pointer) }) ?? NSScreen.main {
+        var newOrigin = CGPoint(x: mouseDownWindowOrigin.x + dx, y: mouseDownWindowOrigin.y + dy)
+        if let screen = NSScreen.screens.first(where: { $0.frame.contains(pointer) }) ?? self.screen ?? NSScreen.main {
             let minX = screen.frame.minX - 8
             let maxX = screen.frame.maxX - self.frame.width + 8
             let minY = screen.frame.minY - 8
@@ -163,7 +161,7 @@ private final class DraggableDockPanel: NSPanel, NSDraggingDestination {
         onDragMoved?(newOrigin)
     }
 
-    // MARK: - Native File Drop Support (Drop files directly onto True Mac Dock Bar -> Ngăn chứa tạm!)
+    // MARK: - Native File Drop Support
 
     func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
         guard sender.draggingPasteboard.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) else {
@@ -184,14 +182,10 @@ private final class DraggableDockPanel: NSPanel, NSDraggingDestination {
         onFileDragHoverChanged?(false)
     }
 
-    func draggingEnded(_ sender: NSDraggingInfo) {
-        onFileDragHoverChanged?(false)
-    }
-
     func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         onFileDragHoverChanged?(false)
-        guard let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL],
-              !urls.isEmpty else {
+        let opts: [NSPasteboard.ReadingOptionKey: Any] = [.urlReadingFileURLsOnly: true]
+        guard let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: opts) as? [URL], !urls.isEmpty else {
             return false
         }
         onFilesDropped?(urls)
@@ -199,17 +193,40 @@ private final class DraggableDockPanel: NSPanel, NSDraggingDestination {
     }
 }
 
+private enum MacDockEdge {
+    case bottom
+    case left
+    case right
+    case top
+}
+
+/// Manages TWO synchronized Liquid Glass Dock Extension Bars (Left Dock & Right Dock),
+/// supporting swap, per-item customization, auto-shrink to fit available space,
+/// full-screen hiding, and all macOS Dock orientations (Bottom / Left / Right / Top).
 @MainActor
 final class DockBarPanelController: NSObject {
-    private var panel: DraggableDockPanel?
-    private var hostingController: NSHostingController<DockBarView>?
+    private final class SlotPanelHolder {
+        let slot: DockSlot
+        var panel: DraggableDockPanel?
+        var hostingController: NSHostingController<DockBarView>?
+
+        init(slot: DockSlot) {
+            self.slot = slot
+        }
+    }
+
+    private let leftHolder = SlotPanelHolder(slot: .left)
+    private let rightHolder = SlotPanelHolder(slot: .right)
+    private let layoutState = DockBarLayoutState()
+
     nonisolated(unsafe) private var trackingTimer: Timer?
     nonisolated(unsafe) private var screenObserver: NSObjectProtocol?
     nonisolated(unsafe) private var activeSpaceObserver: NSObjectProtocol?
     nonisolated(unsafe) private var activeAppObserver: NSObjectProtocol?
+
     private var isUserInteracting: Bool = false
     private var isHiddenForFullScreen: Bool = false
-    private var lastSyncedMacDockHeight: Double = 0
+    private var lastSyncedMacDockThickness: Double = 0
     private var lastStableDockRect: CGRect?
     private static let referenceDockBarHeight: Double = 52.0
 
@@ -218,8 +235,15 @@ final class DockBarPanelController: NSObject {
     var onToggleDropShelf: (() -> Void)?
     var onFilesDroppedOnDockBar: (([URL]) -> Void)?
 
+    /// Returns the panel frame that currently hosts the Drop Shelf (for anchored Drop Shelf popup).
     var panelFrame: NSRect? {
-        panel?.frame
+        if settings.assignment(for: .shelf) == .right, let rf = rightHolder.panel?.frame, rightHolder.panel?.isVisible == true {
+            return rf
+        }
+        if let lf = leftHolder.panel?.frame, leftHolder.panel?.isVisible == true {
+            return lf
+        }
+        return rightHolder.panel?.frame
     }
 
     private let settings: AppSettings
@@ -266,13 +290,9 @@ final class DockBarPanelController: NSObject {
                 guard let self = self else { return }
                 self.updateFullScreenVisibility()
                 guard !self.isHiddenForFullScreen else { return }
-                let resized = self.syncSizeWithMacDockIfNeeded(force: false)
-                if resized {
-                    DispatchQueue.main.async { [weak self] in
-                        self?.reposition(animated: true, forceSizeUpdate: true)
-                    }
-                } else {
-                    self.reposition(animated: false, forceSizeUpdate: true)
+                _ = self.syncSizeWithMacDockIfNeeded(force: false)
+                DispatchQueue.main.async { [weak self] in
+                    self?.reposition(animated: true, forceSizeUpdate: true)
                 }
             }
         }
@@ -300,15 +320,25 @@ final class DockBarPanelController: NSObject {
 
     deinit {
         trackingTimer?.invalidate()
-        if let obs = screenObserver {
-            NotificationCenter.default.removeObserver(obs)
+        if let obs = screenObserver { NotificationCenter.default.removeObserver(obs) }
+        if let obs = activeSpaceObserver { NSWorkspace.shared.notificationCenter.removeObserver(obs) }
+        if let obs = activeAppObserver { NSWorkspace.shared.notificationCenter.removeObserver(obs) }
+    }
+
+    private var allHolders: [SlotPanelHolder] {
+        [leftHolder, rightHolder]
+    }
+
+    private func holder(for slot: DockSlot) -> SlotPanelHolder {
+        slot == .left ? leftHolder : rightHolder
+    }
+
+    private func shouldShowSlot(_ slot: DockSlot) -> Bool {
+        if slot == .left {
+            // Left panel always displays if it has modules, OR as compact launcher when both slots are empty
+            return true
         }
-        if let obs = activeSpaceObserver {
-            NSWorkspace.shared.notificationCenter.removeObserver(obs)
-        }
-        if let obs = activeAppObserver {
-            NSWorkspace.shared.notificationCenter.removeObserver(obs)
-        }
+        return settings.dockDualModeEnabled && !settings.visibleModules(for: .right).isEmpty
     }
 
     func updateVisibility() {
@@ -316,24 +346,32 @@ final class DockBarPanelController: NSObject {
     }
 
     func show() {
-        if panel == nil {
-            createPanel()
+        for h in allHolders where h.panel == nil {
+            createPanel(for: h)
         }
-        guard let panel = panel else { return }
+
         _ = syncSizeWithMacDockIfNeeded(force: false)
         startTrackingTimer()
 
         if let screen = currentTargetScreen(), isFullScreenActive(on: screen) {
             isHiddenForFullScreen = true
-            panel.alphaValue = 0.0
-            panel.orderOut(nil)
+            for h in allHolders {
+                h.panel?.alphaValue = 0.0
+                h.panel?.orderOut(nil)
+            }
             return
         }
 
         isHiddenForFullScreen = false
         reposition(animated: false, forceSizeUpdate: true)
-        panel.alphaValue = 1.0
-        panel.orderFrontRegardless()
+        for h in allHolders {
+            if shouldShowSlot(h.slot) {
+                h.panel?.alphaValue = 1.0
+                h.panel?.orderFrontRegardless()
+            } else {
+                h.panel?.orderOut(nil)
+            }
+        }
 
         DispatchQueue.main.async { [weak self] in
             guard let self = self, !self.isHiddenForFullScreen else { return }
@@ -351,20 +389,37 @@ final class DockBarPanelController: NSObject {
         trackingTimer?.invalidate()
         trackingTimer = nil
         isHiddenForFullScreen = false
-        panel?.alphaValue = 1.0
-        panel?.orderOut(nil)
+        for h in allHolders {
+            h.panel?.alphaValue = 1.0
+            h.panel?.orderOut(nil)
+        }
     }
 
     func refreshLayout(animated: Bool = true) {
-        guard let panel = panel, panel.isVisible, !isUserInteracting, !isHiddenForFullScreen else { return }
+        guard !isUserInteracting, !isHiddenForFullScreen else { return }
+        for h in allHolders {
+            if shouldShowSlot(h.slot) {
+                if h.panel == nil { createPanel(for: h) }
+                if h.panel?.isVisible == false {
+                    h.panel?.alphaValue = 1.0
+                    h.panel?.orderFrontRegardless()
+                }
+            } else {
+                h.panel?.orderOut(nil)
+            }
+        }
+
         _ = syncSizeWithMacDockIfNeeded(force: false)
         DispatchQueue.main.async { [weak self] in
             self?.reposition(animated: animated, forceSizeUpdate: true)
         }
     }
 
-    private func createPanel() {
+    private func createPanel(for holder: SlotPanelHolder) {
+        let slot = holder.slot
         let rootView = DockBarView(
+            slot: slot,
+            layoutState: layoutState,
             settings: settings,
             systemMonitor: systemMonitor,
             thermalFan: thermalFan,
@@ -373,11 +428,11 @@ final class DockBarPanelController: NSObject {
             dropShelf: dropShelf,
             remoteService: remoteService,
             onSelectTab: { [weak self] tab in
-                guard let self = self, let view = self.panel?.contentView else { return }
+                guard let self = self, let view = self.holder(for: slot).panel?.contentView else { return }
                 self.onSelectTab(tab, view)
             },
             onOpenProcesses: { [weak self] kind in
-                guard let self = self, let view = self.panel?.contentView else { return }
+                guard let self = self, let view = self.holder(for: slot).panel?.contentView else { return }
                 self.onOpenProcesses(kind, view)
             },
             onToggleDropShelf: { [weak self] in
@@ -390,7 +445,7 @@ final class DockBarPanelController: NSObject {
         hosting.view.layer?.backgroundColor = NSColor.clear.cgColor
 
         let p = DraggableDockPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 520, height: 62),
+            contentRect: NSRect(x: 0, y: 0, width: 320, height: 62),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -399,7 +454,7 @@ final class DockBarPanelController: NSObject {
         p.backgroundColor = .clear
         p.hasShadow = false
         p.level = .statusBar
-        // Omit `.fullScreenAuxiliary` so macOS automatically hides True Mac in native Full-Screen Spaces just like the Dock
+        // Omit `.fullScreenAuxiliary` so macOS hides panels in native Full-Screen Spaces like the Dock
         p.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         p.hidesOnDeactivate = false
         p.acceptsMouseMovedEvents = true
@@ -407,27 +462,30 @@ final class DockBarPanelController: NSObject {
         p.contentViewController = hosting
 
         p.currentScaleProvider = { [weak self] in
-            self?.settings.dockBarScale ?? 1.0
+            guard let self = self else { return 1.0 }
+            return min(self.settings.dockBarScale, self.layoutState.maxScale(for: slot))
         }
 
         p.onDragBegan = { [weak self] in
             guard let self = self else { return }
             self.isUserInteracting = true
-            if self.settings.dockBarPlacement != .freeFloating {
-                self.settings.dockBarPlacement = .freeFloating
+            // Snapshot both current panel origins before switching to free-floating so the other dock stays put
+            if self.settings.dockPairPlacement != .freeFloating {
+                for otherSlot in DockSlot.allCases {
+                    if let f = self.holder(for: otherSlot).panel?.frame {
+                        self.settings.setFloatPoint(f.origin, for: otherSlot)
+                    }
+                }
+                self.settings.dockPairPlacement = .freeFloating
             }
         }
         p.onDragMoved = { [weak self] pt in
-            guard let self = self else { return }
-            self.settings.dockBarFloatX = Double(pt.x)
-            self.settings.dockBarFloatY = Double(pt.y)
+            self?.settings.setFloatPoint(pt, for: slot)
         }
         p.onDragEnded = { [weak self] newOrigin in
             guard let self = self else { return }
-            self.settings.dockBarFloatX = Double(newOrigin.x)
-            self.settings.dockBarFloatY = Double(newOrigin.y)
-            self.settings.dockBarPlacement = .freeFloating
-            // Brief cooldown before re-enabling layout refreshes
+            self.settings.setFloatPoint(newOrigin, for: slot)
+            self.settings.dockPairPlacement = .freeFloating
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
                 self?.isUserInteracting = false
             }
@@ -439,14 +497,17 @@ final class DockBarPanelController: NSObject {
         p.onResizeScaleChanged = { [weak self] newScale in
             guard let self = self else { return }
             self.settings.autoSyncMacDockSize = false
+            self.layoutState.setMaxScale(2.40, for: .left)
+            self.layoutState.setMaxScale(2.40, for: .right)
             self.settings.dockBarScale = newScale
-            self.resizePanelInPlaceKeepingOrigin()
+            self.resizePanelsInPlaceKeepingOrigin()
         }
         p.onResizeEnded = { [weak self] in
             guard let self = self else { return }
-            self.resizePanelInPlaceKeepingOrigin()
+            self.resizePanelsInPlaceKeepingOrigin()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
                 self?.isUserInteracting = false
+                _ = self?.syncSizeWithMacDockIfNeeded(force: false)
                 self?.reposition(animated: false, forceSizeUpdate: true)
             }
         }
@@ -456,7 +517,7 @@ final class DockBarPanelController: NSObject {
         }
 
         p.onRightClickMenu = { [weak self] event, view in
-            self?.presentNativeContextMenu(event: event, in: view)
+            self?.presentNativeContextMenu(event: event, in: view, sourceSlot: slot)
         }
 
         p.registerForDraggedTypes([.fileURL])
@@ -471,11 +532,11 @@ final class DockBarPanelController: NSObject {
             }
         }
 
-        self.hostingController = hosting
-        self.panel = p
+        holder.hostingController = hosting
+        holder.panel = p
     }
 
-    // MARK: - Rock-Solid Native AppKit NSMenu (Never Closes on SwiftUI Telemetry Redraws!)
+    // MARK: - Native AppKit NSMenu
 
     private func makeActionItem(_ title: String, checked: Bool = false, action: @escaping () -> Void) -> NSMenuItem {
         let item = ClosureMenuItem(title: title, handler: action)
@@ -483,7 +544,7 @@ final class DockBarPanelController: NSObject {
         return item
     }
 
-    private func presentNativeContextMenu(event: NSEvent, in view: NSView) {
+    private func presentNativeContextMenu(event: NSEvent, in view: NSView, sourceSlot: DockSlot) {
         isUserInteracting = true
         defer {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
@@ -493,30 +554,30 @@ final class DockBarPanelController: NSObject {
         }
 
         let menu = NSMenu(title: "True Mac")
-        menu.autoenablesItems = false
-
+        menu.addItem(makeActionItem("⇄ Đổi chỗ 2 Dock (Trái ↔ Phải)") { [weak self] in
+            self?.settings.swapLeftAndRightDocks()
+        })
         menu.addItem(makeActionItem("Canh thẳng hàng với Dock macOS (Double-Click)") { [weak self] in
             self?.snapAndAlignToMacDock()
         })
         menu.addItem(.separator())
 
         menu.addItem(makeActionItem("Mở bảng điều khiển True Mac") { [weak self] in
-            guard let self = self, let v = self.panel?.contentView else { return }
+            guard let self = self, let v = self.holder(for: sourceSlot).panel?.contentView ?? view as NSView? else { return }
             self.onSelectTab(.overview, v)
         })
         menu.addItem(makeActionItem("Quét & Dọn dẹp SSD / Đo tốc độ ổ cứng") { [weak self] in
-            guard let self = self, let v = self.panel?.contentView else { return }
+            guard let self = self, let v = self.holder(for: sourceSlot).panel?.contentView ?? view as NSView? else { return }
             self.onSelectTab(.storage, v)
         })
         menu.addItem(makeActionItem("Ngăn chứa tạm (Kéo thả file)") { [weak self] in
             self?.onToggleDropShelf?()
         })
         menu.addItem(makeActionItem("QR Remote & Truyền file LAN") { [weak self] in
-            guard let self = self, let v = self.panel?.contentView else { return }
+            guard let self = self, let v = self.holder(for: sourceSlot).panel?.contentView ?? view as NSView? else { return }
             self.onSelectTab(.remote, v)
         })
 
-        // Quick-Run Terminal Commands Submenu (1-click run any saved command!)
         let termParent = NSMenuItem(title: "Chạy nhanh lệnh Terminal", action: nil, keyEquivalent: "")
         let termMenu = NSMenu(title: "Chạy nhanh lệnh Terminal")
         let savedCmds = terminalCommands.sortedCommands
@@ -534,13 +595,14 @@ final class DockBarPanelController: NSObject {
         }
         termMenu.addItem(.separator())
         termMenu.addItem(makeActionItem("Quản lý danh sách lệnh Terminal...") { [weak self] in
-            guard let self = self, let v = self.panel?.contentView else { return }
+            guard let self = self, let v = self.holder(for: sourceSlot).panel?.contentView ?? view as NSView? else { return }
             self.onSelectTab(.terminal, v)
         })
         termParent.submenu = termMenu
         menu.addItem(termParent)
+
         menu.addItem(makeActionItem("Đổi độ phân giải / Flexible HiDPI / BlackOut") { [weak self] in
-            guard let self = self, let v = self.panel?.contentView else { return }
+            guard let self = self, let v = self.holder(for: sourceSlot).panel?.contentView ?? view as NSView? else { return }
             self.onSelectTab(.display, v)
         })
         if displayManager.displays.count > 1 || !displayManager.blackedOutDisplays.isEmpty {
@@ -569,46 +631,49 @@ final class DockBarPanelController: NSObject {
             menu.addItem(boParent)
         }
         menu.addItem(makeActionItem("Điều khiển Quạt & Nhiệt độ") { [weak self] in
-            guard let self = self, let v = self.panel?.contentView else { return }
+            guard let self = self, let v = self.holder(for: sourceSlot).panel?.contentView ?? view as NSView? else { return }
             self.onSelectTab(.fan, v)
         })
         menu.addItem(makeActionItem("Bộ gõ Tiếng Việt (Simple Telex)") { [weak self] in
-            guard let self = self, let v = self.panel?.contentView else { return }
+            guard let self = self, let v = self.holder(for: sourceSlot).panel?.contentView ?? view as NSView? else { return }
             self.onSelectTab(.input, v)
         })
         menu.addItem(.separator())
 
-        // Submenu 1: Granular per-metric toggles
-        let metricsParent = NSMenuItem(title: "Bật / Tắt từng thông số", action: nil, keyEquivalent: "")
-        let metricsMenu = NSMenu(title: "Bật / Tắt từng thông số")
-        metricsMenu.addItem(makeActionItem("%CPU (tổng các nhân)", checked: settings.showCPUInMenuBar) { [weak self] in self?.settings.showCPUInMenuBar.toggle() })
-        metricsMenu.addItem(makeActionItem("%GPU (tổng các nhân)", checked: settings.showGPUInMenuBar) { [weak self] in self?.settings.showGPUInMenuBar.toggle() })
-        metricsMenu.addItem(makeActionItem("%RAM", checked: settings.showRAMInMenuBar) { [weak self] in self?.settings.showRAMInMenuBar.toggle() })
-        metricsMenu.addItem(makeActionItem("Ổ cứng trống (SSD)", checked: settings.showDiskInMenuBar) { [weak self] in self?.settings.showDiskInMenuBar.toggle() })
-        metricsMenu.addItem(.separator())
-        metricsMenu.addItem(makeActionItem("Nhiệt độ CPU/GPU (°C)", checked: settings.showTempInMenuBar) { [weak self] in self?.settings.showTempInMenuBar.toggle() })
-        metricsMenu.addItem(makeActionItem("Tốc độ quạt (RPM)", checked: settings.showFanInMenuBar) { [weak self] in self?.settings.showFanInMenuBar.toggle() })
-        metricsMenu.addItem(.separator())
-        metricsMenu.addItem(makeActionItem("Độ phân giải & HiDPI", checked: settings.showDisplayRes) { [weak self] in self?.settings.showDisplayRes.toggle() })
-        metricsMenu.addItem(makeActionItem("Tần số quét (Hz)", checked: settings.showDisplayRefresh) { [weak self] in self?.settings.showDisplayRefresh.toggle() })
-        metricsMenu.addItem(makeActionItem("Mã hóa màu & Bit (RGB/YCbCr)", checked: settings.showDisplayColorBit) { [weak self] in self?.settings.showDisplayColorBit.toggle() })
-        metricsMenu.addItem(makeActionItem("Color Profile (ICC)", checked: settings.showDisplayProfile) { [weak self] in self?.settings.showDisplayProfile.toggle() })
-        metricsMenu.addItem(.separator())
-        metricsMenu.addItem(makeActionItem("Nút bộ gõ VI / EN", checked: settings.showInputIndicator) { [weak self] in self?.settings.showInputIndicator.toggle() })
-        metricsMenu.addItem(makeActionItem("Ngăn chứa tạm (Kéo thả file)", checked: settings.showShelfInDockBar) { [weak self] in self?.settings.showShelfInDockBar.toggle() })
-        metricsMenu.addItem(makeActionItem("Nút Lệnh Terminal (>_)", checked: settings.showTerminalInDockBar) { [weak self] in self?.settings.showTerminalInDockBar.toggle() })
-        metricsMenu.addItem(makeActionItem("Nút QR Remote & LAN", checked: settings.showRemoteInDockBar) { [weak self] in self?.settings.showRemoteInDockBar.toggle() })
-        metricsMenu.addItem(makeActionItem("Đồng hồ", checked: settings.showClockInDockBar) { [weak self] in self?.settings.showClockInDockBar.toggle() })
-        metricsMenu.addItem(makeActionItem("Ngày tháng", checked: settings.showClockDate) { [weak self] in self?.settings.showClockDate.toggle() })
-        metricsMenu.addItem(makeActionItem("Hiển thị giây (:ss)", checked: settings.showClockSeconds) { [weak self] in self?.settings.showClockSeconds.toggle() })
-        metricsParent.submenu = metricsMenu
-        menu.addItem(metricsParent)
+        // Submenu: Customize Left / Right Dock items per module
+        let customParent = NSMenuItem(title: "Tuỳ chỉnh mục Dock Trái / Phải", action: nil, keyEquivalent: "")
+        let customMenu = NSMenu(title: "Tuỳ chỉnh mục Dock")
+        customMenu.addItem(makeActionItem("Chia 2 Dock (Trái & Phải)", checked: settings.dockDualModeEnabled) { [weak self] in
+            self?.settings.dockDualModeEnabled.toggle()
+        })
+        customMenu.addItem(makeActionItem("⇄ Đổi chỗ Trái ↔ Phải") { [weak self] in
+            self?.settings.swapLeftAndRightDocks()
+        })
+        customMenu.addItem(.separator())
+        for mod in DockModuleID.allCases {
+            let curSide = settings.assignment(for: mod)
+            let modItem = NSMenuItem(title: "\(mod.displayName)  [\(curSide.shortLabel)]", action: nil, keyEquivalent: "")
+            let modSub = NSMenu(title: mod.displayName)
+            for side in DockSideAssignment.allCases {
+                modSub.addItem(makeActionItem(side.shortLabel, checked: curSide == side) { [weak self] in
+                    self?.settings.setModule(mod, side: side)
+                })
+            }
+            modItem.submenu = modSub
+            customMenu.addItem(modItem)
+        }
+        customMenu.addItem(.separator())
+        customMenu.addItem(makeActionItem("Khôi phục mặc định 2 Dock") { [weak self] in
+            self?.settings.resetDockModulesToDefault()
+        })
+        customParent.submenu = customMenu
+        menu.addItem(customParent)
 
-        // Submenu 2: Scale presets + Auto-sync with macOS Dock
+        // Submenu: Scale presets + Auto-sync
         let scalePct = Int((settings.dockBarScale * 100).rounded())
-        let scaleTitle = settings.autoSyncMacDockSize ? "Kích thước Dock Bar (Tự động \(scalePct)%)" : "Kích thước Dock Bar (\(scalePct)%)"
+        let scaleTitle = settings.autoSyncMacDockSize ? "Kích thước 2 Dock (Tự động \(scalePct)%)" : "Kích thước 2 Dock (\(scalePct)%)"
         let scaleParent = NSMenuItem(title: scaleTitle, action: nil, keyEquivalent: "")
-        let scaleMenu = NSMenu(title: "Kích thước Dock Bar")
+        let scaleMenu = NSMenu(title: "Kích thước 2 Dock")
         scaleMenu.addItem(makeActionItem("Tự động scale theo kích thước Dock macOS", checked: settings.autoSyncMacDockSize) { [weak self] in
             guard let self = self else { return }
             self.settings.autoSyncMacDockSize.toggle()
@@ -632,7 +697,7 @@ final class DockBarPanelController: NSObject {
         scaleParent.submenu = scaleMenu
         menu.addItem(scaleParent)
 
-        // Submenu 3: Glass Themes
+        // Submenu: Glass Themes
         let themeParent = NSMenuItem(title: "Giao diện Dock Bar", action: nil, keyEquivalent: "")
         let themeMenu = NSMenu(title: "Giao diện Dock Bar")
         for t in DockBarTheme.allCases {
@@ -643,53 +708,81 @@ final class DockBarPanelController: NSObject {
         themeParent.submenu = themeMenu
         menu.addItem(themeParent)
 
-        // Submenu 4: Placement
-        let posParent = NSMenuItem(title: "Vị trí Dock Bar", action: nil, keyEquivalent: "")
-        let posMenu = NSMenu(title: "Vị trí Dock Bar")
-        for p in DockBarPlacement.allCases {
-            posMenu.addItem(makeActionItem(p.displayName, checked: settings.dockBarPlacement == p) { [weak self] in
-                self?.settings.dockBarPlacement = p
+        // Submenu: Dual Dock Placement
+        let posParent = NSMenuItem(title: "Vị trí đặt 2 Dock", action: nil, keyEquivalent: "")
+        let posMenu = NSMenu(title: "Vị trí đặt 2 Dock")
+        for p in DockPairPlacementMode.allCases {
+            posMenu.addItem(makeActionItem(p.displayName, checked: settings.dockPairPlacement == p) { [weak self] in
+                self?.settings.dockPairPlacement = p
             })
         }
         posParent.submenu = posMenu
         menu.addItem(posParent)
 
         menu.addItem(.separator())
-        menu.addItem(makeActionItem("Cài đặt True Mac...") { [weak self] in
-            guard let self = self, let v = self.panel?.contentView else { return }
+        menu.addItem(makeActionItem("Cài đặt bố cục 2 Dock & True Mac...") { [weak self] in
+            guard let self = self, let v = self.holder(for: sourceSlot).panel?.contentView ?? view as NSView? else { return }
             self.onSelectTab(.settings, v)
         })
         menu.addItem(makeActionItem("Thông tin, Cập nhật & Donate") { [weak self] in
-            guard let self = self, let v = self.panel?.contentView else { return }
+            guard let self = self, let v = self.holder(for: sourceSlot).panel?.contentView ?? view as NSView? else { return }
             self.onSelectTab(.about, v)
-        })
-        menu.addItem(makeActionItem("Khởi động lại True Mac") { [weak self] in
-            self?.vietnameseInput.relaunchApp()
         })
         menu.addItem(.separator())
         menu.addItem(makeActionItem("Thoát True Mac") {
             NSApplication.shared.terminate(nil)
         })
 
-        // Keep menu active cleanly until user clicks an item or clicks outside
         NSMenu.popUpContextMenu(menu, with: event, for: view)
     }
 
-    /// Measures the visual height of the native macOS Dock glass pill on `screen` (immune to magnification).
-    /// Calibrated against live Sequoia/Tahoe Dock metrics: with `tilesize = 43` and a `63pt` Dock reserve band,
-    /// the native Dock glass pill stands `59pt` tall floating `~4pt` above the bottom screen edge.
-    private func measuredMacDockHeight(on screen: NSScreen) -> Double {
+    // MARK: - Orientation, Sizing & Auto-Shrink Fitting
+
+    private func detectMacDockOrientation(on screen: NSScreen, dockRect: CGRect?) -> MacDockEdge {
+        let vis = screen.visibleFrame
+        let scr = screen.frame
+        if vis.minX - scr.minX >= 24.0 { return .left }
+        if scr.maxX - vis.maxX >= 24.0 { return .right }
+        if vis.minY - scr.minY >= 24.0 { return .bottom }
+
+        if let r = dockRect {
+            if r.height > r.width * 1.35 {
+                return r.midX < scr.midX ? .left : .right
+            }
+            if r.width > r.height * 1.35 {
+                return r.midY > scr.midY ? .top : .bottom
+            }
+        }
+
+        CFPreferencesAppSynchronize("com.apple.dock" as CFString)
+        let ori = (CFPreferencesCopyAppValue("orientation" as CFString, "com.apple.dock" as CFString) as? String)?.lowercased()
+        switch ori {
+        case "left": return .left
+        case "right": return .right
+        case "top": return .top
+        default: return .bottom
+        }
+    }
+
+    /// Measures the visual thickness (height for bottom/top Dock, width for left/right Dock) of the native macOS Dock glass pill.
+    private func measuredMacDockThickness(on screen: NSScreen, edge: MacDockEdge) -> Double {
         CFPreferencesAppSynchronize("com.apple.dock" as CFString)
         let tile = (CFPreferencesCopyAppValue("tilesize" as CFString, "com.apple.dock" as CFString) as? NSNumber)?.doubleValue ?? 0
 
-        let bottomBand = Double(max(0, screen.visibleFrame.minY - screen.frame.minY))
-        if bottomBand >= 24.0 {
-            if tile >= 14.0 {
-                return min(132.0, max(30.0, min(bottomBand - 4.0, tile + 16.0).rounded()))
-            }
-            return min(132.0, max(30.0, (bottomBand - 4.0).rounded()))
+        let band: Double
+        switch edge {
+        case .bottom: band = Double(max(0, screen.visibleFrame.minY - screen.frame.minY))
+        case .left: band = Double(max(0, screen.visibleFrame.minX - screen.frame.minX))
+        case .right: band = Double(max(0, screen.frame.maxX - screen.visibleFrame.maxX))
+        case .top: band = 0
         }
-        // Fallback when macOS Dock is auto-hidden or on left/right edge
+
+        if band >= 24.0 {
+            if tile >= 14.0 {
+                return min(132.0, max(30.0, min(band - 4.0, tile + 16.0).rounded()))
+            }
+            return min(132.0, max(30.0, (band - 4.0).rounded()))
+        }
         if tile >= 14.0 {
             return min(132.0, max(30.0, (tile + 16.0).rounded()))
         }
@@ -697,7 +790,7 @@ final class DockBarPanelController: NSObject {
     }
 
     private func stableDockRect(on screen: NSScreen) -> CGRect? {
-        if let rect = queryNativeDockPillRect(on: screen), rect.width > rect.height {
+        if let rect = queryNativeDockPillRect(on: screen) {
             let magnificationEnabled = (CFPreferencesCopyAppValue("magnification" as CFString, "com.apple.dock" as CFString) as? Bool) ?? false
             if magnificationEnabled {
                 let mouse = NSEvent.mouseLocation
@@ -717,131 +810,125 @@ final class DockBarPanelController: NSObject {
         return nil
     }
 
-    private func availableGlassWidth(on screen: NSScreen) -> Double {
-        let scrFrame = screen.frame
-        switch settings.dockBarPlacement {
-        case .attachLeftOfDock:
-            if let dockRect = stableDockRect(on: screen), dockRect.width > dockRect.height {
-                return max(40.0, Double(dockRect.minX - scrFrame.minX) - 14.0)
+    private func measured1xGlassWidth(for slot: DockSlot) -> Double {
+        let holder = self.holder(for: slot)
+        let appliedScale = max(0.35, min(2.40, min(settings.dockBarScale, layoutState.maxScale(for: slot))))
+        var currentGlassW: Double = 0
+        if let hosting = holder.hostingController {
+            hosting.view.layoutSubtreeIfNeeded()
+            let fw = Double(hosting.view.fittingSize.width) - 16.0
+            if fw >= 40.0 {
+                currentGlassW = fw
             }
-            return max(120.0, Double(scrFrame.width) - 24.0)
-        case .attachRightOfDock:
-            if let dockRect = stableDockRect(on: screen), dockRect.width > dockRect.height {
-                return max(40.0, Double(scrFrame.maxX - dockRect.maxX) - 14.0)
-            }
-            return max(120.0, Double(scrFrame.width) - 24.0)
-        case .bottomLeft, .bottomRight, .bottomCenter, .topRight, .freeFloating:
-            return max(120.0, Double(scrFrame.width) - 24.0)
         }
+        if currentGlassW < 40.0, let p = holder.panel, p.frame.width >= 60.0 {
+            currentGlassW = Double(p.frame.width) - 16.0
+        }
+        guard currentGlassW >= 40.0 else { return 0 }
+        return currentGlassW / appliedScale
     }
 
-    /// Proportionally scales True Mac (`dockBarHeight = 52pt`, `dockBarScale = targetHeight / 52pt`)
-    /// so both outer height and inner glyphs match the macOS Dock 1:1, and auto-shrinks cleanly
-    /// if the macOS Dock expands and leaves less horizontal room beside it.
     @discardableResult
     private func syncSizeWithMacDockIfNeeded(force: Bool) -> Bool {
         guard let screen = currentTargetScreen() ?? NSScreen.main ?? NSScreen.screens.first else { return false }
 
-        let dockHeight = measuredMacDockHeight(on: screen)
-        let desiredScale: Double
+        let dockRect = stableDockRect(on: screen)
+        let dockEdge = detectMacDockOrientation(on: screen, dockRect: dockRect)
+        let dockThickness = measuredMacDockThickness(on: screen, edge: dockEdge)
+
+        var targetBaseScale = settings.dockBarScale
+        var baseScaleChanged = false
         if force || settings.autoSyncMacDockSize {
-            desiredScale = min(2.40, max(0.35, (dockHeight / Self.referenceDockBarHeight * 1000.0).rounded() / 1000.0))
-        } else {
-            desiredScale = min(2.40, max(0.35, settings.dockBarScale))
-        }
-
-        // Check horizontal space left beside macOS Dock and auto-shrink if needed
-        let currentScale = max(0.35, min(2.40, settings.dockBarScale))
-        var currentGlassW: Double = 0
-        if let hosting = hostingController {
-            hosting.view.layoutSubtreeIfNeeded()
-            let fw = Double(hosting.view.fittingSize.width) - 16.0
-            if fw >= 60.0 {
-                currentGlassW = fw
-            }
-        }
-        if currentGlassW < 60.0, let p = panel, p.frame.width >= 80.0 {
-            currentGlassW = Double(p.frame.width) - 16.0
-        }
-
-        var targetScale = desiredScale
-        if currentGlassW >= 60.0 {
-            let widthAt1x = currentGlassW / currentScale
-            let availW = availableGlassWidth(on: screen)
-            let fitScaleRaw = (availW / widthAt1x) * 0.985
-            let fitScale = min(2.40, max(0.35, (fitScaleRaw * 1000.0).rounded() / 1000.0))
-            if force || settings.autoSyncMacDockSize {
-                targetScale = min(desiredScale, fitScale)
-            } else if fitScale < currentScale - 0.015 {
-                // Even in manual scale mode, avoid overlapping macOS Dock if it crowds the bar
-                targetScale = fitScale
+            targetBaseScale = min(2.40, max(0.35, (dockThickness / Self.referenceDockBarHeight * 1000.0).rounded() / 1000.0))
+            if force
+                || abs(lastSyncedMacDockThickness - dockThickness) >= 0.5
+                || abs(settings.dockBarHeight - Self.referenceDockBarHeight) > 0.5
+                || abs(settings.dockBarScale - targetBaseScale) > 0.012 {
+                lastSyncedMacDockThickness = dockThickness
+                settings.dockBarHeight = Self.referenceDockBarHeight
+                settings.dockBarScale = targetBaseScale
+                baseScaleChanged = true
             }
         }
 
-        guard force || settings.autoSyncMacDockSize || targetScale < currentScale - 0.015 else { return false }
+        // Compute independent horizontal auto-shrink caps per slot so neither Dock overlaps macOS Dock or each other
+        let prevLeftCap = layoutState.leftMaxScale
+        let prevRightCap = layoutState.rightMaxScale
 
-        let needsUpdate = force
-            || abs(lastSyncedMacDockHeight - dockHeight) >= 0.5
-            || abs(settings.dockBarHeight - Self.referenceDockBarHeight) > 0.5
-            || abs(settings.dockBarScale - targetScale) > 0.012
+        let leftW1x = measured1xGlassWidth(for: .left)
+        let hasRight = shouldShowSlot(.right)
+        let rightW1x = hasRight ? measured1xGlassWidth(for: .right) : 0
+        let scrFrame = screen.frame
 
-        guard needsUpdate else { return false }
+        var nextLeftCap = 2.40
+        var nextRightCap = 2.40
 
-        lastSyncedMacDockHeight = dockHeight
-        settings.dockBarHeight = Self.referenceDockBarHeight
-        settings.dockBarScale = targetScale
-        return true
+        let effectiveMode = settings.dockPairPlacement
+        let dockIsHorizontal = (dockEdge == .bottom || dockEdge == .top)
+        let splitAroundHorizontalDock = (effectiveMode == .followMacDock || effectiveMode == .bottomCorners)
+            && dockIsHorizontal
+            && (dockRect != nil)
+            && (dockRect!.width > dockRect!.height)
+            && !(effectiveMode == .bottomCorners && dockEdge == .top)
+
+        if splitAroundHorizontalDock, let dr = dockRect {
+            let availLeft = max(40.0, Double(dr.minX - scrFrame.minX) - 14.0)
+            let availRight = max(40.0, Double(scrFrame.maxX - dr.maxX) - 14.0)
+            if leftW1x >= 40.0 {
+                let raw = (availLeft / leftW1x) * 0.985
+                nextLeftCap = min(2.40, max(0.35, (raw * 1000.0).rounded() / 1000.0))
+            }
+            if hasRight && rightW1x >= 40.0 {
+                let raw = (availRight / rightW1x) * 0.985
+                nextRightCap = min(2.40, max(0.35, (raw * 1000.0).rounded() / 1000.0))
+            }
+        } else if effectiveMode != .freeFloating {
+            // Both bars share one horizontal edge (e.g. macOS Dock on Left/Right, Top Corners, or Auto-hidden Dock)
+            let edgeForClearance: MacDockEdge = (effectiveMode == .topCorners) ? .top : .bottom
+            let (safeMinX, safeMaxX) = horizontalSafeBounds(on: screen, edge: edgeForClearance, dockEdge: dockEdge, dockRect: dockRect, barThickness: dockThickness)
+            let gap = hasRight ? 18.0 : 0.0
+            let sharedAvail = max(80.0, Double(safeMaxX - safeMinX) - gap)
+            let totalW1x = leftW1x + rightW1x
+            if totalW1x >= 40.0 {
+                let raw = (sharedAvail / totalW1x) * 0.985
+                let sharedCap = min(2.40, max(0.35, (raw * 1000.0).rounded() / 1000.0))
+                nextLeftCap = sharedCap
+                nextRightCap = sharedCap
+            }
+        }
+
+        layoutState.setMaxScale(nextLeftCap, for: .left)
+        layoutState.setMaxScale(nextRightCap, for: .right)
+
+        let capChanged = abs(prevLeftCap - nextLeftCap) > 0.012 || abs(prevRightCap - nextRightCap) > 0.012
+        return baseScaleChanged || capChanged
     }
 
-    /// Auto-aligns height, proportional scale, and exact position neatly alongside the native macOS Dock,
-    /// re-enabling automatic macOS Dock size sync and preserving whichever side (Left or Right) the bar is on!
+    /// Auto-aligns both Docks neatly alongside the native macOS Dock (and re-enables auto-sync).
     func snapAndAlignToMacDock() {
-        guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
         isUserInteracting = false
-
-        let dockRect = stableDockRect(on: screen)
-
-        // Preserve user's chosen side! Never jump from left to right when double-clicking.
-        let currentPlacement = settings.dockBarPlacement
-        let dockMidX = dockRect?.midX ?? screen.frame.midX
-        let panelMidX = panel?.frame.midX ?? screen.frame.midX
-
-        switch currentPlacement {
-        case .bottomLeft:
-            settings.dockBarPlacement = .bottomLeft
-        case .bottomRight:
-            settings.dockBarPlacement = .bottomRight
-        case .attachLeftOfDock:
-            settings.dockBarPlacement = .attachLeftOfDock
-        case .attachRightOfDock:
-            settings.dockBarPlacement = .attachRightOfDock
-        case .bottomCenter, .topRight, .freeFloating:
-            if panelMidX < dockMidX {
-                settings.dockBarPlacement = .attachLeftOfDock
-            } else {
-                settings.dockBarPlacement = .attachRightOfDock
-            }
-        }
-
-        // Re-enable live auto-sync and scale proportionally 1:1 with the current macOS Dock size & available space
         settings.autoSyncMacDockSize = true
+        if settings.dockPairPlacement == .freeFloating {
+            settings.dockPairPlacement = .followMacDock
+        }
         _ = syncSizeWithMacDockIfNeeded(force: true)
 
-        // Allow SwiftUI 1 runloop tick to re-measure the newly scaled view before positioning
         DispatchQueue.main.async { [weak self] in
             self?.reposition(animated: true, forceSizeUpdate: true)
         }
     }
 
-    private func resizePanelInPlaceKeepingOrigin() {
-        guard let panel = panel, let hosting = hostingController else { return }
-        hosting.view.layoutSubtreeIfNeeded()
-        let fitting = hosting.view.fittingSize
-        let newW = max(120, ceil(fitting.width))
-        let newH = max(40, ceil(fitting.height))
-        var frame = panel.frame
-        frame.size = NSSize(width: newW, height: newH)
-        panel.setFrame(frame, display: true)
+    private func resizePanelsInPlaceKeepingOrigin() {
+        for holder in allHolders {
+            guard let panel = holder.panel, panel.isVisible, let hosting = holder.hostingController else { continue }
+            hosting.view.layoutSubtreeIfNeeded()
+            let fitting = hosting.view.fittingSize
+            let newW = max(80, ceil(fitting.width))
+            let newH = max(28, ceil(fitting.height))
+            var frame = panel.frame
+            frame.size = NSSize(width: newW, height: newH)
+            panel.setFrame(frame, display: true)
+        }
     }
 
     private func startTrackingTimer() {
@@ -858,8 +945,7 @@ final class DockBarPanelController: NSObject {
                     }
                     return
                 }
-                let p = self.settings.dockBarPlacement
-                if p == .attachRightOfDock || p == .attachLeftOfDock {
+                if self.settings.dockPairPlacement != .freeFloating {
                     self.reposition(animated: true, forceSizeUpdate: false)
                 }
             }
@@ -867,23 +953,19 @@ final class DockBarPanelController: NSObject {
         RunLoop.main.add(trackingTimer!, forMode: .common)
     }
 
-    // MARK: - Automatic Full-Screen Hiding (Native Spaces + Borderless Video/Games)
+    // MARK: - Full-Screen Auto-Hide
 
     private func currentTargetScreen() -> NSScreen? {
-        if settings.dockBarPlacement == .freeFloating,
-           settings.dockBarFloatX >= -2000 && settings.dockBarFloatY >= -2000 && (settings.dockBarFloatX != -1 || settings.dockBarFloatY != -1) {
-            let pt = CGPoint(x: CGFloat(settings.dockBarFloatX), y: CGFloat(settings.dockBarFloatY))
-            if let matched = NSScreen.screens.first(where: { $0.frame.insetBy(dx: -40, dy: -40).contains(pt) }) {
-                return matched
-            }
+        if settings.dockPairPlacement == .freeFloating,
+           let panel = leftHolder.panel,
+           let s = panel.screen {
+            return s
         }
-        return panel?.screen ?? NSScreen.main ?? NSScreen.screens.first
+        return NSScreen.main ?? NSScreen.screens.first
     }
 
     private func updateFullScreenVisibility() {
-        guard let panel = panel, !isUserInteracting else { return }
-        guard let screen = currentTargetScreen() else { return }
-
+        guard leftHolder.panel != nil, let screen = currentTargetScreen() else { return }
         let shouldHide = isFullScreenActive(on: screen)
 
         if shouldHide && !isHiddenForFullScreen {
@@ -893,31 +975,36 @@ final class DockBarPanelController: NSObject {
             NSAnimationContext.runAnimationGroup({ ctx in
                 ctx.duration = 0.14
                 ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                panel.animator().alphaValue = 0.0
+                for h in allHolders {
+                    h.panel?.animator().alphaValue = 0.0
+                }
             }, completionHandler: { [weak self] in
                 Task { @MainActor [weak self] in
                     guard let self = self, self.isHiddenForFullScreen else { return }
-                    self.panel?.orderOut(nil)
+                    for h in self.allHolders {
+                        h.panel?.orderOut(nil)
+                    }
                 }
             })
         } else if !shouldHide && isHiddenForFullScreen {
             isHiddenForFullScreen = false
             _ = syncSizeWithMacDockIfNeeded(force: false)
             reposition(animated: false, forceSizeUpdate: true)
-            panel.alphaValue = 0.0
-            panel.orderFrontRegardless()
+            for h in allHolders where shouldShowSlot(h.slot) {
+                h.panel?.alphaValue = 0.0
+                h.panel?.orderFrontRegardless()
+            }
             onFullScreenVisibilityChanged?(false)
             NSAnimationContext.runAnimationGroup { ctx in
                 ctx.duration = 0.18
                 ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-                panel.animator().alphaValue = 1.0
+                for h in allHolders where shouldShowSlot(h.slot) {
+                    h.panel?.animator().alphaValue = 1.0
+                }
             }
         }
     }
 
-    /// Detects both native macOS Full-Screen Spaces (`AXFullScreen`) and borderless full-screen
-    /// video/games on `targetScreen`, while ignoring Desktop clicks ("Click wallpaper to reveal desktop" /
-    /// `WindowManager`), Finder Desktop, system overlays, and normal maximized desktop windows.
     private func isFullScreenActive(on targetScreen: NSScreen) -> Bool {
         let primaryHeight = NSScreen.screens.first?.frame.height ?? targetScreen.frame.height
         let myPID = ProcessInfo.processInfo.processIdentifier
@@ -926,16 +1013,11 @@ final class DockBarPanelController: NSObject {
               frontApp.bundleIdentifier != Bundle.main.bundleIdentifier else {
             return false
         }
-
-        // Only regular user-facing apps can enter Full-Screen mode (never WindowManager, Dock, Wallpaper, Spotlight, etc.)
-        guard frontApp.activationPolicy == .regular else {
-            return false
-        }
+        guard frontApp.activationPolicy == .regular else { return false }
 
         let frontPID = frontApp.processIdentifier
         let isFinderFrontmost = (frontApp.bundleIdentifier == "com.apple.finder")
 
-        // 1. Authoritative check: Accessibility `AXFullScreen` attribute on the frontmost app's focused/main window
         var axConfirmsStandardNonFullScreen = false
         if AXIsProcessTrusted() {
             let axApp = AXUIElementCreateApplication(frontPID)
@@ -960,7 +1042,6 @@ final class DockBarPanelController: NSObject {
                 if AXUIElementCopyAttributeValue(axWin, "AXFullScreen" as CFString, &fsRef) == .success,
                    let isFS = fsRef as? Bool {
                     if isFS {
-                        // For Finder, ensure it's a real Finder window, never the Desktop surface
                         if !isFinderFrontmost || subrole == (kAXStandardWindowSubrole as String) {
                             if isAXWindow(axWin, on: targetScreen, primaryHeight: primaryHeight) {
                                 return true
@@ -973,15 +1054,8 @@ final class DockBarPanelController: NSObject {
             }
         }
 
-        // Clicking the Desktop activates Finder — never treat Finder Desktop or WindowManager scrim as Full-Screen.
-        // (Real Finder windows in native Full-Screen Space are already caught by `AXFullScreen == true` above.)
-        if isFinderFrontmost {
-            return false
-        }
+        if isFinderFrontmost { return false }
 
-        // 2. CGWindow check (strictly scoped to the active frontmost regular app):
-        // Catches borderless full-screen video players, Keynote presentations, and games,
-        // while never false-triggering on WindowManager ("Click wallpaper to reveal desktop"), Dock, or Wallpaper.
         guard let windowList = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
             return false
         }
@@ -998,7 +1072,6 @@ final class DockBarPanelController: NSObject {
             if alpha <= 0.05 { continue }
 
             let layer = (info[kCGWindowLayer as String] as? Int) ?? 0
-            // Ignore desktop wallpaper layers (negative) and very high transient overlays/cursors (>= 1000)
             if layer < 0 || layer >= 1000 { continue }
 
             guard let boundsDict = info[kCGWindowBounds as String] as? [String: Any],
@@ -1006,7 +1079,6 @@ final class DockBarPanelController: NSObject {
                 continue
             }
 
-            // Convert Quartz global coordinates (top-left origin) to AppKit coordinates (bottom-left origin)
             let appKitRect = CGRect(
                 x: cgBounds.origin.x,
                 y: primaryHeight - cgBounds.origin.y - cgBounds.height,
@@ -1021,19 +1093,7 @@ final class DockBarPanelController: NSObject {
 
             guard coversWidth && coversHeight && onTargetScreen else { continue }
 
-            // Elevated full-screen layer owned by the active regular app (games, video players, presentations)
-            if layer > 0 {
-                return true
-            }
-
-            // Layer 0 window of the active regular app covering 100% of display (including over Dock/Menu Bar)
-            if desktopReservesBars {
-                return true
-            }
-
-            // If user has BOTH Menu Bar Auto-Hide and Dock Auto-Hide enabled, `visibleFrame == frame`
-            // even on a normal Desktop Space: don't hide for a standard non-fullscreen maximized window.
-            if !axConfirmsStandardNonFullScreen {
+            if layer > 0 || desktopReservesBars || !axConfirmsStandardNonFullScreen {
                 return true
             }
         }
@@ -1047,7 +1107,6 @@ final class DockBarPanelController: NSObject {
         guard AXUIElementCopyAttributeValue(axWin, kAXPositionAttribute as CFString, &posRef) == .success,
               AXUIElementCopyAttributeValue(axWin, kAXSizeAttribute as CFString, &sizeRef) == .success,
               let posVal = posRef, let sizeVal = sizeRef else {
-            // If bounds cannot be queried, assume current screen on single-display setups
             return NSScreen.screens.count <= 1 || targetScreen == NSScreen.main
         }
         var axPos = CGPoint.zero
@@ -1061,83 +1120,183 @@ final class DockBarPanelController: NSObject {
         return targetScreen.frame.insetBy(dx: -20, dy: -20).contains(appKitCenter)
     }
 
-    // MARK: - Live Positioning & Sizing
+    // MARK: - Live Positioning (Both Docks + All 4 Edges)
+
+    private func horizontalSafeBounds(
+        on screen: NSScreen,
+        edge: MacDockEdge,
+        dockEdge: MacDockEdge,
+        dockRect: CGRect?,
+        barThickness: Double
+    ) -> (CGFloat, CGFloat) {
+        let scr = screen.frame
+        let vis = screen.visibleFrame
+        var minX = scr.minX + 10.0
+        var maxX = scr.maxX - 10.0
+
+        let bandTop = (edge == .top) ? scr.maxY - 4.0 : scr.minY + 4.0 + CGFloat(barThickness)
+        let bandBottom = (edge == .top) ? scr.maxY - 4.0 - CGFloat(barThickness) : scr.minY + 4.0
+
+        if dockEdge == .left {
+            let overlapsVertically: Bool
+            if let dr = dockRect {
+                overlapsVertically = (dr.minY <= bandTop + 10.0) && (dr.maxY >= bandBottom - 10.0)
+            } else {
+                overlapsVertically = true
+            }
+            if overlapsVertically {
+                let leftWall = max(vis.minX, dockRect?.maxX ?? vis.minX)
+                minX = max(minX, leftWall + 8.0)
+            }
+        } else if dockEdge == .right {
+            let overlapsVertically: Bool
+            if let dr = dockRect {
+                overlapsVertically = (dr.minY <= bandTop + 10.0) && (dr.maxY >= bandBottom - 10.0)
+            } else {
+                overlapsVertically = true
+            }
+            if overlapsVertically {
+                let rightWall = min(vis.maxX, dockRect?.minX ?? vis.maxX)
+                maxX = min(maxX, rightWall - 8.0)
+            }
+        }
+        return (minX, maxX)
+    }
+
     private func reposition(animated: Bool, forceSizeUpdate: Bool) {
-        guard !isUserInteracting, !isHiddenForFullScreen, let panel = panel, let hosting = hostingController else { return }
+        guard !isUserInteracting, !isHiddenForFullScreen else { return }
         guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
 
-        hosting.view.layoutSubtreeIfNeeded()
-        let fitting = hosting.view.fittingSize
-        let measuredW = max(120, ceil(fitting.width))
-        let measuredH = max(28, ceil(fitting.height))
-
-        let panelW = (forceSizeUpdate || abs(panel.frame.width - measuredW) > 2.0) ? measuredW : panel.frame.width
-        let panelH = (forceSizeUpdate || abs(panel.frame.height - measuredH) > 2.0) ? measuredH : panel.frame.height
+        let dockRect = stableDockRect(on: screen)
+        let dockEdge = detectMacDockOrientation(on: screen, dockRect: dockRect)
+        let dockThickness = measuredMacDockThickness(on: screen, edge: dockEdge)
 
         let shadowInset: CGFloat = 8.0
         let scrFrame = screen.frame
         let visFrame = screen.visibleFrame
-        let bottomBand = Double(max(0, visFrame.minY - scrFrame.minY))
-        let dockPillHeight = measuredMacDockHeight(on: screen)
-        let visualGlassHeight = Double(panelH - shadowInset * 2.0)
-        // Native macOS Dock glass floats ~4-4.5pt above the bottom display edge.
-        // Center True Mac vertically on the macOS Dock pill so even auto-shrunken bars stay vertically aligned 1:1.
-        let dockPillBottomMargin: CGFloat = bottomBand >= 24.0
-            ? CGFloat(max(4.0, min(5.5, bottomBand - dockPillHeight)))
-            : 4.5
-        let dockCenterY: CGFloat = scrFrame.minY + dockPillBottomMargin + CGFloat(dockPillHeight) / 2.0
-        let defaultBaselineY: CGFloat = dockCenterY - CGFloat(visualGlassHeight) / 2.0 - shadowInset
 
-        var targetOrigin = CGPoint(x: scrFrame.maxX - panelW - 10 + shadowInset, y: defaultBaselineY)
+        let leftSize = measurePanelSize(holder: leftHolder, forceSizeUpdate: forceSizeUpdate)
+        let rightVisible = shouldShowSlot(.right)
+        let rightSize = rightVisible ? measurePanelSize(holder: rightHolder, forceSizeUpdate: forceSizeUpdate) : .zero
 
-        switch settings.dockBarPlacement {
-        case .attachRightOfDock:
-            if let dockRect = stableDockRect(on: screen), dockRect.width > dockRect.height {
-                let desiredX = dockRect.maxX + 8.0 - shadowInset
-                let maxAllowedX = scrFrame.maxX - panelW - 6.0 + shadowInset
-                let finalX = min(desiredX, maxAllowedX)
-                targetOrigin = CGPoint(x: finalX, y: defaultBaselineY)
-            } else {
-                targetOrigin = CGPoint(x: scrFrame.maxX - panelW - 12 + shadowInset, y: defaultBaselineY)
+        // Compute vertical baseline matching macOS Dock pill center
+        func baselineY(for panelH: CGFloat, verticalEdge: MacDockEdge) -> CGFloat {
+            let visualGlassH = Double(panelH - shadowInset * 2.0)
+            if verticalEdge == .top {
+                let menuBarSpace = Double(max(0, scrFrame.maxY - visFrame.maxY))
+                let topAnchor = menuBarSpace >= 16.0 ? visFrame.maxY - 6.0 : scrFrame.maxY - 6.0
+                return topAnchor - CGFloat(visualGlassH) - shadowInset
             }
+            let bottomBand = Double(max(0, visFrame.minY - scrFrame.minY))
+            let dockPillBottomMargin: CGFloat = bottomBand >= 24.0
+                ? CGFloat(max(4.0, min(5.5, bottomBand - dockThickness)))
+                : 4.5
+            let dockCenterY = scrFrame.minY + dockPillBottomMargin + CGFloat(dockThickness) / 2.0
+            return dockCenterY - CGFloat(visualGlassH) / 2.0 - shadowInset
+        }
 
-        case .attachLeftOfDock:
-            if let dockRect = stableDockRect(on: screen), dockRect.width > dockRect.height {
-                let desiredX = dockRect.minX - panelW - 8.0 + shadowInset
-                let minAllowedX = scrFrame.minX + 6.0 - shadowInset
-                let finalX = max(desiredX, minAllowedX)
-                targetOrigin = CGPoint(x: finalX, y: defaultBaselineY)
-            } else {
-                targetOrigin = CGPoint(x: scrFrame.minX + 12 - shadowInset, y: defaultBaselineY)
-            }
+        let leftOrigin: CGPoint
+        var rightOrigin: CGPoint = .zero
 
-        case .bottomCenter:
-            targetOrigin = CGPoint(x: scrFrame.midX - panelW / 2.0, y: defaultBaselineY)
-
-        case .bottomRight:
-            targetOrigin = CGPoint(x: scrFrame.maxX - panelW - 12 + shadowInset, y: defaultBaselineY)
-
-        case .bottomLeft:
-            targetOrigin = CGPoint(x: scrFrame.minX + 12 - shadowInset, y: defaultBaselineY)
-
-        case .topRight:
-            let topY = visFrame.maxY - panelH - 6 + shadowInset
-            targetOrigin = CGPoint(x: scrFrame.maxX - panelW - 12 + shadowInset, y: topY)
-
+        switch settings.dockPairPlacement {
         case .freeFloating:
-            if settings.dockBarFloatX >= -2000 && settings.dockBarFloatY >= -2000 && (settings.dockBarFloatX != -1 || settings.dockBarFloatY != -1) {
-                let desired = CGPoint(x: CGFloat(settings.dockBarFloatX), y: CGFloat(settings.dockBarFloatY))
-                // Clamp gently against the screen containing this point (multi-monitor safe!)
-                let targetScreen = NSScreen.screens.first(where: { $0.frame.insetBy(dx: -40, dy: -40).contains(desired) }) ?? screen
-                let fx = min(targetScreen.frame.maxX - panelW + shadowInset, max(targetScreen.frame.minX - shadowInset, desired.x))
-                let fy = min(targetScreen.frame.maxY - panelH + shadowInset, max(targetScreen.frame.minY - shadowInset, desired.y))
-                targetOrigin = CGPoint(x: fx, y: fy)
+            leftOrigin = clampedFreeFloatOrigin(for: .left, size: leftSize, defaultOrigin: CGPoint(x: scrFrame.minX + 12 - shadowInset, y: baselineY(for: leftSize.height, verticalEdge: .bottom)), screen: screen, shadowInset: shadowInset)
+            if rightVisible {
+                rightOrigin = clampedFreeFloatOrigin(for: .right, size: rightSize, defaultOrigin: CGPoint(x: scrFrame.maxX - rightSize.width - 12 + shadowInset, y: baselineY(for: rightSize.height, verticalEdge: .bottom)), screen: screen, shadowInset: shadowInset)
+            }
+
+        case .topCorners:
+            let yL = baselineY(for: leftSize.height, verticalEdge: .top)
+            let yR = baselineY(for: rightSize.height, verticalEdge: .top)
+            let (safeMinX, safeMaxX) = horizontalSafeBounds(on: screen, edge: .top, dockEdge: dockEdge, dockRect: dockRect, barThickness: dockThickness)
+            if dockEdge == .top, let dr = dockRect, dr.width > dr.height {
+                leftOrigin = CGPoint(x: max(safeMinX - shadowInset, dr.minX - leftSize.width - 8.0 + shadowInset), y: yL)
+                rightOrigin = CGPoint(x: min(safeMaxX - rightSize.width + shadowInset, dr.maxX + 8.0 - shadowInset), y: yR)
             } else {
-                targetOrigin = CGPoint(x: scrFrame.maxX - panelW - 24, y: defaultBaselineY)
+                leftOrigin = CGPoint(x: safeMinX - shadowInset, y: yL)
+                rightOrigin = CGPoint(x: safeMaxX - rightSize.width + shadowInset, y: yR)
+            }
+
+        case .bottomCorners:
+            let yL = baselineY(for: leftSize.height, verticalEdge: .bottom)
+            let yR = baselineY(for: rightSize.height, verticalEdge: .bottom)
+            let (safeMinX, safeMaxX) = horizontalSafeBounds(on: screen, edge: .bottom, dockEdge: dockEdge, dockRect: dockRect, barThickness: dockThickness)
+            if dockEdge == .bottom, let dr = dockRect, dr.width > dr.height {
+                let lMaxX = dr.minX - leftSize.width - 8.0 + shadowInset
+                leftOrigin = CGPoint(x: max(scrFrame.minX + 6.0 - shadowInset, min(safeMinX - shadowInset, lMaxX)), y: yL)
+                let rMinX = dr.maxX + 8.0 - shadowInset
+                rightOrigin = CGPoint(x: min(scrFrame.maxX - rightSize.width - 6.0 + shadowInset, max(safeMaxX - rightSize.width + shadowInset, rMinX)), y: yR)
+            } else {
+                leftOrigin = CGPoint(x: safeMinX - shadowInset, y: yL)
+                rightOrigin = CGPoint(x: safeMaxX - rightSize.width + shadowInset, y: yR)
+            }
+
+        case .followMacDock:
+            let verticalEdge: MacDockEdge = (dockEdge == .top) ? .top : .bottom
+            let yL = baselineY(for: leftSize.height, verticalEdge: verticalEdge)
+            let yR = baselineY(for: rightSize.height, verticalEdge: verticalEdge)
+
+            if (dockEdge == .bottom || dockEdge == .top), let dr = dockRect, dr.width > dr.height {
+                // Attach cleanly on the Left & Right flanks of the horizontal macOS Dock
+                let desiredLeftX = dr.minX - leftSize.width - 8.0 + shadowInset
+                let minAllowedLeftX = scrFrame.minX + 6.0 - shadowInset
+                leftOrigin = CGPoint(x: max(desiredLeftX, minAllowedLeftX), y: yL)
+
+                let desiredRightX = dr.maxX + 8.0 - shadowInset
+                let maxAllowedRightX = scrFrame.maxX - rightSize.width - 6.0 + shadowInset
+                rightOrigin = CGPoint(x: min(desiredRightX, maxAllowedRightX), y: yR)
+            } else {
+                // Vertical Dock on Left/Right OR Auto-hidden Dock -> clean Left & Right corners clearing vertical Dock
+                let (safeMinX, safeMaxX) = horizontalSafeBounds(on: screen, edge: verticalEdge, dockEdge: dockEdge, dockRect: dockRect, barThickness: dockThickness)
+                leftOrigin = CGPoint(x: safeMinX - shadowInset, y: yL)
+                rightOrigin = CGPoint(x: safeMaxX - rightSize.width + shadowInset, y: yR)
             }
         }
 
-        let targetFrame = NSRect(origin: targetOrigin, size: NSSize(width: panelW, height: panelH))
+        applyFrame(holder: leftHolder, targetFrame: NSRect(origin: leftOrigin, size: leftSize), animated: animated)
+        if rightVisible {
+            applyFrame(holder: rightHolder, targetFrame: NSRect(origin: rightOrigin, size: rightSize), animated: animated)
+        } else {
+            rightHolder.panel?.orderOut(nil)
+        }
+    }
+
+    private func measurePanelSize(holder: SlotPanelHolder, forceSizeUpdate: Bool) -> NSSize {
+        guard let panel = holder.panel, let hosting = holder.hostingController else {
+            return NSSize(width: 240, height: 60)
+        }
+        hosting.view.layoutSubtreeIfNeeded()
+        let fitting = hosting.view.fittingSize
+        let measuredW = max(80, ceil(fitting.width))
+        let measuredH = max(28, ceil(fitting.height))
+        let panelW = (forceSizeUpdate || abs(panel.frame.width - measuredW) > 2.0) ? measuredW : panel.frame.width
+        let panelH = (forceSizeUpdate || abs(panel.frame.height - measuredH) > 2.0) ? measuredH : panel.frame.height
+        return NSSize(width: panelW, height: panelH)
+    }
+
+    private func clampedFreeFloatOrigin(
+        for slot: DockSlot,
+        size: NSSize,
+        defaultOrigin: CGPoint,
+        screen: NSScreen,
+        shadowInset: CGFloat
+    ) -> CGPoint {
+        let desired = settings.floatPoint(for: slot)
+        guard desired.x >= -2000 && desired.y >= -2000 && (desired.x != -1 || desired.y != -1) else {
+            return defaultOrigin
+        }
+        let targetScreen = NSScreen.screens.first(where: { $0.frame.insetBy(dx: -40, dy: -40).contains(desired) }) ?? screen
+        let fx = min(targetScreen.frame.maxX - size.width + shadowInset, max(targetScreen.frame.minX - shadowInset, desired.x))
+        let fy = min(targetScreen.frame.maxY - size.height + shadowInset, max(targetScreen.frame.minY - shadowInset, desired.y))
+        return CGPoint(x: fx, y: fy)
+    }
+
+    private func applyFrame(holder: SlotPanelHolder, targetFrame: NSRect, animated: Bool) {
+        guard let panel = holder.panel else { return }
+        if !panel.isVisible && !isHiddenForFullScreen {
+            panel.alphaValue = 1.0
+            panel.orderFrontRegardless()
+        }
         let delta = abs(panel.frame.origin.x - targetFrame.origin.x)
             + abs(panel.frame.origin.y - targetFrame.origin.y)
             + abs(panel.frame.width - targetFrame.width)
@@ -1187,7 +1346,7 @@ final class DockBarPanelController: NSObject {
             AXValueGetValue(posVal as! AXValue, .cgPoint, &axPos)
             AXValueGetValue(sizeVal as! AXValue, .cgSize, &axSize)
 
-            guard axSize.width > 40 && axSize.height > 20 else { continue }
+            guard axSize.width > 20 && axSize.height > 20 else { continue }
 
             let primaryHeight = NSScreen.screens.first?.frame.height ?? screen.frame.height
             let appKitY = primaryHeight - axPos.y - axSize.height
