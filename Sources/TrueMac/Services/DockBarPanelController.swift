@@ -220,6 +220,8 @@ final class DockBarPanelController: NSObject {
     private let layoutState = DockBarLayoutState()
 
     nonisolated(unsafe) private var trackingTimer: Timer?
+    nonisolated(unsafe) private var hoverBurstTimer: Timer?
+    nonisolated(unsafe) private var mouseMovedMonitor: Any?
     nonisolated(unsafe) private var screenObserver: NSObjectProtocol?
     nonisolated(unsafe) private var activeSpaceObserver: NSObjectProtocol?
     nonisolated(unsafe) private var activeAppObserver: NSObjectProtocol?
@@ -228,6 +230,7 @@ final class DockBarPanelController: NSObject {
     private var isHiddenForFullScreen: Bool = false
     private var lastSyncedMacDockThickness: Double = 0
     private var lastStableDockRect: CGRect?
+    private var hoverTrackDeadline: TimeInterval = 0
     private static let referenceDockBarHeight: Double = 52.0
 
     var onAutoHideForFullScreen: (() -> Void)?
@@ -320,6 +323,8 @@ final class DockBarPanelController: NSObject {
 
     deinit {
         trackingTimer?.invalidate()
+        hoverBurstTimer?.invalidate()
+        if let mon = mouseMovedMonitor { NSEvent.removeMonitor(mon) }
         if let obs = screenObserver { NotificationCenter.default.removeObserver(obs) }
         if let obs = activeSpaceObserver { NSWorkspace.shared.notificationCenter.removeObserver(obs) }
         if let obs = activeAppObserver { NSWorkspace.shared.notificationCenter.removeObserver(obs) }
@@ -388,6 +393,12 @@ final class DockBarPanelController: NSObject {
     func hide() {
         trackingTimer?.invalidate()
         trackingTimer = nil
+        hoverBurstTimer?.invalidate()
+        hoverBurstTimer = nil
+        if let mon = mouseMovedMonitor {
+            NSEvent.removeMonitor(mon)
+            mouseMovedMonitor = nil
+        }
         isHiddenForFullScreen = false
         for h in allHolders {
             h.panel?.alphaValue = 1.0
@@ -790,16 +801,8 @@ final class DockBarPanelController: NSObject {
     }
 
     private func stableDockRect(on screen: NSScreen) -> CGRect? {
+        // Always track live Dock pill bounds so hover magnification smoothly pushes True Mac aside instead of getting covered
         if let rect = queryNativeDockPillRect(on: screen) {
-            let magnificationEnabled = (CFPreferencesCopyAppValue("magnification" as CFString, "com.apple.dock" as CFString) as? Bool) ?? false
-            if magnificationEnabled {
-                let mouse = NSEvent.mouseLocation
-                if rect.insetBy(dx: -32, dy: -36).contains(mouse),
-                   let cached = lastStableDockRect,
-                   screen.frame.insetBy(dx: -20, dy: -20).contains(CGPoint(x: cached.midX, y: cached.midY)) {
-                    return cached
-                }
-            }
             lastStableDockRect = rect
             return rect
         }
@@ -933,13 +936,17 @@ final class DockBarPanelController: NSObject {
 
     private func startTrackingTimer() {
         trackingTimer?.invalidate()
-        trackingTimer = Timer.scheduledTimer(withTimeInterval: 0.35, repeats: true) { [weak self] _ in
+        trackingTimer = Timer.scheduledTimer(withTimeInterval: 0.30, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self = self, !self.isUserInteracting else { return }
                 self.updateFullScreenVisibility()
                 guard !self.isHiddenForFullScreen else { return }
+                if self.isCursorNearDockZone() {
+                    self.activateHoverBurstTracking()
+                }
                 let sizeChanged = self.syncSizeWithMacDockIfNeeded(force: false)
                 if sizeChanged {
+                    self.reposition(animated: false, forceSizeUpdate: false)
                     DispatchQueue.main.async { [weak self] in
                         self?.reposition(animated: true, forceSizeUpdate: true)
                     }
@@ -951,6 +958,64 @@ final class DockBarPanelController: NSObject {
             }
         }
         RunLoop.main.add(trackingTimer!, forMode: .common)
+
+        if mouseMovedMonitor == nil {
+            mouseMovedMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved]) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    guard let self = self, !self.isUserInteracting, !self.isHiddenForFullScreen else { return }
+                    if self.isCursorNearDockZone() {
+                        self.activateHoverBurstTracking()
+                    }
+                }
+            }
+        }
+    }
+
+    private func isCursorNearDockZone() -> Bool {
+        guard let screen = currentTargetScreen() ?? NSScreen.main ?? NSScreen.screens.first else { return false }
+        let mouse = NSEvent.mouseLocation
+        let scr = screen.frame
+        if let dr = lastStableDockRect, dr.insetBy(dx: -90, dy: -80).contains(mouse) {
+            return true
+        }
+        if mouse.y <= scr.minY + 140 || mouse.x <= scr.minX + 140 || mouse.x >= scr.maxX - 140 {
+            return scr.contains(mouse)
+        }
+        return false
+    }
+
+    private func activateHoverBurstTracking() {
+        hoverTrackDeadline = Date().timeIntervalSinceReferenceDate + 0.55
+        guard hoverBurstTimer == nil else { return }
+
+        // Run an immediate tick + 30Hz tracking loop while cursor is near/leaving Dock
+        performHoverTrackTick()
+        hoverBurstTimer = Timer.scheduledTimer(withTimeInterval: 0.033, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.performHoverTrackTick()
+            }
+        }
+        RunLoop.main.add(hoverBurstTimer!, forMode: .common)
+    }
+
+    private func performHoverTrackTick() {
+        guard !isUserInteracting, !isHiddenForFullScreen else { return }
+        if isCursorNearDockZone() {
+            hoverTrackDeadline = Date().timeIntervalSinceReferenceDate + 0.45
+        }
+        let sizeChanged = syncSizeWithMacDockIfNeeded(force: false)
+        if settings.dockPairPlacement != .freeFloating {
+            reposition(animated: false, forceSizeUpdate: sizeChanged)
+            if sizeChanged {
+                DispatchQueue.main.async { [weak self] in
+                    self?.reposition(animated: false, forceSizeUpdate: true)
+                }
+            }
+        }
+        if Date().timeIntervalSinceReferenceDate > hoverTrackDeadline {
+            hoverBurstTimer?.invalidate()
+            hoverBurstTimer = nil
+        }
     }
 
     // MARK: - Full-Screen Auto-Hide
@@ -1350,7 +1415,34 @@ final class DockBarPanelController: NSObject {
 
             let primaryHeight = NSScreen.screens.first?.frame.height ?? screen.frame.height
             let appKitY = primaryHeight - axPos.y - axSize.height
-            return CGRect(x: axPos.x, y: appKitY, width: axSize.width, height: axSize.height)
+            var minX = axPos.x
+            var maxX = axPos.x + axSize.width
+            var minY = appKitY
+            var maxY = appKitY + axSize.height
+
+            // Also inspect first/last AXDockItem bounds so hover-magnified icons never clip under True Mac
+            var subRef: CFTypeRef?
+            if AXUIElementCopyAttributeValue(child, kAXChildrenAttribute as CFString, &subRef) == .success,
+               let subs = subRef as? [AXUIElement], !subs.isEmpty {
+                let candidates = subs.count == 1 ? [subs[0]] : [subs[0], subs[subs.count - 1]]
+                for item in candidates {
+                    var ipRef: CFTypeRef?; var isRef: CFTypeRef?
+                    guard AXUIElementCopyAttributeValue(item, kAXPositionAttribute as CFString, &ipRef) == .success,
+                          AXUIElementCopyAttributeValue(item, kAXSizeAttribute as CFString, &isRef) == .success,
+                          let ip = ipRef, let isz = isRef else { continue }
+                    var ipt = CGPoint.zero; var isize = CGSize.zero
+                    AXValueGetValue(ip as! AXValue, .cgPoint, &ipt)
+                    AXValueGetValue(isz as! AXValue, .cgSize, &isize)
+                    guard isize.width > 12 && isize.height > 12 else { continue }
+                    let iy = primaryHeight - ipt.y - isize.height
+                    minX = min(minX, ipt.x - 8.0)
+                    maxX = max(maxX, ipt.x + isize.width + 8.0)
+                    minY = min(minY, iy - 4.0)
+                    maxY = max(maxY, iy + isize.height + 4.0)
+                }
+            }
+
+            return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
         }
         return nil
     }
