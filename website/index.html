@@ -904,23 +904,564 @@
     .card-points {
       list-style: none;
       display: grid;
-      gap: 6px;
+      gap: 7px;
       margin-top: 2px;
       font-size: 13.5px;
       color: #c7cbd6;
     }
     .card-points li {
-      display: flex;
-      align-items: flex-start;
-      gap: 7px;
+      position: relative;
+      display: block;
+      padding-left: 18px;
+      line-height: 1.56;
     }
+    .card-points li strong { color: var(--text); font-weight: 600; }
     .card-points li::before {
       content: "✓";
+      position: absolute;
+      left: 0;
+      top: 0;
       color: var(--cyan);
       font-weight: 800;
-      flex-shrink: 0;
     }
     .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 8px; }
+
+    /* ============================================================
+       Interactive App-UI Micro-Animations Inside Feature Cards
+    ============================================================ */
+    .feat-stage {
+      position: relative;
+      height: 122px;
+      margin: 4px 0 2px;
+      border-radius: 15px;
+      background:
+        radial-gradient(240px 100px at 50% 100%, rgba(10, 132, 255, 0.14), transparent 75%),
+        linear-gradient(180deg, rgba(8, 11, 19, 0.88), rgba(14, 18, 30, 0.94));
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+
+    /* 1. Dual Dock Fade + Expand */
+    .anim-dual-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+    }
+    .mini-glass-dock {
+      height: 30px;
+      padding: 0 8px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.11);
+      border: 1px solid rgba(90, 200, 250, 0.42);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 9.5px;
+      font-family: var(--mono);
+      font-weight: 700;
+      color: #e6f4ff;
+      white-space: nowrap;
+      animation: dualFadeCycle 5.2s ease-in-out infinite;
+    }
+    .mini-mac-center {
+      height: 30px;
+      padding: 0 7px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      animation: macExpandCycle 5.2s ease-in-out infinite;
+    }
+    .mini-mac-center i {
+      display: block;
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      font-style: normal;
+      transition: transform 0.3s;
+    }
+    .anim-dual-badge {
+      position: absolute;
+      top: 7px;
+      right: 8px;
+      font-size: 9px;
+      font-family: var(--mono);
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(90, 200, 250, 0.14);
+      color: var(--cyan);
+      border: 1px solid rgba(90, 200, 250, 0.28);
+    }
+    @keyframes dualFadeCycle {
+      0%, 22%, 78%, 100% { opacity: 1; transform: scale(1); }
+      38%, 60% { opacity: 0.14; transform: scale(0.97); }
+    }
+    @keyframes macExpandCycle {
+      0%, 22%, 78%, 100% { transform: scaleX(1); }
+      38%, 60% { transform: scaleX(1.36); box-shadow: 0 0 18px rgba(90, 200, 250, 0.28); }
+    }
+
+    /* 2. Drop Shelf Thumbnail & Lightbox Preview */
+    .anim-shelf-card {
+      width: 100%;
+      max-width: 310px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 7px 9px;
+      position: relative;
+      overflow: hidden;
+    }
+    .anim-shelf-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 3px 0;
+    }
+    .anim-thumb {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, #0ea5e9, #a855f7 65%, #f43f5e);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      flex-shrink: 0;
+      position: relative;
+      overflow: hidden;
+    }
+    .anim-thumb::after {
+      content: "";
+      position: absolute;
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      background: rgba(255, 230, 140, 0.85);
+      top: 4px; right: 3px;
+    }
+    .anim-shelf-meta { font-size: 10px; line-height: 1.25; flex: 1; min-width: 0; }
+    .anim-shelf-meta b { display: block; color: #fff; font-weight: 650; }
+    .anim-shelf-meta span { color: var(--cyan); font-family: var(--mono); font-size: 9px; }
+    .anim-eye-btn {
+      font-size: 10px;
+      padding: 3px 6px;
+      border-radius: 6px;
+      background: rgba(90, 200, 250, 0.22);
+      color: var(--cyan);
+    }
+    .anim-lightbox {
+      position: absolute;
+      inset: 4px;
+      border-radius: 9px;
+      background: rgba(10, 14, 24, 0.96);
+      border: 1px solid rgba(90, 200, 250, 0.50);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      animation: shelfLightbox 5s ease-in-out infinite;
+    }
+    .anim-lightbox-img {
+      width: 78px;
+      height: 54px;
+      border-radius: 7px;
+      background: linear-gradient(135deg, #0ea5e9, #8b5cf6 60%, #ec4899);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      position: relative;
+      flex-shrink: 0;
+    }
+    .anim-lightbox-img::after {
+      content: "";
+      position: absolute;
+      width: 18px; height: 18px; border-radius: 50%;
+      background: rgba(255, 235, 160, 0.9);
+      top: 8px; right: 10px;
+    }
+    @keyframes shelfLightbox {
+      0%, 28%, 92%, 100% { opacity: 0; transform: scale(0.90); pointer-events: none; }
+      38%, 80% { opacity: 1; transform: scale(1); }
+    }
+
+    /* 3. Telemetry Bars + Top Processes */
+    .anim-proc-list {
+      width: 100%;
+      display: grid;
+      gap: 6px;
+    }
+    .anim-proc-row {
+      display: grid;
+      grid-template-columns: 74px 1fr 38px;
+      align-items: center;
+      gap: 8px;
+      font-size: 10px;
+      font-family: var(--mono);
+    }
+    .anim-proc-row span:first-child { color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .anim-proc-track {
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+    .anim-proc-fill {
+      height: 100%;
+      border-radius: 999px;
+      transform-origin: left center;
+      animation: barPulse 3.4s ease-in-out infinite;
+    }
+    .anim-proc-row:nth-child(2) .anim-proc-fill { animation-delay: 0.45s; }
+    .anim-proc-row:nth-child(3) .anim-proc-fill { animation-delay: 0.9s; }
+    @keyframes barPulse {
+      0%, 100% { transform: scaleX(0.84); }
+      50% { transform: scaleX(1.04); }
+    }
+
+    /* 4. Display HiDPI + BlackOut */
+    .anim-disp-box {
+      width: 100%;
+      display: grid;
+      gap: 8px;
+    }
+    .anim-hidpi-slider {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 10px;
+      font-family: var(--mono);
+      color: var(--cyan);
+    }
+    .anim-slider-track {
+      flex: 1;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      position: relative;
+    }
+    .anim-slider-knob {
+      width: 13px; height: 13px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 0 10px var(--cyan);
+      position: absolute;
+      top: -4px;
+      animation: slideKnob 4.4s ease-in-out infinite;
+    }
+    @keyframes slideKnob {
+      0%, 100% { left: 18%; }
+      50% { left: 74%; }
+    }
+    .anim-monitors {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+    .anim-mon {
+      flex: 1;
+      height: 44px;
+      border-radius: 8px;
+      border: 1.5px solid rgba(90, 200, 250, 0.45);
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.25), rgba(94, 92, 230, 0.25));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+      font-family: var(--mono);
+    }
+    .anim-mon.secondary {
+      animation: blackOutPulse 4.4s ease-in-out infinite;
+    }
+    @keyframes blackOutPulse {
+      0%, 35%, 100% { opacity: 1; border-color: rgba(48, 209, 88, 0.55); background: linear-gradient(135deg, rgba(48, 209, 88, 0.20), rgba(14, 165, 233, 0.20)); }
+      50%, 82% { opacity: 0.35; border-color: rgba(255, 255, 255, 0.16); background: rgba(5, 7, 12, 0.95); }
+    }
+
+    /* 5. AppleSMC Fan Spin + Curve */
+    .anim-fan-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .anim-fan-spinner {
+      width: 48px; height: 48px;
+      border-radius: 12px;
+      background: rgba(255, 159, 10, 0.12);
+      border: 1px solid rgba(255, 159, 10, 0.34);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .anim-fan-spinner svg {
+      width: 28px; height: 28px;
+      animation: fanSpin 1.4s linear infinite;
+    }
+    @keyframes fanSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .anim-curve-dot {
+      animation: curveDotMove 4s ease-in-out infinite;
+    }
+    @keyframes curveDotMove {
+      0%, 100% { transform: translate(0px, 0px); }
+      50% { transform: translate(82px, -30px); }
+    }
+
+    /* 6. SSD Cleaner & Benchmark Sweep */
+    .anim-ssd-wrap {
+      width: 100%;
+      display: grid;
+      gap: 7px;
+      font-family: var(--mono);
+      font-size: 10px;
+    }
+    .anim-ssd-meter {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .anim-ssd-bar {
+      flex: 1;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      position: relative;
+    }
+    .anim-ssd-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #a855f7, #38bdf8);
+      animation: ssdSweep 3.2s ease-in-out infinite;
+    }
+    .anim-ssd-fill.write {
+      background: linear-gradient(90deg, #30d158, #38bdf8);
+      animation-delay: 0.4s;
+    }
+    @keyframes ssdSweep {
+      0%, 100% { width: 42%; }
+      50% { width: 92%; }
+    }
+
+    /* 7. Vietnamese Telex Word Morph */
+    .anim-telex-stage {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .anim-telex-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10.5px;
+    }
+    .anim-ime-badge {
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-weight: 800;
+      font-size: 10px;
+      color: #fff;
+      background: #ef4444;
+      animation: imeFlip 5s steps(1, end) infinite;
+    }
+    @keyframes imeFlip {
+      0%, 66%, 100% { background: #ef4444; }
+      68%, 95% { background: #0a84ff; }
+    }
+    .anim-typing-box {
+      padding: 8px 11px;
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-family: var(--mono);
+      font-size: 12px;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .anim-typing-word::after {
+      content: "cuar  →  của";
+      animation: telexWordCycle 6s infinite;
+    }
+    @keyframes telexWordCycle {
+      0%, 32% { content: "cuar  →  của"; color: #7dd3fc; }
+      33%, 65% { content: "gioiws  →  giới"; color: #6ee7b7; }
+      66%, 100% { content: "w + code  →  word (EN)"; color: #c4b5fd; }
+    }
+
+    /* 8. Dock Per-Window Minimize */
+    .anim-win-stage {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .anim-win-pair {
+      display: flex;
+      gap: 10px;
+      width: 100%;
+      justify-content: center;
+      padding-top: 2px;
+    }
+    .anim-mini-win {
+      width: 96px;
+      height: 52px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.10);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      padding: 5px;
+      font-size: 9px;
+      font-family: var(--mono);
+      color: #cbd5e1;
+    }
+    .anim-mini-win.w1 {
+      border-color: rgba(10, 132, 255, 0.55);
+      animation: winMinRestore 4.5s ease-in-out infinite;
+    }
+    @keyframes winMinRestore {
+      0%, 20%, 82%, 100% { transform: translateY(0) scale(1); opacity: 1; }
+      40%, 64% { transform: translateY(34px) scale(0.18); opacity: 0; }
+    }
+    .anim-dock-dot-btn {
+      width: 24px; height: 24px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, #0a84ff, #5e5ce6);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 800; color: #fff;
+      animation: dockTap 4.5s ease-in-out infinite;
+    }
+    @keyframes dockTap {
+      0%, 20%, 70%, 100% { transform: scale(1); box-shadow: none; }
+      25%, 75% { transform: scale(0.86); box-shadow: 0 0 0 6px rgba(10, 132, 255, 0.28); }
+    }
+
+    /* 9. Terminal Command Hub */
+    .anim-term-card {
+      width: 100%;
+      display: grid;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 10px;
+    }
+    .anim-term-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 8px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+    }
+    .anim-term-run {
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: #22c55e;
+      color: #052e16;
+      font-weight: 800;
+      animation: runBtnPulse 3.6s ease-in-out infinite;
+    }
+    @keyframes runBtnPulse {
+      0%, 75%, 100% { transform: scale(1); }
+      20% { transform: scale(0.92); background: #4ade80; }
+    }
+    .anim-term-out {
+      padding: 6px 8px;
+      border-radius: 7px;
+      background: rgba(0, 0, 0, 0.68);
+      color: #86efac;
+      white-space: nowrap;
+      overflow: hidden;
+      border-left: 2px solid #22c55e;
+    }
+    .anim-term-out span {
+      display: inline-block;
+      animation: termType 3.6s steps(36, end) infinite;
+    }
+    @keyframes termType {
+      0%, 15% { max-width: 0; }
+      60%, 95% { max-width: 100%; }
+      100% { max-width: 0; }
+    }
+
+    /* 10. QR Remote & LAN Speed */
+    .anim-remote-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .anim-qr-mini {
+      width: 54px; height: 54px;
+      border-radius: 8px;
+      background: #fff;
+      padding: 5px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 3px;
+      flex-shrink: 0;
+    }
+    .anim-qr-mini i { background: #0f172a; border-radius: 1.5px; display: block; font-style: normal; }
+    .anim-qr-mini i:nth-child(5), .anim-qr-mini i:nth-child(6) { background: #3b82f6; }
+    .anim-trackpad-mini {
+      flex: 1;
+      height: 62px;
+      border-radius: 10px;
+      background: rgba(94, 92, 230, 0.14);
+      border: 1px solid rgba(94, 92, 230, 0.35);
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      padding: 6px 8px;
+      font-size: 9.5px;
+      font-family: var(--mono);
+      color: #c4b5fd;
+    }
+    .anim-finger-dot {
+      width: 11px; height: 11px;
+      border-radius: 50%;
+      background: #5ac8fa;
+      box-shadow: 0 0 12px #5ac8fa;
+      position: absolute;
+      top: 14px; left: 20%;
+      animation: trackpadGlide 3.8s ease-in-out infinite;
+    }
+    @keyframes trackpadGlide {
+      0%, 100% { transform: translate(0, 0); }
+      35% { transform: translate(75px, 14px); }
+      70% { transform: translate(35px, -4px); }
+    }
+    .anim-lan-packet {
+      font-size: 9.5px;
+      font-family: var(--mono);
+      color: #6ee7b7;
+      background: rgba(48, 209, 88, 0.16);
+      padding: 3px 7px;
+      border-radius: 6px;
+      border: 1px solid rgba(48, 209, 88, 0.32);
+      white-space: nowrap;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .feat-stage * { animation: none !important; }
+    }
     .tag {
       font-size: 11px;
       font-weight: 600;
@@ -1469,6 +2010,19 @@
             <span class="card-kicker">Dual Liquid Glass Dock</span>
           </div>
           <h3>Chia đôi 2 Dock, Tự xoay Dọc/Ngang &amp; Fade Out mượt mà</h3>
+          <div class="feat-stage" aria-hidden="true">
+            <span class="anim-dual-badge">Fade Out • 1:1 Scale</span>
+            <div class="anim-dual-wrap">
+              <div class="mini-glass-dock">CPU 18% • HiDPI</div>
+              <div class="mini-mac-center">
+                <i style="background:#38bdf8;"></i>
+                <i style="background:#34d399;"></i>
+                <i style="background:#5e5ce6;"></i>
+                <i style="background:#f43f5e;"></i>
+              </div>
+              <div class="mini-glass-dock">VI • 📥 • 09:41</div>
+            </div>
+          </div>
           <p>Hai thanh kính mờ thông minh nằm gọn hai bên thanh Dock macOS với <strong>4 giao diện Glass</strong> tùy chọn. Tùy biến từng biểu tượng thuộc bên Trái, Phải hay Ẩn và <strong>⇄ đổi chỗ hai bên</strong> chỉ bằng 1 chạm.</p>
           <ul class="card-points">
             <li>Tự động cập nhật <strong>dạng 1 cột dọc</strong> gọn đẹp khi bạn đặt Dock macOS ở cạnh Trái hoặc Phải, giữ nguyên hướng dọc cả khi kéo di chuyển.</li>
@@ -1490,6 +2044,29 @@
             <span class="card-kicker">Drop Shelf • Dropover-Style</span>
           </div>
           <h3>Ngăn chứa tạm thông minh — Hiển thị &amp; Xem ảnh thu nhỏ</h3>
+          <div class="feat-stage" aria-hidden="true">
+            <div class="anim-shelf-card">
+              <div class="anim-shelf-row">
+                <div class="anim-thumb"></div>
+                <div class="anim-shelf-meta">
+                  <b>banner-tahoe.png</b>
+                  <span>1920×1080 • 1.8 MB</span>
+                </div>
+                <div class="anim-eye-btn">👁 Xem</div>
+              </div>
+              <div class="anim-shelf-row" style="opacity:0.65;">
+                <div style="width:28px;height:22px;border-radius:5px;background:rgba(255,255,255,0.14);display:flex;align-items:center;justify-content:center;font-size:10px;">📄</div>
+                <div class="anim-shelf-meta"><b>Hợp đồng.pdf • 420 KB</b></div>
+              </div>
+              <div class="anim-lightbox">
+                <div class="anim-lightbox-img"></div>
+                <div class="anim-shelf-meta">
+                  <b>banner-tahoe.png</b>
+                  <span>1920×1080 • Copy / Preview</span>
+                </div>
+              </div>
+            </div>
+          </div>
           <p>Gom file, thư mục hoặc hình ảnh từ nhiều nơi vào chung một chỗ. Khi đang kéo file từ Finder, chỉ cần <strong>lắc nhẹ chuột hoặc chạm cạnh màn hình</strong> là ngăn chứa tự bật ra đón bạn thả file, rồi tự thu gọn lại.</p>
           <ul class="card-points">
             <li><strong>Ảnh thu nhỏ (Thumbnail) sắc nét:</strong> file hình tự động hiện ảnh xem trước kèm kích thước pixel (W×H) và dung lượng ngay trong danh sách.</li>
@@ -1510,6 +2087,25 @@
             <span class="card-kicker">Telemetry</span>
           </div>
           <h3>%CPU, %GPU tổng nhân, RAM &amp; Top 20 tiến trình</h3>
+          <div class="feat-stage" aria-hidden="true">
+            <div class="anim-proc-list">
+              <div class="anim-proc-row">
+                <span>Xcode</span>
+                <div class="anim-proc-track"><div class="anim-proc-fill" style="width:78%;background:#5ac8fa;"></div></div>
+                <span style="color:#5ac8fa;">32%</span>
+              </div>
+              <div class="anim-proc-row">
+                <span>Chrome</span>
+                <div class="anim-proc-track"><div class="anim-proc-fill" style="width:54%;background:#bf5af2;"></div></div>
+                <span style="color:#bf5af2;">19%</span>
+              </div>
+              <div class="anim-proc-row">
+                <span>WindowSrv</span>
+                <div class="anim-proc-track"><div class="anim-proc-fill" style="width:36%;background:#30d158;"></div></div>
+                <span style="color:#30d158;">11%</span>
+              </div>
+            </div>
+          </div>
           <p>Đo chính xác phần trăm <strong>tổng tất cả các nhân</strong> CPU &amp; GPU thay vì số ảo một nhân, kèm dung lượng RAM và SSD còn trống với số cố định không giật UI.</p>
           <p>Bấm trực tiếp vào bất kỳ chỉ số <strong>CPU / GPU / RAM</strong> nào để soi ngay <strong>Top 20 tiến trình</strong> đang ngốn nhiều tài nguyên nhất.</p>
           <div class="tags">
@@ -1525,6 +2121,19 @@
             <span class="card-kicker">Display Pro</span>
           </div>
           <h3>Flexible HiDPI, Tần số quét &amp; True BlackOut</h3>
+          <div class="feat-stage" aria-hidden="true">
+            <div class="anim-disp-box">
+              <div class="anim-hidpi-slider">
+                <span>HiDPI</span>
+                <div class="anim-slider-track"><div class="anim-slider-knob"></div></div>
+                <span>120Hz</span>
+              </div>
+              <div class="anim-monitors">
+                <div class="anim-mon">Main • Retina</div>
+                <div class="anim-mon secondary">2nd • BlackOut</div>
+              </div>
+            </div>
+          </div>
           <p>Hiển thị đầy đủ độ phân giải, <strong>HiDPI</strong>, tần số quét (Hz), hệ màu (<strong>RGB / YCbCr</strong>), bit màu &amp; Color Profile ngay trên thanh Dock.</p>
           <p>Tích hợp thanh kéo <strong>Flexible HiDPI</strong> nét như Retina cho màn 2K/4K và <strong>True BlackOut</strong> (1 click / <code>⌃⌥⌘B</code>) ngắt tín hiệu màn hình phụ thật sự.</p>
           <div class="tags">
@@ -1541,6 +2150,19 @@
             <span class="card-kicker">AppleSMC</span>
           </div>
           <h3>Kiểm soát Nhiệt độ &amp; Điều khiển Quạt tự động</h3>
+          <div class="feat-stage" aria-hidden="true">
+            <div class="anim-fan-row">
+              <div class="anim-fan-spinner">
+                <svg viewBox="0 0 24 24" fill="#fbbf24"><path d="M12 12c0-3 2.5-5.5 5-5.5 2 0 3.5 1.5 3.5 3.5 0 2-1.8 3.2-4 2.8-.6-.1-1.2 0-1.6.4-.4.4-.5 1-.4 1.6.4 2.2-.8 4-2.8 4-2 0-3.5-1.5-3.5-3.5 0-2.5 2.5-5 5.5-5zm0 0c0 3-2.5 5.5-5 5.5-2 0-3.5-1.5-3.5-3.5 0-2 1.8-3.2 4-2.8.6.1 1.2 0 1.6-.4.4-.4.5-1 .4-1.6-.4-2.2.8-4 2.8-4 2 0 3.5 1.5 3.5 3.5 0 2.5-2.5 5-5.5 5z"/></svg>
+              </div>
+              <svg viewBox="0 0 140 60" style="flex:1;height:66px;overflow:visible;">
+                <path d="M8 50 Q 52 46, 118 14" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M8 50 Q 52 46, 118 14" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="140" stroke-dashoffset="35"/>
+                <circle class="anim-curve-dot" cx="22" cy="47" r="5" fill="#fbbf24"/>
+                <text x="8" y="16" fill="#94a3b8" font-size="9" font-family="monospace">SMC • 3,400 RPM</text>
+              </svg>
+            </div>
+          </div>
           <p>Đọc trực tiếp cảm biến CPU/GPU và tốc độ quạt RPM từ <strong>AppleSMC</strong>. Cho phép thiết lập mốc nhiệt độ quạt bắt đầu tăng tốc và mốc đạt tối đa.</p>
           <p>Hỗ trợ chế độ <strong>macOS Auto</strong>, <strong>Auto Curve</strong> tùy chỉnh và chỉnh <strong>RPM thủ công</strong> cho cả Mac Apple Silicon &amp; Intel.</p>
           <div class="tags">
@@ -1556,6 +2178,21 @@
             <span class="card-kicker">Storage Suite</span>
           </div>
           <h3>Dọn rác, File trùng, Gỡ App sạch sâu &amp; Đo SSD</h3>
+          <div class="feat-stage" aria-hidden="true">
+            <div class="anim-ssd-wrap">
+              <div class="anim-ssd-meter">
+                <span style="color:#c084fc;">READ</span>
+                <div class="anim-ssd-bar"><div class="anim-ssd-fill"></div></div>
+                <span>5.4 GB/s</span>
+              </div>
+              <div class="anim-ssd-meter">
+                <span style="color:#30d158;">WRITE</span>
+                <div class="anim-ssd-bar"><div class="anim-ssd-fill write"></div></div>
+                <span>4.9 GB/s</span>
+              </div>
+              <div style="font-size:9.5px;color:#94a3b8;">✓ Uninstaller • SHA-256 Dedup • Cache</div>
+            </div>
+          </div>
           <p>Quét rác hệ thống/cache chỉ trong vài giây, tìm <strong>file lớn</strong> và lọc <strong>file trùng lặp chuẩn SHA-256</strong> an toàn.</p>
           <p>Tích hợp <strong>App Uninstaller</strong> quét sạch mọi file tàn dư (Caches, Preferences, Containers, LaunchAgents) cùng <strong>đo tốc độ NVMe</strong> chuẩn <code>F_NOCACHE</code>.</p>
           <div class="tags">
@@ -1572,6 +2209,18 @@
             <span class="card-kicker">Input Engine</span>
           </div>
           <h3>Bộ gõ Tiếng Việt Simple Telex chống lỗi</h3>
+          <div class="feat-stage" aria-hidden="true">
+            <div class="anim-telex-stage">
+              <div class="anim-telex-top">
+                <span style="color:#94a3b8;">Atomic Unicode Engine</span>
+                <span class="anim-ime-badge">VI / EN</span>
+              </div>
+              <div class="anim-typing-box">
+                <span class="anim-typing-word"></span>
+                <span style="color:var(--cyan);">|</span>
+              </div>
+            </div>
+          </div>
           <p>Chuẩn <strong>Simple Telex</strong>: gõ chữ <code>w</code> đứng một mình luôn ra <code>w</code> (không ra <code>ư</code>). Kiến trúc <strong>Atomic Unicode</strong> xử lý chuẩn xác khi gõ nhanh gối phím.</p>
           <p>Không mất/lặp chữ trên <strong>Chrome, Facebook Web, VS Code</strong>; tự động chuyển về <strong>Tiếng Anh</strong> khi mở game hay app lập trình tự chọn.</p>
           <div class="tags">
@@ -1587,6 +2236,15 @@
             <span class="card-kicker">Window Switcher</span>
           </div>
           <h3>Nhấn icon Dock thu nhỏ / mở từng cửa sổ</h3>
+          <div class="feat-stage" aria-hidden="true">
+            <div class="anim-win-stage">
+              <div class="anim-win-pair">
+                <div class="anim-mini-win w1">Win #1<br><span style="color:#5ac8fa;">Minimize ↕</span></div>
+                <div class="anim-mini-win">Win #2<br><span style="color:#6ee7b7;">Vẫn mở</span></div>
+              </div>
+              <div class="anim-dock-dot-btn">F</div>
+            </div>
+          </div>
           <p>Mang trải nghiệm quen thuộc từ Windows sang macOS: bấm vào icon ứng dụng đang mở trên Dock để thu nhỏ, bấm lần nữa để khôi phục.</p>
           <p>Đặc biệt xử lý <strong>từng cửa sổ riêng lẻ theo mỗi lần nhấn</strong> thay vì gộp hoặc ẩn đồng loạt toàn bộ cửa sổ của ứng dụng.</p>
           <div class="tags">
@@ -1602,6 +2260,18 @@
             <span class="card-kicker">Terminal Power Hub</span>
           </div>
           <h3>Kho 63+ lệnh Terminal macOS hữu ích — Chạy chỉ với 1 click</h3>
+          <div class="feat-stage" aria-hidden="true">
+            <div class="anim-term-card">
+              <div class="anim-term-row">
+                <span>⚡ Xóa DNS Cache / networkQuality</span>
+                <div style="display:flex;gap:5px;align-items:center;">
+                  <span style="padding:2px 6px;border-radius:5px;border:1px solid rgba(255,255,255,0.2);font-size:9px;">&gt;_ Terminal.app</span>
+                  <span class="anim-term-run">▶ Chạy</span>
+                </div>
+              </div>
+              <div class="anim-term-out"><span>✅ Downlink: 248 Mbps • DNS Flushed cleanly!</span></div>
+            </div>
+          </div>
           <p>Lưu sẵn các câu lệnh thường dùng của riêng bạn hoặc dùng ngay <strong>63+ lệnh dựng sẵn</strong> chia nhóm khoa học: <em>Hệ thống, Dọn dẹp, Dev, Mạng, macOS</em>.</p>
           <ul class="card-points">
             <li>Kiểm tra chu kỳ Pin, sức khỏe SSD SMART, dọn Time Machine snapshots, đo tốc độ mạng <code>networkQuality</code>, giải phóng Port, bật/tắt file ẩn Finder...</li>
@@ -1621,6 +2291,17 @@
             <span class="card-kicker">QR Remote &amp; LAN Hub</span>
           </div>
           <h3>Điều khiển Mac bằng QR, Gửi file LAN &amp; Đo tốc độ Wi-Fi</h3>
+          <div class="feat-stage" aria-hidden="true">
+            <div class="anim-remote-row">
+              <div class="anim-qr-mini"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              <div class="anim-trackpad-mini">
+                <div class="anim-finger-dot"></div>
+                <span>Trackpad • Phím • Media</span>
+                <span>Trusted ✓</span>
+              </div>
+              <div class="anim-lan-packet">LAN 92 MB/s ⇄</div>
+            </div>
+          </div>
           <p>Quét mã QR bằng điện thoại để mở trình điều khiển qua trình duyệt (không cần cài app phụ). Máy chủ mặc định tắt và chỉ bật khi bạn bấm dùng, kèm <strong>ghi nhớ thiết bị tin cậy</strong> cho các lần sau.</p>
           <ul class="card-points">
             <li><strong>Trackpad không dây mượt, Bàn phím &amp; Media Remote:</strong> rê chuột, cuộn trang, gõ văn bản, chỉnh âm lượng/Play-Pause từ xa qua WebSocket.</li>
