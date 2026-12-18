@@ -45,9 +45,11 @@ struct DockBarView: View {
     @ObservedObject var thermalFan: ThermalFanService
     @ObservedObject var displayManager: DisplayManagerService
     @ObservedObject var vietnameseInput: VietnameseInputService
+    @ObservedObject var dropShelf: DropShelfService
 
     var onSelectTab: (TrueMacTab) -> Void
     var onOpenProcesses: (ResourceProcessKind) -> Void
+    var onToggleDropShelf: () -> Void
     @State private var isHoveringResizeEdge: Bool = false
 
     private var s: CGFloat {
@@ -83,7 +85,7 @@ struct DockBarView: View {
     }
 
     private var hasAnyVisibleSection: Bool {
-        hasAnyHardwareMetric || hasAnyThermalMetric || (settings.hasAnyDisplayMetricEnabled && displayManager.primaryDisplay != nil) || settings.showInputIndicator || settings.showClockInDockBar
+        hasAnyHardwareMetric || hasAnyThermalMetric || (settings.hasAnyDisplayMetricEnabled && displayManager.primaryDisplay != nil) || settings.showInputIndicator || settings.showShelfInDockBar || settings.showClockInDockBar
     }
 
     var body: some View {
@@ -227,9 +229,24 @@ struct DockBarView: View {
                 )
             }
 
+            // 4.5. Temporary File Drop Shelf Pill ("Ngăn chứa tạm")
+            if settings.showShelfInDockBar {
+                if hasAnyHardwareMetric || hasAnyThermalMetric || (settings.hasAnyDisplayMetricEnabled && displayManager.primaryDisplay != nil) || settings.showInputIndicator {
+                    glassDivider
+                }
+                DropShelfDockPill(
+                    shelf: dropShelf,
+                    primaryText: primaryText,
+                    secondaryText: secondaryText,
+                    isLight: isLightTheme,
+                    scale: s,
+                    action: onToggleDropShelf
+                )
+            }
+
             // 5. Clean Digital Clock Widget
             if settings.showClockInDockBar {
-                if hasAnyHardwareMetric || hasAnyThermalMetric || (settings.hasAnyDisplayMetricEnabled && displayManager.primaryDisplay != nil) || settings.showInputIndicator {
+                if hasAnyHardwareMetric || hasAnyThermalMetric || (settings.hasAnyDisplayMetricEnabled && displayManager.primaryDisplay != nil) || settings.showInputIndicator || settings.showShelfInDockBar {
                     glassDivider
                 }
                 DockDigitalClockWidget(
@@ -603,6 +620,63 @@ private struct InputModeDockPill: View {
         .help(isAutoEN
               ? "Tự động chuyển Tiếng Anh cho \(vietnameseInput.activeFrontAppName) (Click để bật lại VI)"
               : "Bộ gõ Simple Telex (Click hoặc ⌥Z để đổi VI/EN)")
+    }
+}
+
+// MARK: - Drop Shelf Dock Pill ("Ngăn chứa tạm" — Drag & Drop Target + Quick Toggle)
+
+private struct DropShelfDockPill: View {
+    @ObservedObject var shelf: DropShelfService
+    let primaryText: Color
+    let secondaryText: Color
+    let isLight: Bool
+    let scale: CGFloat
+    let action: () -> Void
+
+    private var count: Int { shelf.items.count }
+    private var isDropActive: Bool { shelf.isDragHoveringDockBar }
+
+    var body: some View {
+        HoverGlassPill(isLight: isLight, scale: scale, action: action) {
+            HStack(spacing: 4 * scale) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 6 * scale, style: .continuous)
+                        .fill(
+                            isDropActive
+                                ? AnyShapeStyle(LinearGradient(colors: [.cyan, .blue], startPoint: .topLeading, endPoint: .bottomTrailing))
+                                : (count > 0 || shelf.isShelfVisible
+                                    ? AnyShapeStyle(LinearGradient(colors: [Color.cyan.opacity(0.88), Color.blue.opacity(0.92)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                                    : AnyShapeStyle(isLight ? Color.black.opacity(0.10) : Color.white.opacity(0.14)))
+                        )
+                        .frame(width: 24 * scale, height: 22 * scale)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6 * scale, style: .continuous)
+                                .strokeBorder(isDropActive ? Color.white.opacity(0.85) : Color.clear, lineWidth: 1.4)
+                        )
+
+                    Image(systemName: isDropActive ? "arrow.down.doc.fill" : "tray.and.arrow.down.fill")
+                        .font(.system(size: 10.5 * scale, weight: .bold))
+                        .foregroundStyle((isDropActive || count > 0 || shelf.isShelfVisible) ? .white : primaryText)
+                }
+
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(isDropActive ? "THẢ" : (count > 0 ? "\(count) tệp" : "Ngăn"))
+                        .font(.system(size: 10 * scale, weight: .bold, design: .rounded).monospacedDigit())
+                        .foregroundStyle(isDropActive ? .cyan : primaryText)
+                        .lineLimit(1)
+                    Text(isDropActive ? "vào đây" : "tạm")
+                        .font(.system(size: 8 * scale, weight: .semibold))
+                        .foregroundStyle(secondaryText)
+                        .lineLimit(1)
+                }
+                .frame(width: 29 * scale, alignment: .leading)
+            }
+            .scaleEffect(isDropActive ? 1.07 : 1.0)
+            .animation(.spring(response: 0.22, dampingFraction: 0.72), value: isDropActive)
+        }
+        .help(count > 0
+              ? "Ngăn chứa tạm đang giữ \(count) mục — Click để mở hoặc kéo thả thêm file trực tiếp vào thanh này"
+              : "Ngăn chứa tạm — Click để mở hoặc kéo thả file từ Finder trực tiếp vào thanh True Mac")
     }
 }
 

@@ -205,11 +205,12 @@ struct SettingsTabView: View {
 
             Divider()
 
-            Text("Bộ gõ & Đồng hồ")
+            Text("Bộ gõ, Ngăn tạm & Đồng hồ")
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(.secondary)
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 6) {
                 metricToggle("Nút chuyển nhanh VI / EN", binding: $settings.showInputIndicator)
+                metricToggle("Ngăn chứa tạm (Kéo thả file)", binding: $settings.showShelfInDockBar)
                 metricToggle("Đồng hồ (Dock Bar)", binding: $settings.showClockInDockBar)
                 metricToggle("Hiển thị ngày (T4, 16/12)", binding: $settings.showClockDate)
                     .disabled(!settings.showClockInDockBar)

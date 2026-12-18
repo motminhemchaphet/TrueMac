@@ -7,7 +7,7 @@ import SwiftUI
 /// 1. Short click (< 4pt) -> triggers SwiftUI widget button normally
 /// 2. Drag anywhere on bar (>= 4pt) -> smoothly moves panel anywhere across all screens
 /// 3. Drag right edge (last 18pt) -> smoothly scales panel size up/down (75% .. 160%)
-private final class DraggableDockPanel: NSPanel {
+private final class DraggableDockPanel: NSPanel, NSDraggingDestination {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
@@ -20,6 +20,8 @@ private final class DraggableDockPanel: NSPanel {
     var onResizeEnded: (() -> Void)?
     var onDoubleClickAlign: (() -> Void)?
     var onRightClickMenu: ((NSEvent, NSView) -> Void)?
+    var onFileDragHoverChanged: ((Bool) -> Void)?
+    var onFilesDropped: (([URL]) -> Void)?
 
     private enum InteractionMode {
         case none
@@ -150,6 +152,41 @@ private final class DraggableDockPanel: NSPanel {
         self.setFrameOrigin(newOrigin)
         onDragMoved?(newOrigin)
     }
+
+    // MARK: - Native File Drop Support (Drop files directly onto True Mac Dock Bar -> Ngăn chứa tạm!)
+
+    func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        guard sender.draggingPasteboard.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) else {
+            return []
+        }
+        onFileDragHoverChanged?(true)
+        return .copy
+    }
+
+    func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        guard sender.draggingPasteboard.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) else {
+            return []
+        }
+        return .copy
+    }
+
+    func draggingExited(_ sender: NSDraggingInfo?) {
+        onFileDragHoverChanged?(false)
+    }
+
+    func draggingEnded(_ sender: NSDraggingInfo) {
+        onFileDragHoverChanged?(false)
+    }
+
+    func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        onFileDragHoverChanged?(false)
+        guard let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL],
+              !urls.isEmpty else {
+            return false
+        }
+        onFilesDropped?(urls)
+        return true
+    }
 }
 
 @MainActor
@@ -166,12 +203,20 @@ final class DockBarPanelController: NSObject {
     private static let referenceDockBarHeight: Double = 52.0
 
     var onAutoHideForFullScreen: (() -> Void)?
+    var onFullScreenVisibilityChanged: ((Bool) -> Void)?
+    var onToggleDropShelf: (() -> Void)?
+    var onFilesDroppedOnDockBar: (([URL]) -> Void)?
+
+    var panelFrame: NSRect? {
+        panel?.frame
+    }
 
     private let settings: AppSettings
     private let systemMonitor: SystemMonitorService
     private let thermalFan: ThermalFanService
     private let displayManager: DisplayManagerService
     private let vietnameseInput: VietnameseInputService
+    private let dropShelf: DropShelfService
     private let onSelectTab: (TrueMacTab, NSView) -> Void
     private let onOpenProcesses: (ResourceProcessKind, NSView) -> Void
 
@@ -181,6 +226,7 @@ final class DockBarPanelController: NSObject {
         thermalFan: ThermalFanService,
         displayManager: DisplayManagerService,
         vietnameseInput: VietnameseInputService,
+        dropShelf: DropShelfService,
         onSelectTab: @escaping (TrueMacTab, NSView) -> Void,
         onOpenProcesses: @escaping (ResourceProcessKind, NSView) -> Void
     ) {
@@ -189,6 +235,7 @@ final class DockBarPanelController: NSObject {
         self.thermalFan = thermalFan
         self.displayManager = displayManager
         self.vietnameseInput = vietnameseInput
+        self.dropShelf = dropShelf
         self.onSelectTab = onSelectTab
         self.onOpenProcesses = onOpenProcesses
         super.init()
@@ -297,6 +344,7 @@ final class DockBarPanelController: NSObject {
             thermalFan: thermalFan,
             displayManager: displayManager,
             vietnameseInput: vietnameseInput,
+            dropShelf: dropShelf,
             onSelectTab: { [weak self] tab in
                 guard let self = self, let view = self.panel?.contentView else { return }
                 self.onSelectTab(tab, view)
@@ -304,6 +352,9 @@ final class DockBarPanelController: NSObject {
             onOpenProcesses: { [weak self] kind in
                 guard let self = self, let view = self.panel?.contentView else { return }
                 self.onOpenProcesses(kind, view)
+            },
+            onToggleDropShelf: { [weak self] in
+                self?.onToggleDropShelf?()
             }
         )
 
@@ -381,6 +432,18 @@ final class DockBarPanelController: NSObject {
             self?.presentNativeContextMenu(event: event, in: view)
         }
 
+        p.registerForDraggedTypes([.fileURL])
+        p.onFileDragHoverChanged = { [weak self] hovering in
+            Task { @MainActor [weak self] in
+                self?.dropShelf.isDragHoveringDockBar = hovering
+            }
+        }
+        p.onFilesDropped = { [weak self] urls in
+            Task { @MainActor [weak self] in
+                self?.onFilesDroppedOnDockBar?(urls)
+            }
+        }
+
         self.hostingController = hosting
         self.panel = p
     }
@@ -418,6 +481,9 @@ final class DockBarPanelController: NSObject {
             guard let self = self, let v = self.panel?.contentView else { return }
             self.onSelectTab(.storage, v)
         })
+        menu.addItem(makeActionItem("Ngăn chứa tạm (Kéo thả file)") { [weak self] in
+            self?.onToggleDropShelf?()
+        })
         menu.addItem(makeActionItem("Đổi độ phân giải / Màu màn hình") { [weak self] in
             guard let self = self, let v = self.panel?.contentView else { return }
             self.onSelectTab(.display, v)
@@ -449,6 +515,7 @@ final class DockBarPanelController: NSObject {
         metricsMenu.addItem(makeActionItem("Color Profile (ICC)", checked: settings.showDisplayProfile) { [weak self] in self?.settings.showDisplayProfile.toggle() })
         metricsMenu.addItem(.separator())
         metricsMenu.addItem(makeActionItem("Nút bộ gõ VI / EN", checked: settings.showInputIndicator) { [weak self] in self?.settings.showInputIndicator.toggle() })
+        metricsMenu.addItem(makeActionItem("Ngăn chứa tạm (Kéo thả file)", checked: settings.showShelfInDockBar) { [weak self] in self?.settings.showShelfInDockBar.toggle() })
         metricsMenu.addItem(makeActionItem("Đồng hồ", checked: settings.showClockInDockBar) { [weak self] in self?.settings.showClockInDockBar.toggle() })
         metricsMenu.addItem(makeActionItem("Ngày tháng", checked: settings.showClockDate) { [weak self] in self?.settings.showClockDate.toggle() })
         metricsMenu.addItem(makeActionItem("Hiển thị giây (:ss)", checked: settings.showClockSeconds) { [weak self] in self?.settings.showClockSeconds.toggle() })
@@ -663,6 +730,7 @@ final class DockBarPanelController: NSObject {
         if shouldHide && !isHiddenForFullScreen {
             isHiddenForFullScreen = true
             onAutoHideForFullScreen?()
+            onFullScreenVisibilityChanged?(true)
             NSAnimationContext.runAnimationGroup({ ctx in
                 ctx.duration = 0.14
                 ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
@@ -679,6 +747,7 @@ final class DockBarPanelController: NSObject {
             reposition(animated: false, forceSizeUpdate: true)
             panel.alphaValue = 0.0
             panel.orderFrontRegardless()
+            onFullScreenVisibilityChanged?(false)
             NSAnimationContext.runAnimationGroup { ctx in
                 ctx.duration = 0.18
                 ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)

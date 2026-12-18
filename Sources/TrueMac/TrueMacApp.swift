@@ -21,12 +21,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var standaloneWindow: NSWindow?
     private var onboardingWindow: NSWindow?
     private var dockBarController: DockBarPanelController!
+    private var dropShelfController: DropShelfPanelController!
 
     private let navigation = DashboardNavigation()
     private let settings = AppSettings.shared
     private let systemMonitor = SystemMonitorService()
     private let processMonitor = ProcessMonitorService()
     private let storageCleaner = StorageCleanerService()
+    private let dropShelf = DropShelfService()
     private let thermalFan = ThermalFanService()
     private let displayManager = DisplayManagerService()
     private let dockService = DockMinimizeService()
@@ -41,6 +43,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         storageCleaner.onDiskSpaceChanged = { [weak self] in
             self?.systemMonitor.sample()
         }
+        dropShelf.onDiskSpaceChanged = { [weak self] in
+            self?.systemMonitor.sample()
+        }
+        dropShelfController = DropShelfPanelController(shelf: dropShelf, settings: settings)
         setupPopover()
         setupDockBar()
         setupAutoDismissMonitors()
@@ -79,6 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         systemMonitor.stop()
         thermalFan.stop()
         processMonitor.stopMonitoring()
+        dropShelfController?.hide()
         dockBarController?.hide()
     }
 
@@ -216,6 +223,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             thermalFan: thermalFan,
             displayManager: displayManager,
             vietnameseInput: vietnameseInput,
+            dropShelf: dropShelf,
             onSelectTab: { [weak self] tab, anchorView in
                 self?.openPopoverAboveDock(tab: tab, anchorView: anchorView)
             },
@@ -223,6 +231,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.openProcessesAboveDock(kind: kind, anchorView: anchorView)
             }
         )
+        dockBarController.onToggleDropShelf = { [weak self] in
+            guard let self = self else { return }
+            self.dropShelfController.toggle(anchoredAbove: self.dockBarController.panelFrame)
+        }
+        dockBarController.onFilesDroppedOnDockBar = { [weak self] urls in
+            guard let self = self else { return }
+            let added = self.dropShelf.addURLs(urls)
+            if added > 0 || !self.dropShelf.items.isEmpty {
+                self.dropShelfController.show(anchoredAbove: self.dockBarController.panelFrame)
+            }
+        }
+        dockBarController.onFullScreenVisibilityChanged = { [weak self] hidden in
+            self?.dropShelfController.setHiddenForFullScreen(hidden)
+        }
         dockBarController.onAutoHideForFullScreen = { [weak self] in
             guard let self = self, NSApp.modalWindow == nil else { return }
             if self.popover?.isShown == true {
@@ -235,6 +257,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func bindUpdates() {
+        dropShelf.$items
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.dropShelfController?.refreshSizeIfVisible()
+                self?.dockBarController?.refreshLayout(animated: true)
+            }
+            .store(in: &cancellables)
         displayManager.$displays
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
