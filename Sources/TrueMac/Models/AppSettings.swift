@@ -105,6 +105,33 @@ struct AutoEnglishApp: Identifiable, Codable, Hashable, Sendable {
     var name: String
 }
 
+struct TrustedRemoteDevice: Identifiable, Codable, Hashable, Sendable {
+    let id: String
+    var name: String
+    let token: String
+    var platform: String
+    var lastIP: String
+    let createdAt: Date
+    var lastSeenAt: Date
+}
+
+struct LANSharedFileEntry: Identifiable, Codable, Hashable, Sendable {
+    let id: String
+    var path: String
+    var name: String
+    var sizeBytes: Int64
+    var addedAt: Date
+}
+
+struct LANSpeedTestResult: Codable, Hashable, Sendable {
+    var deviceName: String
+    var pingAvgMs: Double
+    var jitterMs: Double
+    var downloadMbps: Double
+    var uploadMbps: Double
+    var measuredAt: Date
+}
+
 @MainActor
 final class AppSettings: ObservableObject {
     static let shared = AppSettings()
@@ -117,6 +144,7 @@ final class AppSettings: ObservableObject {
     @AppStorage("dockbar_showSeconds") var showClockSeconds: Bool = false
     @AppStorage("dockbar_showShelf") var showShelfInDockBar: Bool = true
     @AppStorage("dockbar_showTerminal") var showTerminalInDockBar: Bool = true
+    @AppStorage("dockbar_showRemote") var showRemoteInDockBar: Bool = true
     @AppStorage("dropshelf_autoRevealOnDrag") var dropShelfAutoRevealOnDrag: Bool = true
     @AppStorage("dropshelf_autoCollapseAfterDrag") var dropShelfAutoCollapseAfterDrag: Bool = true
     @AppStorage("dockbar_scale") var dockBarScale: Double = 1.0
@@ -253,6 +281,56 @@ final class AppSettings: ObservableObject {
             fanManualPercent = 100
         default:
             fanMode = .systemAuto
+        }
+    }
+
+    // MARK: - QR Remote & LAN File Transfer
+    @AppStorage("remote_enabled") var remoteServerEnabled: Bool = true
+    @AppStorage("remote_port") var remoteServerPort: Int = 58210
+    @AppStorage("remote_secret") var remotePairingSecret: String = ""
+    @AppStorage("remote_pin") var remotePairingPIN: String = ""
+    @AppStorage("remote_trustedDevicesJSON") var trustedRemoteDevicesJSON: String = "[]"
+    @AppStorage("remote_receiveFolderPath") var remoteReceiveFolderPath: String = ""
+    @AppStorage("remote_trackpadSensitivity") var remoteTrackpadSensitivity: Double = 1.0
+
+    var resolvedRemoteReceiveFolder: URL {
+        if !remoteReceiveFolderPath.isEmpty {
+            return URL(fileURLWithPath: remoteReceiveFolderPath, isDirectory: true)
+        }
+        let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads", isDirectory: true)
+        return downloads.appendingPathComponent("TrueMac Share", isDirectory: true)
+    }
+
+    func ensureRemoteCredentials() {
+        if remotePairingSecret.isEmpty {
+            remotePairingSecret = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+        }
+        if remotePairingPIN.count != 6 {
+            remotePairingPIN = String(format: "%06d", Int.random(in: 100000...999999))
+        }
+    }
+
+    func regenerateRemoteCredentials() {
+        remotePairingSecret = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+        remotePairingPIN = String(format: "%06d", Int.random(in: 100000...999999))
+        objectWillChange.send()
+    }
+
+    var trustedRemoteDevices: [TrustedRemoteDevice] {
+        get {
+            guard let data = trustedRemoteDevicesJSON.data(using: .utf8),
+                  let decoded = try? JSONDecoder().decode([TrustedRemoteDevice].self, from: data) else {
+                return []
+            }
+            return decoded
+        }
+        set {
+            if let data = try? JSONEncoder().encode(newValue),
+               let str = String(data: data, encoding: .utf8) {
+                trustedRemoteDevicesJSON = str
+                objectWillChange.send()
+            }
         }
     }
 }

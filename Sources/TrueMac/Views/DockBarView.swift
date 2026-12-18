@@ -46,6 +46,7 @@ struct DockBarView: View {
     @ObservedObject var displayManager: DisplayManagerService
     @ObservedObject var vietnameseInput: VietnameseInputService
     @ObservedObject var dropShelf: DropShelfService
+    @ObservedObject var remoteService: LANRemoteService
 
     var onSelectTab: (TrueMacTab) -> Void
     var onOpenProcesses: (ResourceProcessKind) -> Void
@@ -266,9 +267,38 @@ struct DockBarView: View {
                 .help("Danh sách lệnh Terminal đã lưu — Click để mở hoặc chạy nhanh bằng chuột phải")
             }
 
+            // 4.7. QR Remote & LAN Share Quick Button
+            if settings.showRemoteInDockBar {
+                if hasAnyHardwareMetric || hasAnyThermalMetric || (settings.hasAnyDisplayMetricEnabled && displayManager.primaryDisplay != nil) || settings.showInputIndicator || settings.showShelfInDockBar || settings.showTerminalInDockBar {
+                    glassDivider
+                }
+                HoverGlassPill(isLight: isLightTheme, scale: s, action: { onSelectTab(.remote) }) {
+                    ZStack(alignment: .topTrailing) {
+                        RoundedRectangle(cornerRadius: 6 * s, style: .continuous)
+                            .fill(isLightTheme ? Color.black.opacity(0.10) : Color(red: 0.08, green: 0.13, blue: 0.22).opacity(0.85))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 6 * s, style: .continuous)
+                                    .strokeBorder((remoteService.connectedClients.isEmpty ? Color.cyan : Color.green).opacity(0.65), lineWidth: 0.9)
+                            )
+                            .frame(width: 24 * s, height: 22 * s)
+                        Image(systemName: "iphone.radiowaves.left.and.right")
+                            .font(.system(size: 10.5 * s, weight: .bold))
+                            .foregroundStyle(remoteService.connectedClients.isEmpty ? .cyan : .green)
+                            .frame(width: 24 * s, height: 22 * s)
+                        if !remoteService.connectedClients.isEmpty {
+                            Circle()
+                                .fill(Color.green)
+                                .frame(width: 5 * s, height: 5 * s)
+                                .offset(x: -1.5 * s, y: 1.5 * s)
+                        }
+                    }
+                }
+                .help("QR Remote (Chuột/Phím/Media), Gửi File LAN & Đo tốc độ mạng LAN")
+            }
+
             // 5. Clean Digital Clock Widget
             if settings.showClockInDockBar {
-                if hasAnyHardwareMetric || hasAnyThermalMetric || (settings.hasAnyDisplayMetricEnabled && displayManager.primaryDisplay != nil) || settings.showInputIndicator || settings.showShelfInDockBar || settings.showTerminalInDockBar {
+                if hasAnyHardwareMetric || hasAnyThermalMetric || (settings.hasAnyDisplayMetricEnabled && displayManager.primaryDisplay != nil) || settings.showInputIndicator || settings.showShelfInDockBar || settings.showTerminalInDockBar || settings.showRemoteInDockBar {
                     glassDivider
                 }
                 DockDigitalClockWidget(

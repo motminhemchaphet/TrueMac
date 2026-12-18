@@ -229,6 +229,7 @@ final class DockBarPanelController: NSObject {
     private let vietnameseInput: VietnameseInputService
     private let dropShelf: DropShelfService
     private let terminalCommands: TerminalCommandService
+    private let remoteService: LANRemoteService
     private let onSelectTab: (TrueMacTab, NSView) -> Void
     private let onOpenProcesses: (ResourceProcessKind, NSView) -> Void
 
@@ -240,6 +241,7 @@ final class DockBarPanelController: NSObject {
         vietnameseInput: VietnameseInputService,
         dropShelf: DropShelfService,
         terminalCommands: TerminalCommandService,
+        remoteService: LANRemoteService,
         onSelectTab: @escaping (TrueMacTab, NSView) -> Void,
         onOpenProcesses: @escaping (ResourceProcessKind, NSView) -> Void
     ) {
@@ -250,6 +252,7 @@ final class DockBarPanelController: NSObject {
         self.vietnameseInput = vietnameseInput
         self.dropShelf = dropShelf
         self.terminalCommands = terminalCommands
+        self.remoteService = remoteService
         self.onSelectTab = onSelectTab
         self.onOpenProcesses = onOpenProcesses
         super.init()
@@ -368,6 +371,7 @@ final class DockBarPanelController: NSObject {
             displayManager: displayManager,
             vietnameseInput: vietnameseInput,
             dropShelf: dropShelf,
+            remoteService: remoteService,
             onSelectTab: { [weak self] tab in
                 guard let self = self, let view = self.panel?.contentView else { return }
                 self.onSelectTab(tab, view)
@@ -507,6 +511,10 @@ final class DockBarPanelController: NSObject {
         menu.addItem(makeActionItem("Ngăn chứa tạm (Kéo thả file)") { [weak self] in
             self?.onToggleDropShelf?()
         })
+        menu.addItem(makeActionItem("QR Remote & Truyền file LAN") { [weak self] in
+            guard let self = self, let v = self.panel?.contentView else { return }
+            self.onSelectTab(.remote, v)
+        })
 
         // Quick-Run Terminal Commands Submenu (1-click run any saved command!)
         let termParent = NSMenuItem(title: "Chạy nhanh lệnh Terminal", action: nil, keyEquivalent: "")
@@ -589,6 +597,7 @@ final class DockBarPanelController: NSObject {
         metricsMenu.addItem(makeActionItem("Nút bộ gõ VI / EN", checked: settings.showInputIndicator) { [weak self] in self?.settings.showInputIndicator.toggle() })
         metricsMenu.addItem(makeActionItem("Ngăn chứa tạm (Kéo thả file)", checked: settings.showShelfInDockBar) { [weak self] in self?.settings.showShelfInDockBar.toggle() })
         metricsMenu.addItem(makeActionItem("Nút Lệnh Terminal (>_)", checked: settings.showTerminalInDockBar) { [weak self] in self?.settings.showTerminalInDockBar.toggle() })
+        metricsMenu.addItem(makeActionItem("Nút QR Remote & LAN", checked: settings.showRemoteInDockBar) { [weak self] in self?.settings.showRemoteInDockBar.toggle() })
         metricsMenu.addItem(makeActionItem("Đồng hồ", checked: settings.showClockInDockBar) { [weak self] in self?.settings.showClockInDockBar.toggle() })
         metricsMenu.addItem(makeActionItem("Ngày tháng", checked: settings.showClockDate) { [weak self] in self?.settings.showClockDate.toggle() })
         metricsMenu.addItem(makeActionItem("Hiển thị giây (:ss)", checked: settings.showClockSeconds) { [weak self] in self?.settings.showClockSeconds.toggle() })

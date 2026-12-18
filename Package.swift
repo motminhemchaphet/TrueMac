@@ -22,7 +22,9 @@ let package = Package(
                 .linkedFramework("ColorSync"),
                 .linkedFramework("ApplicationServices"),
                 .linkedFramework("ServiceManagement"),
-                .linkedFramework("Carbon")
+                .linkedFramework("Carbon"),
+                .linkedFramework("Network"),
+                .linkedFramework("CoreImage")
             ]
         ),
         .executableTarget(

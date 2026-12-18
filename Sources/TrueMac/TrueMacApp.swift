@@ -30,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let storageCleaner = StorageCleanerService()
     private let diskBenchmark = DiskBenchmarkService()
     private let terminalCommands = TerminalCommandService()
+    private let remoteService = LANRemoteService(settings: AppSettings.shared)
     private let appUpdater = AppUpdateService()
     private let dropShelf = DropShelfService()
     private let thermalFan = ThermalFanService()
@@ -90,6 +91,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         systemMonitor.stop()
         thermalFan.stop()
+        remoteService.stop()
         processMonitor.stopMonitoring()
         displayManager.restoreOnQuitIfNeeded()
         dropShelfController?.hide()
@@ -206,6 +208,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             storageCleaner: storageCleaner,
             diskBenchmark: diskBenchmark,
             terminalCommands: terminalCommands,
+            remoteService: remoteService,
+            dropShelf: dropShelf,
             appUpdater: appUpdater,
             thermalFan: thermalFan,
             displayManager: displayManager,
@@ -221,7 +225,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         let hosting = NSHostingController(rootView: contentView)
         popover = NSPopover()
-        popover.contentSize = NSSize(width: 690, height: 650)
+        popover.contentSize = NSSize(width: 760, height: 670)
         popover.behavior = .transient
         popover.contentViewController = hosting
     }
@@ -235,6 +239,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             vietnameseInput: vietnameseInput,
             dropShelf: dropShelf,
             terminalCommands: terminalCommands,
+            remoteService: remoteService,
             onSelectTab: { [weak self] tab, anchorView in
                 self?.openPopoverAboveDock(tab: tab, anchorView: anchorView)
             },
@@ -346,6 +351,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             storageCleaner: storageCleaner,
             diskBenchmark: diskBenchmark,
             terminalCommands: terminalCommands,
+            remoteService: remoteService,
+            dropShelf: dropShelf,
             appUpdater: appUpdater,
             thermalFan: thermalFan,
             displayManager: displayManager,
@@ -358,7 +365,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         )
         let win = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 690, height: 660),
+            contentRect: NSRect(x: 0, y: 0, width: 760, height: 680),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false

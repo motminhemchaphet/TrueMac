@@ -6,6 +6,7 @@ enum TrueMacTab: String, CaseIterable, Identifiable {
     case processes = "Tiến trình"
     case storage = "SSD"
     case terminal = "Terminal"
+    case remote = "Remote"
     case display = "Màn hình"
     case fan = "Quạt"
     case input = "Bộ gõ"
@@ -19,6 +20,7 @@ enum TrueMacTab: String, CaseIterable, Identifiable {
         case .processes: return "list.bullet.rectangle.portrait"
         case .storage: return "internaldrive.fill"
         case .terminal: return "terminal.fill"
+        case .remote: return "iphone.radiowaves.left.and.right"
         case .display: return "display"
         case .fan: return "fanblades"
         case .input: return "keyboard"
@@ -42,6 +44,8 @@ struct MainPopoverView: View {
     @ObservedObject var storageCleaner: StorageCleanerService
     @ObservedObject var diskBenchmark: DiskBenchmarkService
     @ObservedObject var terminalCommands: TerminalCommandService
+    @ObservedObject var remoteService: LANRemoteService
+    @ObservedObject var dropShelf: DropShelfService
     @ObservedObject var appUpdater: AppUpdateService
     @ObservedObject var thermalFan: ThermalFanService
     @ObservedObject var displayManager: DisplayManagerService
@@ -110,11 +114,11 @@ struct MainPopoverView: View {
                             navigation.selectedTab = tab
                         }
                     } label: {
-                        HStack(spacing: 4) {
+                        HStack(spacing: 3) {
                             Image(systemName: tab.icon)
-                                .font(.system(size: 10.5))
+                                .font(.system(size: 10))
                             Text(tab.rawValue)
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(.system(size: 10.5, weight: .semibold))
                                 .lineLimit(1)
                         }
                         .frame(maxWidth: .infinity)
@@ -163,6 +167,8 @@ struct MainPopoverView: View {
                     )
                 case .terminal:
                     TerminalCommandsView(service: terminalCommands)
+                case .remote:
+                    RemoteTabView(remote: remoteService, settings: settings, dropShelf: dropShelf)
                 case .display:
                     DisplayTabView(displayManager: displayManager)
                 case .fan:
@@ -185,6 +191,6 @@ struct MainPopoverView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(width: 690, height: 650)
+        .frame(width: 760, height: 670)
     }
 }
