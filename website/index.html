@@ -701,25 +701,40 @@
       gap: 14px;
     }
     .stat-pill {
-      padding: 20px 18px;
+      padding: 18px 18px;
       border-radius: 20px;
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.02));
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.068), rgba(255, 255, 255, 0.02));
       border: 1px solid var(--border);
-      text-align: center;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      transition: transform 0.25s var(--ease-apple), border-color 0.22s ease;
+    }
+    .stat-pill:hover {
+      transform: translateY(-2px);
+      border-color: rgba(255, 255, 255, 0.24);
+    }
+    .stat-pill .pillar-kicker {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
     .stat-pill strong {
       display: block;
-      font-size: clamp(24px, 3vw, 32px);
-      font-weight: 760;
-      letter-spacing: -0.03em;
-      background: linear-gradient(135deg, #ffffff, #8fd3ff);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-      margin-bottom: 4px;
+      font-size: 16px;
+      font-weight: 720;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      line-height: 1.25;
     }
-    .stat-pill span { font-size: 13px; color: var(--text-soft); }
+    .stat-pill span { font-size: 12.8px; color: var(--text-soft); line-height: 1.5; }
 
     /* ============================================================
        Sections
@@ -1363,26 +1378,30 @@
     </div>
   </header>
 
-  <!-- Quick Highlights Strip -->
+  <!-- Core Pillars Strip (Major Features Summary) -->
   <div class="highlights-strip">
     <div class="container">
       <div class="stats-grid reveal">
-        <div class="stat-pill glass-fx">
-          <strong>12+</strong>
-          <span>Công cụ Pro tích hợp trong 1 app</span>
-        </div>
-        <div class="stat-pill glass-fx">
-          <strong>63+</strong>
-          <span>Lệnh macOS Terminal dựng sẵn</span>
-        </div>
-        <div class="stat-pill glass-fx">
-          <strong>1:1</strong>
-          <span>Scale đồng bộ &amp; Fade theo Dock macOS</span>
-        </div>
-        <div class="stat-pill glass-fx">
-          <strong>100%</strong>
-          <span>Swift 6 gốc • Miễn phí • Offline</span>
-        </div>
+        <a href="#features" class="stat-pill glass-fx">
+          <div class="pillar-kicker">🪟 Không gian Dock</div>
+          <strong>Dual Liquid Glass Dock</strong>
+          <span>Chia đôi 2 thanh kính cạnh Dock macOS, tự xoay Dọc/Ngang, Scale 1:1 &amp; Fade Out thông minh.</span>
+        </a>
+        <a href="#features" class="stat-pill glass-fx">
+          <div class="pillar-kicker">🖥️ Phần cứng &amp; Hiển thị</div>
+          <strong>Telemetry, HiDPI &amp; Quạt</strong>
+          <span>Đo CPU/GPU/RAM + Top tiến trình, kéo nét HiDPI, tắt màn hình BlackOut &amp; Auto Fan Curve.</span>
+        </a>
+        <a href="#features" class="stat-pill glass-fx">
+          <div class="pillar-kicker">📥 Tệp &amp; Hệ thống</div>
+          <strong>Ngăn chứa, SSD &amp; Terminal</strong>
+          <span>Kéo thả xem ảnh thu nhỏ, gỡ App sạch sâu, dọn/đo tốc độ NVMe &amp; 63+ lệnh Terminal nhanh.</span>
+        </a>
+        <a href="#features" class="stat-pill glass-fx">
+          <div class="pillar-kicker">🇻🇳 Gõ &amp; Kết nối</div>
+          <strong>Simple Telex &amp; QR Remote</strong>
+          <span>Bộ gõ Tiếng Việt chống mất chữ, thu nhỏ từng cửa sổ Dock &amp; điều khiển Mac từ điện thoại.</span>
+        </a>
       </div>
     </div>
   </div>
