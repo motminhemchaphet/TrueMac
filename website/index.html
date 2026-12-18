@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>True Mac — Ẩn Menu Bar thừa thãi, tận dụng khoảng trống cạnh Dock macOS</title>
-  <meta name="description" content="True Mac — Ứng dụng thuần Swift cho macOS 14+. Ẩn thanh Menu Bar để mở rộng không gian màn hình, hiển thị CPU/GPU/RAM/SSD, Top 20 tiến trình, đổi độ phân giải HiDPI/Hz/màu, điều khiển quạt AppleSMC, thu nhỏ Dock kiểu Windows và bộ gõ Tiếng Việt Simple Telex ngay cạnh Dock." />
-  <meta property="og:title" content="True Mac — Liquid Glass Dock Bar & Tiện ích tất cả trong một cho macOS" />
-  <meta property="og:description" content="Ẩn thanh Menu Bar chiếm chỗ, tận dụng vùng trống cạnh Dock macOS với Liquid Glass HUD tự scale 1:1, Top tiến trình, HiDPI/120Hz, Auto Fan Curve & Bộ gõ Tiếng Việt Simple Telex." />
+  <title>True Mac — Đưa macOS về đúng chất Pro. Gọn gàng, tinh tế &amp; đầy đủ bên cạnh Dock.</title>
+  <meta name="description" content="True Mac — Ứng dụng thuần Swift 6 cho macOS 14+. Ẩn thanh Menu Bar thừa thãi, chia đôi Dual Liquid Glass Dock tự động Dọc/Ngang, CPU/GPU/RAM + Top 20 tiến trình, Ngăn chứa tạm xem ảnh thu nhỏ, SSD Cleaner &amp; Gỡ App sạch sâu, Flexible HiDPI &amp; BlackOut, AppleSMC Fan Curve, Simple Telex, 63+ lệnh Terminal và QR Remote LAN." />
+  <meta property="og:title" content="True Mac — Dual Liquid Glass Dock &amp; Hệ sinh thái tiện ích Pro cho macOS" />
+  <meta property="og:description" content="Ẩn Menu Bar chiếm chỗ, tận dụng vùng trống hai bên Dock với Liquid Glass HUD tự scale 1:1, Ngăn chứa tạm xem ảnh, App Uninstaller, HiDPI/BlackOut, AppleSMC Fan, Simple Telex, 63+ lệnh Terminal &amp; QR Remote." />
   <meta property="og:image" content="https://truemac.pages.dev/assets/true-mac-overview.jpg" />
   <meta property="og:url" content="https://truemac.pages.dev" />
   <meta property="og:type" content="website" />
@@ -15,194 +15,369 @@
   <link rel="apple-touch-icon" href="assets/app-icon.png" />
   <style>
     :root {
-      --bg: #050811;
-      --bg-elevated: rgba(16, 22, 38, 0.72);
-      --border: rgba(255, 255, 255, 0.12);
-      --border-strong: rgba(255, 255, 255, 0.24);
-      --text: #f4f7ff;
-      --muted: #98a6c4;
-      --cyan: #22d3ee;
-      --blue: #3b82f6;
-      --purple: #a855f7;
-      --emerald: #34d399;
-      --red: #f43f5e;
-      --amber: #f59e0b;
-      --radius: 22px;
-      --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
+      --bg: #000000;
+      --bg-alt: #07090f;
+      --glass-top: rgba(255, 255, 255, 0.075);
+      --glass-bot: rgba(255, 255, 255, 0.025);
+      --border: rgba(255, 255, 255, 0.11);
+      --border-hi: rgba(255, 255, 255, 0.26);
+      --text: #f5f5f7;
+      --text-soft: #a1a1a6;
+      --text-dim: #6e6e73;
+      --blue: #0a84ff;
+      --cyan: #5ac8fa;
+      --indigo: #5e5ce6;
+      --purple: #bf5af2;
+      --mint: #30d158;
+      --amber: #ffd60a;
+      --orange: #ff9f0a;
+      --pink: #ff375f;
+      --radius-xl: 30px;
+      --radius-lg: 22px;
+      --radius-md: 16px;
+      --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
       --mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --ease-apple: cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; background: var(--bg); color: var(--text); font-family: var(--font); -webkit-font-smoothing: antialiased; max-width: 100%; overflow-x: clip; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      max-width: 100%;
+      overflow-x: clip;
+    }
 
     body {
+      position: relative;
       min-height: 100vh;
       max-width: 100%;
       overflow-x: clip;
       background:
-        radial-gradient(900px 600px at 16% 6%, rgba(34, 211, 238, 0.14), transparent 60%),
-        radial-gradient(820px 600px at 84% 12%, rgba(168, 85, 247, 0.14), transparent 60%),
-        radial-gradient(700px 520px at 50% 48%, rgba(59, 130, 246, 0.08), transparent 65%),
+        radial-gradient(1200px 680px at 50% -140px, rgba(10, 132, 255, 0.16), transparent 65%),
+        radial-gradient(850px 580px at 14% 28%, rgba(94, 92, 230, 0.10), transparent 62%),
+        radial-gradient(820px 560px at 86% 60%, rgba(90, 200, 250, 0.08), transparent 62%),
         var(--bg);
-      line-height: 1.6;
+      line-height: 1.58;
     }
 
     a { color: inherit; text-decoration: none; }
 
     .container {
-      width: min(1160px, calc(100% - 40px));
+      width: min(1140px, calc(100% - 40px));
       margin: 0 auto;
     }
-    .card, .about-card, .qr-card, .compare-card, .playground, .download-box, .tip-banner, .video-frame, .visual-card, .code-box {
+
+    /* ============================================================
+       Apple Liquid Cursor & Specular Spotlight Engine
+    ============================================================ */
+    .cursor-aura, .cursor-ring {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+      z-index: 9999;
+      will-change: transform, width, height, opacity;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .cursor-aura {
+        display: block;
+        width: 440px;
+        height: 440px;
+        margin-left: -220px;
+        margin-top: -220px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(90, 200, 250, 0.085) 0%, rgba(10, 132, 255, 0.04) 36%, transparent 70%);
+        opacity: 0;
+        transition: opacity 0.35s ease;
+        z-index: 1;
+      }
+
+      .cursor-ring {
+        display: block;
+        width: 28px;
+        height: 28px;
+        margin-left: -14px;
+        margin-top: -14px;
+        border-radius: 50%;
+        border: 1.25px solid rgba(255, 255, 255, 0.34);
+        background: rgba(255, 255, 255, 0.03);
+        box-shadow: 0 0 20px rgba(90, 200, 250, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+        backdrop-filter: blur(1px);
+        opacity: 0;
+        transition:
+          width 0.24s var(--ease-apple),
+          height 0.24s var(--ease-apple),
+          margin 0.24s var(--ease-apple),
+          border-color 0.22s ease,
+          background 0.22s ease,
+          opacity 0.25s ease;
+      }
+
+      .cursor-ring.visible,
+      .cursor-aura.visible {
+        opacity: 1;
+      }
+
+      .cursor-ring.is-hover {
+        width: 46px;
+        height: 46px;
+        margin-left: -23px;
+        margin-top: -23px;
+        border-color: rgba(90, 200, 250, 0.65);
+        background: rgba(90, 200, 250, 0.07);
+      }
+
+      .cursor-ring.is-press {
+        width: 20px;
+        height: 20px;
+        margin-left: -10px;
+        margin-top: -10px;
+        border-color: rgba(255, 255, 255, 0.78);
+        background: rgba(255, 255, 255, 0.16);
+      }
+    }
+
+    /* Interactive Specular Apple Glass Surface */
+    .glass-fx {
+      position: relative;
+      overflow: hidden;
       min-width: 0;
       max-width: 100%;
     }
+    .glass-fx::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      opacity: var(--spot-alpha, 0);
+      background: radial-gradient(
+        420px circle at var(--mx, 50%) var(--my, 50%),
+        rgba(255, 255, 255, 0.11),
+        rgba(90, 200, 250, 0.04) 40%,
+        transparent 72%
+      );
+      transition: opacity 0.28s ease;
+      z-index: 1;
+    }
+    .glass-fx > * { position: relative; z-index: 2; }
 
-    /* Sticky Liquid Glass Navbar */
+    /* Apple Scroll Reveal */
+    .reveal {
+      opacity: 0;
+      transform: translateY(22px) scale(0.985);
+      transition: opacity 0.7s var(--ease-apple), transform 0.75s var(--ease-apple);
+    }
+    .reveal.in-view {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .reveal { opacity: 1; transform: none; transition: none; }
+      .cursor-aura, .cursor-ring { display: none !important; }
+    }
+
+    /* ============================================================
+       Apple Floating Pill Navigation
+    ============================================================ */
     .nav-wrap {
       position: sticky;
       top: 14px;
-      z-index: 50;
+      z-index: 60;
       padding: 0 20px;
     }
     nav {
-      width: min(1120px, 100%);
+      width: min(1100px, 100%);
       margin: 0 auto;
-      height: 62px;
-      padding: 0 18px 0 22px;
+      height: 56px;
+      padding: 0 10px 0 18px;
       border-radius: 999px;
-      background: rgba(11, 16, 29, 0.74);
-      backdrop-filter: blur(22px) saturate(160%);
-      -webkit-backdrop-filter: blur(22px) saturate(160%);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      background: rgba(18, 20, 28, 0.68);
+      backdrop-filter: blur(28px) saturate(190%);
+      -webkit-backdrop-filter: blur(28px) saturate(190%);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      box-shadow:
+        0 18px 46px rgba(0, 0, 0, 0.56),
+        inset 0 1px 0 rgba(255, 255, 255, 0.16);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 18px;
+      gap: 16px;
     }
     .brand {
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 10px;
-      font-weight: 800;
-      font-size: 17px;
-      letter-spacing: -0.02em;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -0.025em;
     }
-    .brand img { width: 28px; height: 28px; border-radius: 7px; }
+    .brand img {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
     .nav-links {
       display: flex;
       align-items: center;
       gap: 24px;
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 500;
-      color: var(--muted);
+      color: var(--text-soft);
     }
-    .nav-links a:hover { color: var(--text); }
-    .nav-actions { display: flex; align-items: center; gap: 10px; }
+    .nav-links a { transition: color 0.18s ease; }
+    .nav-links a:hover { color: #ffffff; }
+    .nav-actions { display: flex; align-items: center; gap: 8px; }
     .gh-label { display: inline; }
 
-    /* Mobile quick-jump horizontal pill bar (hidden on desktop) */
-    .mobile-subnav {
-      display: none;
-    }
+    .mobile-subnav { display: none; }
 
-    /* Buttons */
+    /* ============================================================
+       Apple Buttons (Glossy Pill + Subtle Specular Edge)
+    ============================================================ */
     .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 8px;
-      font-weight: 650;
-      font-size: 14px;
-      padding: 10px 18px;
+      font-weight: 600;
+      font-size: 13.5px;
+      padding: 9px 18px;
       border-radius: 999px;
       border: 1px solid transparent;
       cursor: pointer;
-      transition: transform 0.18s ease, box-shadow 0.2s ease, background 0.2s ease, border-color 0.2s ease;
       white-space: nowrap;
+      transition: transform 0.22s var(--ease-apple), box-shadow 0.24s ease, background 0.2s ease, border-color 0.2s ease;
     }
-    .btn:hover { transform: translateY(-1px); }
-    .btn:active { transform: translateY(0); }
+    .btn:hover { transform: translateY(-1.5px); }
+    .btn:active { transform: scale(0.98); }
 
     .btn-primary {
       color: #fff;
-      background: linear-gradient(135deg, #0ea5e9 0%, #3b82f6 48%, #7c3aed 100%);
-      box-shadow: 0 8px 26px rgba(59, 130, 246, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+      background: linear-gradient(180deg, #1b91ff 0%, #0071e3 100%);
+      box-shadow:
+        0 10px 28px rgba(0, 113, 227, 0.42),
+        inset 0 1px 0 rgba(255, 255, 255, 0.36);
     }
     .btn-primary:hover {
-      box-shadow: 0 12px 34px rgba(59, 130, 246, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+      background: linear-gradient(180deg, #2d9cff 0%, #0a7ef0 100%);
+      box-shadow:
+        0 14px 36px rgba(10, 132, 255, 0.56),
+        inset 0 1px 0 rgba(255, 255, 255, 0.44);
     }
+
     .btn-glass {
       color: var(--text);
-      background: rgba(255, 255, 255, 0.06);
+      background: rgba(255, 255, 255, 0.08);
       border-color: rgba(255, 255, 255, 0.16);
-      backdrop-filter: blur(12px);
+      backdrop-filter: blur(14px);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
     }
     .btn-glass:hover {
-      background: rgba(255, 255, 255, 0.11);
+      background: rgba(255, 255, 255, 0.13);
       border-color: rgba(255, 255, 255, 0.28);
     }
-    .btn-lg { padding: 14px 26px; font-size: 15.5px; }
+    .btn-lg { padding: 13px 26px; font-size: 15px; font-weight: 650; }
 
-    /* Hero */
+    /* ============================================================
+       Hero Showcase
+    ============================================================ */
     .hero {
-      padding: 84px 0 56px;
+      padding: 78px 0 42px;
       text-align: center;
+      position: relative;
+      z-index: 2;
     }
+
+    .hero-icon-wrap {
+      width: 76px;
+      height: 76px;
+      margin: 0 auto 22px;
+      border-radius: 20px;
+      padding: 3px;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0.04));
+      box-shadow: 0 20px 50px rgba(10, 132, 255, 0.25), 0 8px 24px rgba(0, 0, 0, 0.6);
+    }
+    .hero-icon-wrap img {
+      width: 100%;
+      height: 100%;
+      border-radius: 17px;
+      display: block;
+    }
+
     .eyebrow {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 6px 14px;
+      padding: 6px 15px;
       border-radius: 999px;
       font-size: 12.5px;
       font-weight: 600;
-      color: #bae6fd;
-      background: rgba(14, 165, 233, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.34);
-      margin-bottom: 24px;
+      color: #d2e9ff;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(12px);
+      margin-bottom: 22px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
     }
     .eyebrow .dot {
-      width: 7px; height: 7px; border-radius: 50%;
-      background: var(--emerald);
-      box-shadow: 0 0 10px var(--emerald);
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--mint);
+      box-shadow: 0 0 12px var(--mint);
     }
+
     .hero h1 {
-      font-size: clamp(36px, 6vw, 68px);
-      font-weight: 850;
-      line-height: 1.07;
-      letter-spacing: -0.035em;
+      font-size: clamp(38px, 6.2vw, 72px);
+      font-weight: 760;
+      line-height: 1.05;
+      letter-spacing: -0.042em;
       max-width: 920px;
-      margin: 0 auto 22px;
+      margin: 0 auto 20px;
     }
-    .gradient-text {
-      background: linear-gradient(110deg, #ffffff 10%, #7dd3fc 48%, #c084fc 85%);
+    .apple-shine-text {
+      background: linear-gradient(125deg, #ffffff 12%, #a5d8ff 48%, #d8b4fe 85%);
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
     }
+
     .hero-sub {
-      font-size: clamp(16px, 2vw, 19.5px);
-      color: var(--muted);
+      font-size: clamp(16.5px, 2.05vw, 20.5px);
+      color: var(--text-soft);
       max-width: 740px;
-      margin: 0 auto 32px;
-      font-weight: 450;
+      margin: 0 auto 30px;
+      font-weight: 400;
+      letter-spacing: -0.01em;
     }
+    .hero-sub strong { color: var(--text); font-weight: 600; }
+
     .hero-cta {
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
-      gap: 14px;
-      margin-bottom: 28px;
+      gap: 12px;
+      margin-bottom: 24px;
     }
+
     .hero-meta {
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
-      gap: 18px;
+      gap: 10px 22px;
       font-size: 13px;
-      color: var(--muted);
+      color: var(--text-soft);
     }
     .hero-meta span {
       display: inline-flex;
@@ -210,105 +385,104 @@
       gap: 6px;
     }
 
-    /* Interactive Live Dock Bar Simulator */
+    /* ============================================================
+       Interactive Dual Liquid Glass Dock Simulator
+    ============================================================ */
     .playground {
-      margin: 48px auto 0;
-      padding: 26px 24px 30px;
-      border-radius: 28px;
-      background: linear-gradient(180deg, rgba(16, 24, 44, 0.78), rgba(9, 13, 24, 0.88));
+      margin: 44px auto 0;
+      padding: 22px 24px 26px;
+      border-radius: var(--radius-xl);
+      background: linear-gradient(180deg, rgba(24, 28, 40, 0.72), rgba(10, 12, 18, 0.88));
       border: 1px solid rgba(255, 255, 255, 0.14);
-      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.14);
-      position: relative;
-      overflow: hidden;
+      box-shadow:
+        0 34px 90px rgba(0, 0, 0, 0.72),
+        inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(28px) saturate(160%);
+      transition: transform 0.25s var(--ease-apple);
     }
+
     .playground-bar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 14px;
-      margin-bottom: 26px;
+      margin-bottom: 20px;
       padding-bottom: 16px;
       border-bottom: 1px solid rgba(255, 255, 255, 0.08);
       text-align: left;
     }
     .playground-title {
       font-size: 14px;
-      font-weight: 700;
-      color: #e2ecff;
+      font-weight: 650;
+      color: var(--text);
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 8px;
     }
-    .playground-title small {
-      font-weight: 500;
-      color: var(--muted);
-    }
+    .playground-title small { font-weight: 400; color: var(--text-soft); font-size: 12.5px; }
+
     .playground-controls {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 14px;
+      gap: 10px;
     }
-    .theme-pills {
+
+    .pill-group {
       display: inline-flex;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.055);
+      border: 1px solid rgba(255, 255, 255, 0.10);
       border-radius: 999px;
       padding: 3px;
-      gap: 3px;
+      gap: 2px;
     }
-    .theme-pill {
+    .pill-btn {
       border: 0;
       background: transparent;
-      color: var(--muted);
+      color: var(--text-soft);
       font-size: 12px;
       font-weight: 600;
       padding: 5px 11px;
       border-radius: 999px;
       cursor: pointer;
-      transition: all 0.18s ease;
+      transition: all 0.2s var(--ease-apple);
     }
-    .theme-pill.active {
-      background: rgba(255, 255, 255, 0.16);
+    .pill-btn.active {
+      background: rgba(255, 255, 255, 0.18);
       color: #fff;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
     }
+
     .size-control {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      font-size: 12.5px;
-      color: var(--muted);
-      background: rgba(255, 255, 255, 0.05);
+      font-size: 12px;
+      color: var(--text-soft);
+      background: rgba(255, 255, 255, 0.055);
       padding: 5px 12px;
       border-radius: 999px;
-      border: 1px solid rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.10);
     }
-    .size-control input[type="range"] {
-      width: 96px;
-      accent-color: var(--cyan);
-      cursor: pointer;
-    }
-    .size-control strong {
-      font-family: var(--mono);
-      color: #7dd3fc;
-      min-width: 38px;
-      text-align: right;
-    }
+    .size-control input[type="range"] { width: 86px; accent-color: var(--cyan); cursor: pointer; }
+    .size-control strong { font-family: var(--mono); color: var(--cyan); min-width: 36px; text-align: right; }
 
     .dock-stage {
       position: relative;
       width: 100%;
-      max-width: 100%;
-      height: 112px;
-      border-radius: 18px;
+      height: 118px;
+      border-radius: 20px;
       background:
-        radial-gradient(600px 180px at 35% 100%, rgba(34, 211, 238, 0.18), transparent 70%),
-        radial-gradient(500px 180px at 72% 100%, rgba(168, 85, 247, 0.18), transparent 70%),
-        linear-gradient(180deg, rgba(10, 18, 36, 0.72), rgba(16, 26, 50, 0.92));
+        radial-gradient(620px 180px at 30% 100%, rgba(10, 132, 255, 0.22), transparent 72%),
+        radial-gradient(520px 180px at 72% 100%, rgba(191, 90, 242, 0.20), transparent 72%),
+        linear-gradient(180deg, rgba(12, 16, 26, 0.78), rgba(18, 24, 38, 0.96));
       border: 1px solid rgba(255, 255, 255, 0.09);
       overflow: hidden;
+      transition: height 0.28s var(--ease-apple);
     }
+
     .dock-scaler {
       position: absolute;
       left: 50%;
@@ -319,332 +493,414 @@
       width: max-content;
       transform: translate(-50%, -50%) scale(1);
       transform-origin: center center;
-      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
-      padding: 4px;
-    }
-    .visual-zoom-hint {
-      display: none;
-      text-align: center;
-      font-size: 12px;
-      color: var(--muted);
-      padding: 8px 12px 10px;
-      background: rgba(5, 8, 17, 0.55);
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      transition: transform 0.2s var(--ease-apple);
+      padding: 6px;
     }
 
-    /* Live True Mac Pill Replica */
+    .dock-scaler.is-vertical {
+      flex-direction: column;
+      gap: 8px;
+    }
+
     .tm-bar {
-      height: 54px;
-      padding: 0 12px;
-      border-radius: 18px;
+      height: 52px;
+      padding: 0 11px;
+      border-radius: 17px;
       display: inline-flex;
       align-items: center;
-      gap: 10px;
-      backdrop-filter: blur(22px) saturate(180%);
-      -webkit-backdrop-filter: blur(22px) saturate(180%);
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      gap: 9px;
+      backdrop-filter: blur(24px) saturate(190%);
+      -webkit-backdrop-filter: blur(24px) saturate(190%);
+      box-shadow:
+        0 12px 30px rgba(0, 0, 0, 0.45),
+        inset 0 1px 0 rgba(255, 255, 255, 0.24);
       transition: background 0.25s ease, border-color 0.25s ease, color 0.25s ease;
       user-select: none;
     }
+    .dock-scaler.is-vertical .tm-bar {
+      flex-direction: column;
+      height: auto;
+      width: 56px;
+      padding: 9px 6px;
+      gap: 7px;
+    }
+    .dock-scaler.is-vertical .tm-div {
+      width: 24px;
+      height: 1px;
+    }
+    .dock-scaler.is-vertical .tm-metric {
+      flex-direction: column;
+      gap: 2px;
+      padding: 3px;
+    }
+    .dock-scaler.is-vertical .tm-col {
+      align-items: center;
+      text-align: center;
+    }
+    .dock-scaler.is-vertical .tm-disp-top {
+      flex-direction: column;
+      gap: 1px;
+      font-size: 9.5px;
+    }
+    .dock-scaler.is-vertical .tm-clock {
+      text-align: center;
+      padding-left: 0;
+    }
+    .dock-scaler.is-vertical .mac-dock {
+      flex-direction: column;
+      height: auto;
+      padding: 8px 7px;
+    }
+
     .tm-bar.theme-glass {
-      background: linear-gradient(180deg, rgba(255,255,255,0.16), rgba(15,23,42,0.56));
-      border: 1px solid rgba(255,255,255,0.28);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(18, 24, 38, 0.56));
+      border: 1px solid rgba(255, 255, 255, 0.28);
       color: #f8fafc;
     }
     .tm-bar.theme-obsidian {
-      background: linear-gradient(180deg, rgba(18,22,34,0.88), rgba(8,10,16,0.95));
-      border: 1px solid rgba(255,255,255,0.18);
+      background: linear-gradient(180deg, rgba(20, 22, 30, 0.90), rgba(8, 9, 13, 0.96));
+      border: 1px solid rgba(255, 255, 255, 0.16);
       color: #f8fafc;
     }
     .tm-bar.theme-light {
-      background: linear-gradient(180deg, rgba(255,255,255,0.86), rgba(235,241,252,0.78));
-      border: 1px solid rgba(255,255,255,0.95);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.90), rgba(238, 242, 249, 0.82));
+      border: 1px solid rgba(255, 255, 255, 0.98);
       color: #0f172a;
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.22);
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.24);
     }
     .tm-bar.theme-neon {
-      background: linear-gradient(135deg, rgba(22,28,58,0.86), rgba(38,18,56,0.88));
-      border: 1.2px solid rgba(56, 189, 248, 0.65);
-      box-shadow: 0 10px 30px rgba(56, 189, 248, 0.22), 0 0 18px rgba(168, 85, 247, 0.25);
+      background: linear-gradient(135deg, rgba(22, 28, 58, 0.88), rgba(40, 18, 58, 0.88));
+      border: 1.2px solid rgba(90, 200, 250, 0.72);
+      box-shadow: 0 10px 30px rgba(90, 200, 250, 0.25), 0 0 18px rgba(191, 90, 242, 0.25);
       color: #f8fafc;
     }
-    .tm-bar.theme-light .tm-sub { color: rgba(15, 23, 42, 0.56); }
-    .tm-bar.theme-light .tm-div { background: rgba(15, 23, 42, 0.16); }
+    .tm-bar.theme-light .tm-sub { color: rgba(15, 23, 42, 0.55); }
+    .tm-bar.theme-light .tm-div { background: rgba(15, 23, 42, 0.14); }
 
-    .tm-metric { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 10px; transition: background 0.15s; }
+    .tm-metric { display: inline-flex; align-items: center; gap: 5px; padding: 3px 5px; border-radius: 9px; transition: background 0.15s; }
     .tm-metric:hover { background: rgba(255, 255, 255, 0.12); }
-    .tm-ring { width: 20px; height: 20px; transform: rotate(-90deg); }
+    .tm-ring { width: 19px; height: 19px; transform: rotate(-90deg); }
     .tm-ring circle { fill: none; stroke-width: 3; stroke-linecap: round; }
-    .tm-ring .trk { stroke: rgba(148, 163, 184, 0.28); }
-    .tm-col { display: flex; flex-direction: column; line-height: 1.1; text-align: left; }
-    .tm-sub { font-size: 9px; font-weight: 700; color: rgba(255, 255, 255, 0.58); letter-spacing: 0.02em; }
-    .tm-val { font-size: 12px; font-weight: 750; font-family: var(--mono); min-width: 32px; }
-    .tm-div { width: 1px; height: 26px; background: rgba(255, 255, 255, 0.18); }
-    .tm-disp-top { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; font-family: var(--mono); }
+    .tm-ring .trk { stroke: rgba(148, 163, 184, 0.26); }
+    .tm-col { display: flex; flex-direction: column; line-height: 1.08; text-align: left; }
+    .tm-sub { font-size: 8.5px; font-weight: 700; color: rgba(255, 255, 255, 0.58); letter-spacing: 0.02em; }
+    .tm-val { font-size: 11.5px; font-weight: 750; font-family: var(--mono); min-width: 28px; }
+    .tm-div { width: 1px; height: 24px; background: rgba(255, 255, 255, 0.18); flex-shrink: 0; }
+    .tm-disp-top { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 700; font-family: var(--mono); }
     .tm-hidpi {
-      font-size: 8.5px; font-weight: 800; padding: 1.5px 5px; border-radius: 4px;
-      background: rgba(34, 211, 238, 0.24); color: #38bdf8;
+      font-size: 8px; font-weight: 800; padding: 1px 4px; border-radius: 4px;
+      background: rgba(90, 200, 250, 0.24); color: #5ac8fa;
     }
-    .tm-bar.theme-light .tm-hidpi { color: #0284c7; background: rgba(2, 132, 199, 0.15); }
+    .tm-bar.theme-light .tm-hidpi { color: #0071e3; background: rgba(0, 113, 227, 0.14); }
     .tm-ime-btn {
       border: 0; background: transparent; color: inherit; cursor: pointer;
-      display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 2px 5px; border-radius: 8px;
+      display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 2px 4px; border-radius: 7px;
     }
-    .tm-ime-btn:hover { background: rgba(255,255,255,0.12); }
+    .tm-ime-btn:hover { background: rgba(255, 255, 255, 0.12); }
     .tm-ime-pill {
-      font-size: 11px; font-weight: 800; color: #fff; padding: 2px 7px; border-radius: 6px;
-      background: linear-gradient(180deg, #f43f5e, #dc2626);
-      min-width: 28px; text-align: center;
+      font-size: 10.5px; font-weight: 800; color: #fff; padding: 2px 6px; border-radius: 6px;
+      background: linear-gradient(180deg, #ff453a, #d70015);
+      min-width: 26px; text-align: center;
     }
-    .tm-ime-pill.en { background: linear-gradient(180deg, #3b82f6, #2563eb); }
+    .tm-ime-pill.en { background: linear-gradient(180deg, #0a84ff, #0066cc); }
+    .tm-badge-icon {
+      width: 28px; height: 28px; border-radius: 8px;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 750;
+      background: rgba(255, 255, 255, 0.10);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: inherit;
+    }
+    .tm-bar.theme-light .tm-badge-icon {
+      background: rgba(15, 23, 42, 0.06);
+      border-color: rgba(15, 23, 42, 0.12);
+    }
     .tm-clock { text-align: right; font-family: var(--mono); padding-left: 2px; }
-    .tm-clock strong { display: block; font-size: 13.5px; font-weight: 800; line-height: 1.1; }
+    .tm-clock strong { display: block; font-size: 13px; font-weight: 800; line-height: 1.05; }
 
-    /* Native macOS Dock Replica beside True Mac */
     .mac-dock {
-      height: 54px;
+      height: 52px;
       padding: 0 9px;
-      border-radius: 18px;
+      border-radius: 17px;
       background: rgba(255, 255, 255, 0.14);
       border: 1px solid rgba(255, 255, 255, 0.24);
-      backdrop-filter: blur(20px);
+      backdrop-filter: blur(22px);
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.36);
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.42);
     }
     .mac-icon {
-      width: 36px; height: 36px; border-radius: 9px;
+      width: 34px; height: 34px; border-radius: 9px;
       display: flex; align-items: center; justify-content: center;
-      font-weight: 800; font-size: 12px; color: #fff;
+      font-weight: 800; font-size: 11px; color: #fff;
       font-family: var(--mono);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.32), 0 3px 8px rgba(0,0,0,0.3);
-      transition: transform 0.18s ease;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 3px 8px rgba(0, 0, 0, 0.35);
+      transition: transform 0.22s var(--ease-apple);
     }
-    .mac-icon:hover { transform: translateY(-5px) scale(1.12); }
+    .mac-icon:hover { transform: translateY(-6px) scale(1.16); }
 
-    /* Sections */
-    section { padding: 78px 0; }
+    /* ============================================================
+       Highlights Metric Strip
+    ============================================================ */
+    .highlights-strip {
+      padding: 22px 0 10px;
+      position: relative;
+      z-index: 2;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+    .stat-pill {
+      padding: 20px 18px;
+      border-radius: 20px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.02));
+      border: 1px solid var(--border);
+      text-align: center;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+    .stat-pill strong {
+      display: block;
+      font-size: clamp(24px, 3vw, 32px);
+      font-weight: 760;
+      letter-spacing: -0.03em;
+      background: linear-gradient(135deg, #ffffff, #8fd3ff);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      margin-bottom: 4px;
+    }
+    .stat-pill span { font-size: 13px; color: var(--text-soft); }
+
+    /* ============================================================
+       Sections
+    ============================================================ */
+    section { padding: 76px 0; position: relative; z-index: 2; }
     .section-head {
       text-align: center;
-      max-width: 760px;
+      max-width: 780px;
       margin: 0 auto 44px;
     }
     .section-kicker {
-      font-size: 12.5px;
-      font-weight: 800;
-      letter-spacing: 0.12em;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
       text-transform: uppercase;
       color: var(--cyan);
       margin-bottom: 10px;
     }
     .section-head h2 {
-      font-size: clamp(28px, 4.2vw, 44px);
-      font-weight: 850;
-      letter-spacing: -0.03em;
-      line-height: 1.14;
+      font-size: clamp(28px, 4.4vw, 48px);
+      font-weight: 760;
+      letter-spacing: -0.035em;
+      line-height: 1.1;
       margin-bottom: 14px;
     }
-    .section-head p {
-      font-size: 16.5px;
-      color: var(--muted);
-    }
+    .section-head p { font-size: 17px; color: var(--text-soft); }
 
-    /* Video Theater */
-    .video-frame {
-      position: relative;
-      border-radius: 26px;
-      overflow: hidden;
-      background: #070b14;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      box-shadow: 0 32px 90px rgba(0, 0, 0, 0.62), 0 0 60px rgba(59, 130, 246, 0.14);
-    }
-    .video-topbar {
-      height: 38px;
-      padding: 0 16px;
-      background: rgba(15, 20, 34, 0.92);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 12.5px;
-      color: var(--muted);
-    }
-    .traffic-lights { display: flex; gap: 7px; }
-    .traffic-lights span { width: 11px; height: 11px; border-radius: 50%; display: block; }
-    .video-player-wrap { position: relative; aspect-ratio: 16 / 9; background: #03060d; }
-    .video-player-wrap video {
-      width: 100%;
-      height: 100%;
-      display: block;
-      object-fit: cover;
-    }
-    .play-overlay {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 14px;
-      background: radial-gradient(circle, rgba(5, 8, 17, 0.25), rgba(5, 8, 17, 0.56));
-      cursor: pointer;
-      transition: opacity 0.25s ease;
-    }
-    .play-overlay.hidden { opacity: 0; pointer-events: none; }
-    .play-circle {
-      width: 82px; height: 82px; border-radius: 50%;
-      background: linear-gradient(135deg, rgba(14, 165, 233, 0.92), rgba(124, 58, 237, 0.92));
-      border: 2px solid rgba(255, 255, 255, 0.48);
-      box-shadow: 0 16px 46px rgba(59, 130, 246, 0.52);
-      display: flex; align-items: center; justify-content: center;
-      transition: transform 0.2s ease;
-    }
-    .play-overlay:hover .play-circle { transform: scale(1.08); }
-    .play-overlay span {
-      font-size: 14px; font-weight: 650; color: #f8fafc;
-      padding: 6px 14px; border-radius: 999px;
-      background: rgba(9, 13, 24, 0.72);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      backdrop-filter: blur(10px);
-    }
-
-    /* Problem / Before-After Visual Story */
+    /* Before / After Comparison */
     .visual-card {
-      border-radius: 26px;
+      border-radius: var(--radius-xl);
       overflow: hidden;
       border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(13, 18, 32, 0.72);
-      box-shadow: 0 26px 76px rgba(0, 0, 0, 0.52);
-      margin-bottom: 24px;
+      background: rgba(14, 17, 25, 0.72);
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.62);
+      margin-bottom: 22px;
     }
-    .visual-card img { width: 100%; display: block; }
+    .visual-card img { width: 100%; display: block; transition: transform 0.55s var(--ease-apple); }
+    .visual-card:hover img { transform: scale(1.012); }
+    .visual-zoom-hint {
+      display: none;
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-soft);
+      padding: 8px 12px 10px;
+      background: rgba(5, 8, 17, 0.6);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
 
     .compare-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
       gap: 18px;
-      margin-bottom: 20px;
+      margin-bottom: 18px;
     }
     .compare-card {
-      padding: 24px 26px;
-      border-radius: var(--radius);
-      background: var(--bg-elevated);
+      padding: 26px 28px;
+      border-radius: var(--radius-lg);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.02));
       border: 1px solid var(--border);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
     }
-    .compare-card.before { border-color: rgba(244, 63, 94, 0.34); background: linear-gradient(180deg, rgba(244, 63, 94, 0.08), rgba(13, 18, 32, 0.78)); }
-    .compare-card.after { border-color: rgba(52, 211, 153, 0.36); background: linear-gradient(180deg, rgba(52, 211, 153, 0.09), rgba(13, 18, 32, 0.78)); }
+    .compare-card.before { border-color: rgba(255, 55, 95, 0.30); background: linear-gradient(180deg, rgba(255, 55, 95, 0.075), rgba(14, 16, 24, 0.85)); }
+    .compare-card.after { border-color: rgba(48, 209, 88, 0.32); background: linear-gradient(180deg, rgba(48, 209, 88, 0.08), rgba(14, 16, 24, 0.85)); }
+
     .badge {
       display: inline-block;
-      font-size: 11.5px;
-      font-weight: 800;
-      letter-spacing: 0.06em;
+      font-size: 11px;
+      font-weight: 750;
+      letter-spacing: 0.07em;
       text-transform: uppercase;
       padding: 4px 10px;
       border-radius: 999px;
       margin-bottom: 12px;
     }
-    .badge.red { background: rgba(244, 63, 94, 0.20); color: #fda4af; }
-    .badge.green { background: rgba(52, 211, 153, 0.20); color: #6ee7b7; }
-    .compare-card h3 { font-size: 19px; font-weight: 750; margin-bottom: 10px; }
-    .compare-card ul { list-style: none; display: grid; gap: 8px; color: var(--muted); font-size: 14.5px; }
+    .badge.red { background: rgba(255, 55, 95, 0.18); color: #ff8aa1; }
+    .badge.green { background: rgba(48, 209, 88, 0.18); color: #6ef296; }
+    .badge.blue { background: rgba(10, 132, 255, 0.18); color: #7ac1ff; }
+    .compare-card h3 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 10px; }
+    .compare-card ul { list-style: none; display: grid; gap: 9px; color: var(--text-soft); font-size: 14.5px; }
     .compare-card li strong { color: var(--text); }
 
     .tip-banner {
       padding: 18px 22px;
       border-radius: 18px;
-      background: linear-gradient(90deg, rgba(14, 165, 233, 0.14), rgba(124, 58, 237, 0.14));
-      border: 1px solid rgba(56, 189, 248, 0.34);
+      background: linear-gradient(90deg, rgba(10, 132, 255, 0.12), rgba(94, 92, 230, 0.12));
+      border: 1px solid rgba(90, 200, 250, 0.28);
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 14px;
-      font-size: 14.5px;
+      font-size: 14px;
     }
     .tip-banner code {
       font-family: var(--mono);
-      font-size: 13px;
-      padding: 4px 10px;
-      border-radius: 8px;
-      background: rgba(5, 8, 17, 0.65);
+      font-size: 12.5px;
+      padding: 5px 11px;
+      border-radius: 9px;
+      background: rgba(0, 0, 0, 0.55);
       border: 1px solid rgba(255, 255, 255, 0.14);
-      color: #7dd3fc;
+      color: var(--cyan);
     }
 
-    /* Bento Features Grid */
+    /* ============================================================
+       Apple Bento Showcase Grid (All 12 Modules)
+    ============================================================ */
     .bento {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 18px;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 16px;
     }
     .card {
+      grid-column: span 2;
       padding: 26px;
-      border-radius: var(--radius);
-      background: linear-gradient(180deg, rgba(18, 25, 44, 0.78), rgba(11, 16, 29, 0.88));
-      border: 1px solid var(--border);
-      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+      border-radius: var(--radius-lg);
+      background: linear-gradient(180deg, rgba(24, 27, 38, 0.78), rgba(12, 14, 21, 0.90));
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 14px 36px rgba(0, 0, 0, 0.35);
+      transition: transform 0.28s var(--ease-apple), border-color 0.24s ease, box-shadow 0.28s ease;
       display: flex;
       flex-direction: column;
       gap: 12px;
     }
+    .card.span-3 { grid-column: span 3; }
     .card:hover {
-      transform: translateY(-3px);
-      border-color: rgba(125, 211, 252, 0.38);
-      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.42);
-    }
-    .card-icon {
-      width: 44px; height: 44px; border-radius: 13px;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 20px;
-      background: rgba(56, 189, 248, 0.14);
-      border: 1px solid rgba(56, 189, 248, 0.3);
-    }
-    .card.c-purple .card-icon { background: rgba(168, 85, 247, 0.15); border-color: rgba(168, 85, 247, 0.34); }
-    .card.c-emerald .card-icon { background: rgba(52, 211, 153, 0.14); border-color: rgba(52, 211, 153, 0.32); }
-    .card.c-amber .card-icon { background: rgba(245, 158, 11, 0.15); border-color: rgba(245, 158, 11, 0.34); }
-    .card.c-red .card-icon { background: rgba(244, 63, 94, 0.15); border-color: rgba(244, 63, 94, 0.34); }
-    .card.c-blue .card-icon { background: rgba(59, 130, 246, 0.15); border-color: rgba(59, 130, 246, 0.34); }
-    .card h3 { font-size: 18px; font-weight: 760; letter-spacing: -0.015em; }
-    .card p { font-size: 14.5px; color: var(--muted); }
-    .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 6px; }
-    .tag {
-      font-size: 11.5px; font-weight: 650; font-family: var(--mono);
-      padding: 3px 9px; border-radius: 999px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.10);
-      color: #cbd5e1;
+      transform: translateY(-4px);
+      border-color: rgba(255, 255, 255, 0.24);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 24px 56px rgba(0, 0, 0, 0.52);
     }
 
-    /* Download CTA Section */
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .card-icon {
+      width: 46px;
+      height: 46px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 21px;
+      background: rgba(90, 200, 250, 0.14);
+      border: 1px solid rgba(90, 200, 250, 0.32);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    }
+    .card.c-blue .card-icon { background: rgba(10, 132, 255, 0.15); border-color: rgba(10, 132, 255, 0.35); }
+    .card.c-purple .card-icon { background: rgba(191, 90, 242, 0.15); border-color: rgba(191, 90, 242, 0.35); }
+    .card.c-mint .card-icon { background: rgba(48, 209, 88, 0.15); border-color: rgba(48, 209, 88, 0.34); }
+    .card.c-amber .card-icon { background: rgba(255, 159, 10, 0.15); border-color: rgba(255, 159, 10, 0.34); }
+    .card.c-pink .card-icon { background: rgba(255, 55, 95, 0.15); border-color: rgba(255, 55, 95, 0.34); }
+    .card.c-indigo .card-icon { background: rgba(94, 92, 230, 0.16); border-color: rgba(94, 92, 230, 0.36); }
+
+    .card-kicker {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      font-family: var(--mono);
+    }
+    .card h3 { font-size: 19px; font-weight: 720; letter-spacing: -0.022em; line-height: 1.25; }
+    .card p { font-size: 14.5px; color: var(--text-soft); line-height: 1.62; }
+    .card p strong { color: var(--text); font-weight: 600; }
+    .card-points {
+      list-style: none;
+      display: grid;
+      gap: 6px;
+      margin-top: 2px;
+      font-size: 13.5px;
+      color: #c7cbd6;
+    }
+    .card-points li {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+    }
+    .card-points li::before {
+      content: "✓";
+      color: var(--cyan);
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 8px; }
+    .tag {
+      font-size: 11px;
+      font-weight: 600;
+      font-family: var(--mono);
+      padding: 3.5px 9px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.055);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      color: #d1d5db;
+    }
+
+    /* ============================================================
+       Download Box
+    ============================================================ */
     .download-box {
-      padding: 48px 36px;
-      border-radius: 30px;
+      padding: 50px 36px;
+      border-radius: 32px;
       background:
-        radial-gradient(600px 300px at 50% 0%, rgba(56, 189, 248, 0.22), transparent 70%),
-        linear-gradient(180deg, rgba(16, 24, 44, 0.88), rgba(9, 13, 24, 0.94));
-      border: 1px solid rgba(125, 211, 252, 0.32);
-      box-shadow: 0 30px 90px rgba(0, 0, 0, 0.56);
+        radial-gradient(640px 280px at 50% 0%, rgba(10, 132, 255, 0.22), transparent 70%),
+        linear-gradient(180deg, rgba(22, 26, 38, 0.88), rgba(10, 12, 18, 0.96));
+      border: 1px solid rgba(90, 200, 250, 0.28);
+      box-shadow: 0 32px 92px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.20);
       text-align: center;
     }
     .download-box h2 {
-      font-size: clamp(28px, 4vw, 42px);
-      font-weight: 850;
-      letter-spacing: -0.03em;
+      font-size: clamp(28px, 4vw, 44px);
+      font-weight: 760;
+      letter-spacing: -0.035em;
       margin-bottom: 12px;
     }
     .download-box p {
-      color: var(--muted);
+      color: var(--text-soft);
       font-size: 16px;
-      max-width: 620px;
+      max-width: 630px;
       margin: 0 auto 28px;
     }
     .code-box {
       max-width: 640px;
       margin: 26px auto 0;
       text-align: left;
-      border-radius: 16px;
-      background: rgba(3, 6, 13, 0.85);
+      border-radius: 18px;
+      background: rgba(4, 6, 12, 0.88);
       border: 1px solid rgba(255, 255, 255, 0.12);
       overflow: hidden;
     }
@@ -655,29 +911,32 @@
       padding: 10px 14px;
       border-bottom: 1px solid rgba(255, 255, 255, 0.08);
       font-size: 12px;
-      color: var(--muted);
+      color: var(--text-soft);
     }
     .copy-btn {
       background: rgba(255, 255, 255, 0.08);
-      color: #e2e8f0;
+      color: #f5f5f7;
       border: 1px solid rgba(255, 255, 255, 0.14);
       border-radius: 8px;
       padding: 4px 10px;
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
+      transition: background 0.18s ease;
     }
-    .copy-btn:hover { background: rgba(255, 255, 255, 0.15); }
+    .copy-btn:hover { background: rgba(255, 255, 255, 0.16); }
     pre {
       padding: 16px;
       font-family: var(--mono);
       font-size: 13px;
-      color: #7dd3fc;
+      color: #8fd3ff;
       overflow-x: auto;
       line-height: 1.65;
     }
 
-    /* About & Donate Section */
+    /* ============================================================
+       About, Contact & Donate
+    ============================================================ */
     .donate-grid {
       display: grid;
       grid-template-columns: 1.15fr 0.85fr;
@@ -686,60 +945,55 @@
     }
     .about-card, .qr-card {
       padding: 30px;
-      border-radius: 26px;
-      background: linear-gradient(180deg, rgba(18, 25, 44, 0.82), rgba(10, 14, 26, 0.92));
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+      border-radius: 28px;
+      background: linear-gradient(180deg, rgba(24, 27, 38, 0.82), rgba(11, 13, 20, 0.94));
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      box-shadow: 0 26px 68px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.14);
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       gap: 18px;
     }
     .qr-card {
-      border-color: rgba(244, 63, 94, 0.34);
+      border-color: rgba(255, 55, 95, 0.30);
       background:
-        radial-gradient(420px 240px at 50% 0%, rgba(244, 63, 94, 0.14), transparent 70%),
-        linear-gradient(180deg, rgba(22, 20, 38, 0.86), rgba(10, 13, 24, 0.94));
+        radial-gradient(420px 240px at 50% 0%, rgba(255, 55, 95, 0.13), transparent 70%),
+        linear-gradient(180deg, rgba(24, 20, 32, 0.88), rgba(11, 13, 20, 0.95));
       align-items: center;
       text-align: center;
     }
     .about-specs {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 12px;
+      gap: 11px;
     }
     .spec-tile {
       padding: 14px 16px;
-      border-radius: 14px;
+      border-radius: 15px;
       background: rgba(255, 255, 255, 0.045);
       border: 1px solid rgba(255, 255, 255, 0.09);
     }
-    .spec-tile small { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 3px; }
+    .spec-tile small { display: block; font-size: 11.5px; color: var(--text-soft); margin-bottom: 3px; }
     .spec-tile strong { font-size: 14.5px; color: var(--text); }
-    .contact-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
+    .contact-row { display: flex; flex-wrap: wrap; gap: 10px; }
     .btn-fb {
       color: #fff;
-      background: linear-gradient(135deg, #1877f2, #0c5ec7);
-      box-shadow: 0 8px 24px rgba(24, 119, 242, 0.34);
+      background: linear-gradient(180deg, #1877f2, #0d62d0);
+      box-shadow: 0 8px 24px rgba(24, 119, 242, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.25);
     }
-    .btn-fb:hover { box-shadow: 0 12px 30px rgba(24, 119, 242, 0.50); }
     .qr-frame {
       background: #fff;
       padding: 10px;
       border-radius: 18px;
       box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
-      max-width: 240px;
+      max-width: 230px;
       width: 100%;
     }
     .qr-frame img { width: 100%; display: block; border-radius: 10px; }
     .bank-box {
       width: 100%;
       padding: 14px 16px;
-      border-radius: 14px;
+      border-radius: 15px;
       background: rgba(255, 255, 255, 0.05);
       border: 1px solid rgba(255, 255, 255, 0.10);
       display: flex;
@@ -751,22 +1005,24 @@
       font-family: var(--mono);
       font-size: 16px;
       font-weight: 800;
-      color: #fda4af;
+      color: #ff8aa1;
       letter-spacing: 0.03em;
     }
     .btn-donate {
       color: #fff;
-      background: linear-gradient(135deg, #f43f5e, #e11d48);
-      box-shadow: 0 8px 22px rgba(244, 63, 94, 0.32);
+      background: linear-gradient(180deg, #ff375f, #d91c43);
+      box-shadow: 0 8px 24px rgba(255, 55, 95, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.25);
       width: 100%;
     }
 
     footer {
-      padding: 40px 0 56px;
+      padding: 36px 0 54px;
       border-top: 1px solid rgba(255, 255, 255, 0.08);
-      margin-top: 40px;
-      color: var(--muted);
+      margin-top: 28px;
+      color: var(--text-soft);
       font-size: 13.5px;
+      position: relative;
+      z-index: 2;
     }
     .footer-inner {
       display: flex;
@@ -776,10 +1032,15 @@
       gap: 16px;
     }
     .footer-links { display: flex; flex-wrap: wrap; gap: 20px; }
-    .footer-links a:hover { color: var(--text); }
+    .footer-links a:hover { color: #fff; }
 
-    @media (max-width: 920px) {
+    /* ============================================================
+       Responsive Breakpoints
+    ============================================================ */
+    @media (max-width: 960px) {
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
       .bento { grid-template-columns: repeat(2, 1fr); }
+      .card, .card.span-3 { grid-column: span 1; }
       .compare-grid, .donate-grid { grid-template-columns: 1fr; }
       .nav-links { display: none; }
       .mobile-subnav {
@@ -791,205 +1052,96 @@
         scrollbar-width: none;
         padding: 10px 4px 0;
         margin: 0 auto;
-        width: min(1120px, 100%);
+        width: min(1100px, 100%);
       }
       .mobile-subnav::-webkit-scrollbar { display: none; }
       .mobile-subnav a {
         flex-shrink: 0;
         font-size: 12.5px;
         font-weight: 600;
-        color: #cbd5e1;
+        color: #d1d5db;
         padding: 6px 13px;
         border-radius: 999px;
-        background: rgba(15, 22, 38, 0.76);
+        background: rgba(20, 22, 32, 0.78);
         border: 1px solid rgba(255, 255, 255, 0.12);
         backdrop-filter: blur(12px);
       }
-      .mobile-subnav a:active { background: rgba(56, 189, 248, 0.22); color: #fff; }
     }
 
     @media (max-width: 640px) {
       .container { width: calc(100% - 28px); }
       .nav-wrap { top: 10px; padding: 0 12px; }
-      nav {
-        height: 54px;
-        padding: 0 8px 0 14px;
-        gap: 10px;
-      }
-      .brand { font-size: 15.5px; gap: 8px; }
+      nav { height: 52px; padding: 0 8px 0 14px; gap: 10px; }
+      .brand { font-size: 15px; gap: 8px; }
       .brand img { width: 24px; height: 24px; }
-      .nav-actions { gap: 6px; }
-      .nav-actions .btn { padding: 8px 12px; font-size: 13px; }
+      .nav-actions .btn { padding: 7px 12px; font-size: 12.5px; }
       .gh-label { display: none; }
 
-      .hero { padding: 34px 0 36px; }
-      .eyebrow {
-        font-size: 11px;
-        padding: 5px 12px;
-        margin-bottom: 18px;
-        line-height: 1.4;
-      }
-      .hero h1 {
-        font-size: clamp(28px, 8.2vw, 38px);
-        line-height: 1.12;
-        margin-bottom: 16px;
-      }
-      .hero-sub {
-        font-size: 15px;
-        line-height: 1.58;
-        margin-bottom: 24px;
-      }
-      .hero-cta {
-        flex-direction: column;
-        gap: 10px;
-        margin-bottom: 20px;
-      }
-      .hero-cta .btn-lg {
-        width: 100%;
-        padding: 13px 18px;
-        font-size: 14.5px;
-        white-space: normal;
-        text-align: center;
-      }
-      .hero-meta {
-        gap: 8px 14px;
-        font-size: 12px;
-      }
+      .hero { padding: 34px 0 32px; }
+      .hero-icon-wrap { width: 64px; height: 64px; border-radius: 17px; margin-bottom: 16px; }
+      .eyebrow { font-size: 11px; padding: 5px 12px; margin-bottom: 16px; }
+      .hero h1 { font-size: clamp(29px, 8.2vw, 40px); margin-bottom: 14px; }
+      .hero-sub { font-size: 15px; margin-bottom: 22px; }
+      .hero-cta { flex-direction: column; gap: 10px; }
+      .hero-cta .btn-lg { width: 100%; padding: 13px 18px; font-size: 14.5px; }
+      .hero-meta { font-size: 12px; gap: 8px 14px; }
 
-      /* Playground mobile polish */
-      .playground {
-        margin-top: 30px;
-        padding: 16px 14px 18px;
-        border-radius: 22px;
-      }
-      .playground-bar {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 12px;
-        margin-bottom: 16px;
-        padding-bottom: 14px;
-      }
-      .playground-title {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 4px;
-        font-size: 13.5px;
-      }
-      .playground-title small { font-size: 12px; line-height: 1.4; }
-      .playground-controls {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 10px;
-      }
-      .theme-pills {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        border-radius: 14px;
-        padding: 4px;
-        gap: 4px;
-      }
-      .theme-pill {
-        padding: 7px 8px;
-        font-size: 12px;
-        border-radius: 10px;
-      }
-      .size-control {
-        width: 100%;
-        justify-content: space-between;
-        padding: 8px 14px;
-        border-radius: 14px;
-      }
-      .size-control input[type="range"] { flex: 1; width: auto; max-width: 160px; }
-      .dock-stage {
-        height: 86px;
-        border-radius: 14px;
-      }
-      /* On narrow mobile screens, showcase the full True Mac bar edge-to-edge without crowding */
+      .playground { margin-top: 28px; padding: 16px 14px 18px; border-radius: 22px; }
+      .playground-bar { flex-direction: column; align-items: stretch; gap: 10px; margin-bottom: 14px; padding-bottom: 12px; }
+      .playground-controls { flex-direction: column; align-items: stretch; gap: 8px; }
+      .pill-group { display: flex; flex-wrap: wrap; justify-content: center; border-radius: 14px; }
+      .size-control { width: 100%; justify-content: space-between; border-radius: 14px; }
       .mac-dock { display: none; }
 
-      /* Sections & Typography */
+      .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+      .stat-pill { padding: 14px 12px; border-radius: 16px; }
+
       section { padding: 48px 0; }
       .section-head { margin-bottom: 26px; }
-      .section-kicker { font-size: 11px; margin-bottom: 8px; }
-      .section-head h2 { font-size: clamp(24px, 7vw, 32px); margin-bottom: 10px; }
+      .section-head h2 { font-size: clamp(24px, 7vw, 32px); }
       .section-head p { font-size: 14.5px; }
 
-      /* Video mobile polish */
-      .video-frame { border-radius: 18px; }
-      .video-topbar { height: 34px; padding: 0 12px; font-size: 11.5px; gap: 8px; }
-      .video-title-full { display: none; }
-      .video-title-short { display: inline !important; }
-      .play-circle { width: 58px; height: 58px; }
-      .play-circle svg { width: 22px; height: 22px; }
-      .play-overlay { gap: 8px; }
-      .play-overlay span { font-size: 12px; padding: 5px 12px; }
-
-      /* Before / After & Tip Banner */
       .visual-card { border-radius: 18px; margin-bottom: 16px; }
       .visual-zoom-hint { display: block; }
       .compare-card { padding: 18px; border-radius: 18px; }
-      .compare-card h3 { font-size: 17px; }
-      .compare-card ul { font-size: 13.5px; }
-      .tip-banner { padding: 15px 16px; font-size: 13.5px; gap: 10px; border-radius: 16px; }
-      .tip-banner code {
-        display: block;
-        width: 100%;
-        font-size: 11.5px;
-        line-height: 1.5;
-        overflow-wrap: anywhere;
-        padding: 8px 10px;
-      }
+      .tip-banner { padding: 14px 16px; font-size: 13px; border-radius: 16px; }
+      .tip-banner code { display: block; width: 100%; font-size: 11.5px; overflow-wrap: anywhere; }
 
-      /* Bento Features */
-      .bento { grid-template-columns: 1fr; gap: 14px; }
-      .card { padding: 20px; border-radius: 18px; gap: 10px; }
-      .card h3 { font-size: 16.5px; }
-      .card p { font-size: 13.8px; }
+      .bento { grid-template-columns: 1fr; gap: 12px; }
+      .card { padding: 20px; border-radius: 18px; }
 
-      /* Download Box */
       .download-box { padding: 28px 18px; border-radius: 22px; }
-      .download-box h2 { font-size: 24px; }
-      .download-box p { font-size: 14.5px; margin-bottom: 20px; }
-      .code-head { font-size: 11px; gap: 8px; }
-      pre { padding: 12px; font-size: 11.5px; }
-
-      /* About & Donate */
-      .about-card, .qr-card { padding: 20px; border-radius: 20px; gap: 14px; }
-      .about-specs { grid-template-columns: repeat(2, 1fr); gap: 9px; }
-      .spec-tile { padding: 11px 12px; }
-      .spec-tile small { font-size: 10.5px; }
-      .spec-tile strong { font-size: 13px; }
+      .about-card, .qr-card { padding: 20px; border-radius: 20px; }
       .contact-row { flex-direction: column; }
-      .contact-row .btn { width: 100%; white-space: normal; text-align: center; padding: 12px 16px; }
-      .qr-frame { max-width: 210px; padding: 8px; }
-      .bank-box { padding: 12px; font-size: 13px; }
-      .bank-stk { font-size: 15px; }
+      .contact-row .btn { width: 100%; }
 
-      /* Footer */
-      footer { padding: 28px 0 40px; text-align: center; font-size: 12.5px; }
+      footer { padding: 26px 0 38px; text-align: center; font-size: 12.5px; }
       .footer-inner { flex-direction: column; justify-content: center; gap: 12px; }
       .footer-links { justify-content: center; gap: 12px 16px; }
     }
   </style>
 </head>
 <body>
-  <!-- Sticky Liquid Glass Navbar -->
+  <!-- Smooth Apple Cursor Aura & Precision Ring -->
+  <div class="cursor-aura" id="cursorAura" aria-hidden="true"></div>
+  <div class="cursor-ring" id="cursorRing" aria-hidden="true"></div>
+
+  <!-- Floating Apple Liquid Glass Navbar -->
   <div class="nav-wrap">
     <nav>
       <a href="#" class="brand">
-        <img src="assets/app-icon.png" alt="True Mac Logo" style="border-radius:8px;" />
+        <img src="assets/app-icon.png" alt="True Mac Logo" />
         <span>True Mac</span>
       </a>
       <div class="nav-links">
-        <a href="#why">Vì sao True Mac?</a>
-        <a href="#video">Video</a>
-        <a href="#features">Tính năng</a>
+        <a href="#why">Triết lý thiết kế</a>
+        <a href="#features">Hệ sinh thái tính năng</a>
         <a href="#download">Tải xuống</a>
         <a href="#donate">Thông tin &amp; Donate</a>
       </div>
       <div class="nav-actions">
         <a class="btn btn-glass" href="https://github.com/motminhemchaphet/TrueMac" target="_blank" rel="noopener" aria-label="GitHub Repository">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a10.96 10.96 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.07.78 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a10.96 10.96 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.07.78 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
           <span class="gh-label">GitHub</span>
         </a>
         <a class="btn btn-primary" href="https://github.com/motminhemchaphet/TrueMac/releases/download/v1.0.0/TrueMac-v1.0.0-macOS.zip">
@@ -998,10 +1150,9 @@
       </div>
     </nav>
     <div class="mobile-subnav" aria-label="Điều hướng nhanh">
-      <a href="#demo">Thử Dock Bar</a>
-      <a href="#video">Video 1080p</a>
+      <a href="#demo">Thử Dual Dock</a>
       <a href="#why">Vì sao?</a>
-      <a href="#features">6 Tính năng</a>
+      <a href="#features">12 Tính năng Pro</a>
       <a href="#download">Tải xuống</a>
       <a href="#donate">❤️ Donate</a>
     </div>
@@ -1010,85 +1161,98 @@
   <!-- Hero Section -->
   <header class="hero">
     <div class="container">
-      <div class="eyebrow">
-        <span class="dot"></span>
-        macOS 14+ • Apple Silicon &amp; Intel • Miễn phí &amp; Mã nguồn mở (MIT)
-      </div>
-      <h1>
-        Ẩn Menu Bar thừa thãi.<br />
-        <span class="gradient-text">Tận dụng khoảng trống cạnh Dock.</span>
-      </h1>
-      <p class="hero-sub">
-        Thanh Menu Bar trên macOS chiếm trọn dải chiều dọc quý giá nhưng ít khi hữu ích, trong khi hai bên thanh Dock lại bỏ trống hoàn toàn.
-        <strong>True Mac</strong> đặt toàn bộ thông số phần cứng, quản lý màn hình HiDPI, quạt AppleSMC và bộ gõ Tiếng Việt Simple Telex vào đúng vùng trống cạnh Dock.
-      </p>
-      <div class="hero-cta">
-        <a class="btn btn-primary btn-lg" href="https://github.com/motminhemchaphet/TrueMac/releases/download/v1.0.0/TrueMac-v1.0.0-macOS.zip">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          Tải True Mac v1.0.0 (.zip • 3.2 MB)
-        </a>
-        <a class="btn btn-glass btn-lg" href="https://github.com/motminhemchaphet/TrueMac/releases" target="_blank" rel="noopener">
-          Xem tất cả bản phát hành trên GitHub →
-        </a>
-      </div>
-      <div class="hero-meta">
-        <span>⚡ Thuần Swift 6 &amp; SwiftUI</span>
-        <span>🔒 100% Offline, không thu thập dữ liệu</span>
-        <span>✨ Tự động scale 1:1 theo thanh Dock macOS</span>
+      <div class="hero-icon-wrap reveal">
+        <img src="assets/app-icon.png" alt="True Mac App Icon" />
       </div>
 
-      <!-- Interactive Liquid Glass Dock Bar Demo -->
-      <div class="playground" id="demo">
+      <div class="eyebrow reveal">
+        <span class="dot"></span>
+        macOS 14+ • Apple Silicon &amp; Intel • Thuần Swift 6 • Miễn phí (MIT)
+      </div>
+
+      <h1 class="reveal">
+        Ẩn Menu Bar thừa thãi.<br />
+        <span class="apple-shine-text">Không gian Pro ngay cạnh Dock.</span>
+      </h1>
+
+      <p class="hero-sub reveal">
+        Giành lại dải không gian quý giá trên đỉnh màn hình bằng cách ẩn thanh Menu Bar, và biến vùng trống hai bên Dock thành
+        <strong>Dual Liquid Glass HUD</strong> chuẩn Apple — hội tụ trọn vẹn giám sát phần cứng, màn hình HiDPI &amp; BlackOut, điều khiển quạt, ngăn chứa ảnh tạm, bộ gõ Tiếng Việt và QR Remote.
+      </p>
+
+      <div class="hero-cta reveal">
+        <a class="btn btn-primary btn-lg" href="https://github.com/motminhemchaphet/TrueMac/releases/download/v1.0.0/TrueMac-v1.0.0-macOS.zip">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Tải True Mac v1.0.0 (.zip • 3.7 MB)
+        </a>
+        <a class="btn btn-glass btn-lg" href="#features">
+          Khám phá tất cả tính năng ↓
+        </a>
+      </div>
+
+      <div class="hero-meta reveal">
+        <span>✨ Chia đôi 2 Dock &amp; tự động Dọc/Ngang</span>
+        <span>🛡️ 100% Offline, không thu thập dữ liệu</span>
+        <span>🪄 Fade Out thông minh khi Dock mở rộng</span>
+      </div>
+
+      <!-- Interactive Dual Liquid Glass Dock Simulator -->
+      <div class="playground glass-fx reveal" id="demo">
         <div class="playground-bar">
           <div class="playground-title">
-            ✨ Trải nghiệm trực tiếp Liquid Glass Dock Bar
-            <small>— Kéo thanh cỡ Dock để xem True Mac tự scale 1:1, đổi giao diện hoặc bấm nút VI/EN</small>
+            ✦ Trải nghiệm trực tiếp Dual Liquid Glass Dock
+            <small>— Rê chuột lên các thẻ, đổi chiều Ngang/Dọc, đổi chỗ Trái ↔ Phải hoặc kéo cỡ Dock 1:1</small>
           </div>
           <div class="playground-controls">
-            <div class="theme-pills" role="group" aria-label="Chọn giao diện">
-              <button class="theme-pill active" data-theme="theme-glass">Liquid Glass</button>
-              <button class="theme-pill" data-theme="theme-obsidian">Obsidian</button>
-              <button class="theme-pill" data-theme="theme-light">Frosted Light</button>
-              <button class="theme-pill" data-theme="theme-neon">Neon</button>
+            <div class="pill-group" role="group" aria-label="Chọn giao diện">
+              <button class="pill-btn active" data-theme="theme-glass">Liquid Glass</button>
+              <button class="pill-btn" data-theme="theme-obsidian">Obsidian</button>
+              <button class="pill-btn" data-theme="theme-light">Light</button>
+              <button class="pill-btn" data-theme="theme-neon">Neon</button>
+            </div>
+            <div class="pill-group" role="group" aria-label="Chế độ hiển thị">
+              <button class="pill-btn active" id="oriHorizBtn">Ngang</button>
+              <button class="pill-btn" id="oriVertBtn">Dọc 1 cột</button>
+              <button class="pill-btn" id="swapDemoBtn" title="Đổi chỗ 2 Dock Trái ↔ Phải">⇄ Đổi bên</button>
             </div>
             <label class="size-control">
-              Cỡ Dock macOS
-              <input id="dockScaleSlider" type="range" min="0.72" max="1.25" step="0.02" value="1.00" />
+              Cỡ Dock
+              <input id="dockScaleSlider" type="range" min="0.72" max="1.20" step="0.02" value="1.00" />
               <strong id="dockScaleVal">100%</strong>
             </label>
           </div>
         </div>
 
-        <div class="dock-stage">
+        <div class="dock-stage" id="dockStage">
           <div class="dock-scaler" id="dockScaler">
-            <!-- True Mac Interactive Liquid Glass Bar -->
-            <div class="tm-bar theme-glass" id="tmBar">
-              <div class="tm-metric" title="Click để xem Top 20 tiến trình CPU">
+            <!-- Primary Dock (Hardware + Display) -->
+            <div class="tm-bar theme-glass" id="tmBarLeft">
+              <div class="tm-metric" title="Click xem Top 20 tiến trình CPU">
                 <svg class="tm-ring" viewBox="0 0 24 24">
                   <circle class="trk" cx="12" cy="12" r="9" />
-                  <circle id="ringCpu" cx="12" cy="12" r="9" stroke="#22d3ee" stroke-dasharray="56.55" stroke-dashoffset="44" />
+                  <circle id="ringCpu" cx="12" cy="12" r="9" stroke="#5ac8fa" stroke-dasharray="56.55" stroke-dashoffset="44" />
                 </svg>
                 <div class="tm-col">
                   <span class="tm-sub">CPU</span>
-                  <span class="tm-val" id="valCpu">22%</span>
+                  <span class="tm-val" id="valCpu">21%</span>
                 </div>
               </div>
 
-              <div class="tm-metric" title="Click để xem Top 20 tiến trình GPU">
+              <div class="tm-metric" title="Click xem Top 20 tiến trình GPU">
                 <svg class="tm-ring" viewBox="0 0 24 24">
                   <circle class="trk" cx="12" cy="12" r="9" />
-                  <circle id="ringGpu" cx="12" cy="12" r="9" stroke="#c084fc" stroke-dasharray="56.55" stroke-dashoffset="48" />
+                  <circle id="ringGpu" cx="12" cy="12" r="9" stroke="#bf5af2" stroke-dasharray="56.55" stroke-dashoffset="48" />
                 </svg>
                 <div class="tm-col">
                   <span class="tm-sub">GPU</span>
-                  <span class="tm-val" id="valGpu">14%</span>
+                  <span class="tm-val" id="valGpu">15%</span>
                 </div>
               </div>
 
-              <div class="tm-metric" title="Click để xem Top 20 tiến trình RAM">
+              <div class="tm-metric" title="Click xem Top 20 tiến trình RAM">
                 <svg class="tm-ring" viewBox="0 0 24 24">
                   <circle class="trk" cx="12" cy="12" r="9" />
-                  <circle id="ringRam" cx="12" cy="12" r="9" stroke="#34d399" stroke-dasharray="56.55" stroke-dashoffset="26" />
+                  <circle id="ringRam" cx="12" cy="12" r="9" stroke="#30d158" stroke-dasharray="56.55" stroke-dashoffset="26" />
                 </svg>
                 <div class="tm-col">
                   <span class="tm-sub">RAM</span>
@@ -1098,43 +1262,53 @@
 
               <div class="tm-col" style="padding: 0 2px;">
                 <span class="tm-sub">SSD</span>
-                <span class="tm-val" style="color: #fbbf24;">320G</span>
+                <span class="tm-val" style="color: #ffd60a;">165G</span>
               </div>
 
               <div class="tm-div"></div>
 
-              <div class="tm-col" style="gap: 2px;">
+              <div class="tm-col" style="gap: 1px;">
                 <div class="tm-disp-top">
-                  <span>2560×1080</span>
+                  <span>1080p</span>
                   <span class="tm-hidpi">HiDPI</span>
                   <span>120Hz</span>
                 </div>
-                <span class="tm-sub">RGB 10-bit • Display P3</span>
+                <span class="tm-sub">RGB 10-bit</span>
               </div>
+            </div>
 
-              <div class="tm-div"></div>
+            <!-- macOS Native Dock in Center -->
+            <div class="mac-dock" id="macDockCenter" aria-label="Thanh Dock macOS minh họa">
+              <div class="mac-icon" style="background: linear-gradient(135deg,#38bdf8,#2563eb);">F</div>
+              <div class="mac-icon" style="background: linear-gradient(135deg,#22d3ee,#0284c7);">S</div>
+              <div class="mac-icon" style="background: linear-gradient(135deg,#4ade80,#16a34a);">M</div>
+              <div class="mac-icon" style="background: linear-gradient(135deg,#5e5ce6,#3b82f6);">&lt;/&gt;</div>
+              <div class="mac-icon" style="background: linear-gradient(135deg,#334155,#0f172a);">&gt;_</div>
+              <div class="mac-icon" style="background: linear-gradient(135deg,#94a3b8,#475569);">⚙</div>
+            </div>
+
+            <!-- Secondary Dock (Fan, VI/EN, Drop Shelf, Terminal, QR Remote, Clock) -->
+            <div class="tm-bar theme-glass" id="tmBarRight">
+              <div class="tm-col" style="padding: 0 2px;">
+                <span class="tm-sub">42°C</span>
+                <span class="tm-val" style="color: #5ac8fa;">2.1k</span>
+              </div>
 
               <button class="tm-ime-btn" id="imeToggle" title="Click để chuyển nhanh VI ↔ EN">
                 <span class="tm-ime-pill" id="imePill">VI</span>
                 <span class="tm-sub" id="imeSub">Telex</span>
               </button>
 
+              <span class="tm-badge-icon" title="Ngăn chứa tạm (Drop Shelf &amp; Ảnh thu nhỏ)">📥</span>
+              <span class="tm-badge-icon" title="Terminal Command Hub (63+ lệnh)">&gt;_</span>
+              <span class="tm-badge-icon" title="QR Remote &amp; LAN File Share">📱</span>
+
               <div class="tm-div"></div>
 
               <div class="tm-clock">
                 <strong id="liveTime">09:41</strong>
-                <span class="tm-sub" id="liveDate">T5, 17/12</span>
+                <span class="tm-sub" id="liveDate">18/12</span>
               </div>
-            </div>
-
-            <!-- macOS Native Dock beside True Mac -->
-            <div class="mac-dock" aria-label="Thanh Dock macOS minh họa">
-              <div class="mac-icon" style="background: linear-gradient(135deg,#38bdf8,#2563eb);">F</div>
-              <div class="mac-icon" style="background: linear-gradient(135deg,#22d3ee,#0284c7);">S</div>
-              <div class="mac-icon" style="background: linear-gradient(135deg,#4ade80,#16a34a);">M</div>
-              <div class="mac-icon" style="background: linear-gradient(135deg,#3b82f6,#1d4ed8);">&lt;/&gt;</div>
-              <div class="mac-icon" style="background: linear-gradient(135deg,#334155,#0f172a);">&gt;_</div>
-              <div class="mac-icon" style="background: linear-gradient(135deg,#94a3b8,#475569);">⚙</div>
             </div>
           </div>
         </div>
@@ -1142,178 +1316,275 @@
     </div>
   </header>
 
-  <!-- Promo Video Section -->
-  <section id="video">
+  <!-- Quick Highlights Strip -->
+  <div class="highlights-strip">
     <div class="container">
-      <div class="section-head">
-        <div class="section-kicker">Video giới thiệu chính thức</div>
-        <h2>Xem True Mac hoạt động trong 28 giây</h2>
-        <p>Từ giải phóng không gian thanh Menu Bar, đồng bộ kích thước 1:1 với Dock cho tới Top 20 tiến trình, đổi độ phân giải HiDPI, Auto Fan Curve và bộ gõ Tiếng Việt Simple Telex.</p>
-      </div>
-
-      <div class="video-frame">
-        <div class="video-topbar">
-          <div class="traffic-lights">
-            <span style="background:#ff5f56"></span>
-            <span style="background:#ffbd2e"></span>
-            <span style="background:#27c93f"></span>
-          </div>
-          <span class="video-title-full">True Mac — Official Launch Trailer (1080p • 60fps)</span>
-          <span class="video-title-short" style="display:none;">True Mac • 1080p60</span>
+      <div class="stats-grid reveal">
+        <div class="stat-pill glass-fx">
+          <strong>12+</strong>
+          <span>Công cụ Pro tích hợp trong 1 app</span>
         </div>
-        <div class="video-player-wrap">
-          <video id="promoVideo" poster="assets/video-poster.jpg" preload="metadata" playsinline controls controlsList="nodownload">
-            <source src="assets/true-mac-promo.mp4" type="video/mp4" />
-            Trình duyệt của bạn không hỗ trợ phát video HTML5.
-          </video>
-          <div class="play-overlay" id="playOverlay">
-            <div class="play-circle">
-              <svg width="32" height="32" viewBox="0 0 24 24" fill="#ffffff" style="margin-left:4px;"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-            </div>
-            <span>Phát video giới thiệu (Full HD 60fps • Có âm thanh)</span>
-          </div>
+        <div class="stat-pill glass-fx">
+          <strong>63+</strong>
+          <span>Lệnh macOS Terminal dựng sẵn</span>
+        </div>
+        <div class="stat-pill glass-fx">
+          <strong>1:1</strong>
+          <span>Scale đồng bộ &amp; Fade theo Dock macOS</span>
+        </div>
+        <div class="stat-pill glass-fx">
+          <strong>100%</strong>
+          <span>Swift 6 gốc • Miễn phí • Offline</span>
         </div>
       </div>
     </div>
-  </section>
+  </div>
 
-  <!-- Why True Mac / Before vs After Section -->
+  <!-- Design Philosophy / Before vs After -->
   <section id="why">
     <div class="container">
-      <div class="section-head">
-        <div class="section-kicker">Triết lý thiết kế</div>
-        <h2>Đừng lãng phí màn hình cho thanh Menu Bar</h2>
-        <p>Thanh Menu Bar chiếm trọn chiều ngang phía trên nhưng hiếm khi hiển thị thông tin hữu ích, trong khi hai bên thanh Dock macOS lại quá trống trải. Hãy ẩn Menu Bar đi và để True Mac lấp đầy khoảng trống cạnh Dock một cách tinh tế.</p>
+      <div class="section-head reveal">
+        <div class="section-kicker">Triết lý thiết kế Apple-First</div>
+        <h2>Trả lại không gian. Giữ lại toàn bộ sức mạnh.</h2>
+        <p>Thanh Menu Bar trên macOS luôn chiếm trọn mép trên màn hình dù phần lớn diện tích bị bỏ không, trong khi hai bên thanh Dock lại thừa rất nhiều chỗ. True Mac lấp đầy khoảng trống ấy một cách tinh tế.</p>
       </div>
 
-      <div class="visual-card">
+      <div class="visual-card glass-fx reveal">
         <a href="assets/true-mac-overview.jpg" target="_blank" rel="noopener">
           <img src="assets/true-mac-overview.jpg" alt="So sánh màn hình macOS trước và sau khi ẩn Menu Bar và dùng True Mac" loading="lazy" />
         </a>
-        <div class="visual-zoom-hint">🔍 Nhấn vào hình để phóng to xem chi tiết ảnh 4K</div>
+        <div class="visual-zoom-hint">🔍 Nhấn vào hình để phóng to xem ảnh 4K chi tiết</div>
       </div>
 
-      <div class="compare-grid">
-        <div class="compare-card before">
+      <div class="compare-grid reveal">
+        <div class="compare-card before glass-fx">
           <span class="badge red">Trước • macOS mặc định</span>
-          <h3>Chiếm chỗ ở trên, trống rỗng ở dưới</h3>
+          <h3>Lãng phí diện tích, công cụ rời rạc</h3>
           <ul>
-            <li>• Thanh <strong>Menu Bar luôn chiếm một dải chiều dọc</strong> toàn màn hình dù 80% diện tích chỉ là khoảng trống hoặc menu ít bấm.</li>
-            <li>• Hai bên <strong>Trái và Phải của thanh Dock macOS</strong> luôn bỏ trống lãng phí trên mọi màn hình rộng &amp; Ultrawide.</li>
-            <li>• Phải cài 4–5 app rời rạc (giám sát máy, đổi màn hình, chỉnh quạt, bộ gõ Tiếng Việt, thu nhỏ Dock).</li>
+            <li>• <strong>Menu Bar chiếm dụng dải trên cùng</strong> thu hẹp chiều cao cửa sổ làm việc và xem nội dung.</li>
+            <li>• <strong>Hai bên thanh Dock trống trải</strong> hoàn toàn trên cả MacBook lẫn màn hình rời 2K/4K/Ultrawide.</li>
+            <li>• Phải cài 5–7 app khác nhau cho giám sát máy, đổi HiDPI, quạt, bộ gõ Tiếng Việt, ngăn kéo file, dọn app và remote.</li>
           </ul>
         </div>
-        <div class="compare-card after">
+        <div class="compare-card after glass-fx">
           <span class="badge green">Sau • Auto-Hide Menu Bar + True Mac</span>
-          <h3>Không gian làm việc tối đa, thông tin ngay tầm mắt</h3>
+          <h3>Thoáng đãng tối đa, thông tin ngay tầm mắt</h3>
           <ul>
-            <li>• Bật <strong>Auto-Hide Menu Bar</strong> giúp cửa sổ làm việc cao hơn, thoáng mắt hơn mà vẫn rê chuột lên mép trên khi cần.</li>
-            <li>• <strong>True Mac chỉ nằm gọn tại vùng trống cạnh Dock</strong>, tự động scale 1:1 khi bạn phóng to hoặc thu nhỏ Dock macOS.</li>
-            <li>• Gói trọn <strong>6 tiện ích thiết thực nhất</strong> trong 1 ứng dụng thuần Swift siêu nhẹ chỉ 943 KB.</li>
+            <li>• Bật <strong>Auto-Hide Menu Bar</strong> giúp ứng dụng tràn viền, mở rộng không gian hiển thị thực tế.</li>
+            <li>• <strong>2 thanh Liquid Glass của True Mac</strong> chia đều hai bên (hoặc trên/dưới khi Dock dọc), tự Fade Out mượt mà nếu Dock mở rộng chạm tới.</li>
+            <li>• Gom gọn <strong>hơn 12 công cụ thiết thực nhất</strong> vào một ứng dụng Swift thuần nhẹ nhàng, phản hồi tức thì.</li>
           </ul>
         </div>
       </div>
 
-      <div class="tip-banner">
+      <div class="tip-banner glass-fx reveal">
         <div>
-          <strong>Mẹo thiết lập tối ưu (1 bước duy nhất):</strong> Bật tự động ẩn thanh Menu Bar trên macOS để đạt diện tích hiển thị tối đa.
+          <strong>Mẹo thiết lập chuẩn (10 giây):</strong> Bật tự động ẩn thanh Menu Bar trên macOS để đạt diện tích hiển thị rộng nhất.
         </div>
         <code>System Settings → Control Center → Automatically hide and show the menu bar → Always</code>
       </div>
     </div>
   </section>
 
-  <!-- 6 Core Features Bento Grid -->
+  <!-- Complete Features Bento Grid -->
   <section id="features">
     <div class="container">
-      <div class="section-head">
-        <div class="section-kicker">Tất cả trong một ứng dụng siêu nhẹ</div>
-        <h2>6 tiện ích thiết thực cho người dùng Mac mỗi ngày</h2>
-        <p>Viết hoàn toàn bằng Swift 6, AppKit &amp; IOKit gốc — tối ưu hiệu năng cho Apple Silicon M1/M2/M3/M4 và Intel.</p>
+      <div class="section-head reveal">
+        <div class="section-kicker">Tất cả trong một ứng dụng duy nhất</div>
+        <h2>Toàn bộ tính năng khiến chiếc Mac của bạn đáng giá hơn mỗi ngày</h2>
+        <p>Thiết kế riêng cho macOS 14+ với AppKit, CoreGraphics, IOKit &amp; AppleSMC — vừa mượt như tính năng gốc của Apple, vừa giải quyết đúng những điểm bất tiện hàng ngày.</p>
       </div>
 
       <div class="bento">
-        <article class="card">
-          <div class="card-icon">🪟</div>
-          <h3>Liquid Glass Dock Bar &amp; Ngăn chứa tạm (Dropover)</h3>
-          <p>4 giao diện kính mờ tự scale 1:1 theo Dock, tự ẩn khi Full-Screen. Kéo file từ Finder và <strong>lắc nhẹ chuột hoặc chạm cạnh màn hình</strong> để <strong>Ngăn chứa tạm</strong> tự bật lên cho bạn gom file rồi tự thu gọn; kéo cả ngăn sang Chrome, Zalo, Mail để chia sẻ, copy, di chuyển hoặc xóa.</p>
+        <!-- 1. Dual Dock Split & Auto Orientation / Fade -->
+        <article class="card span-3 glass-fx reveal">
+          <div class="card-top">
+            <div class="card-icon">🪟</div>
+            <span class="card-kicker">Dual Liquid Glass Dock</span>
+          </div>
+          <h3>Chia đôi 2 Dock, Tự xoay Dọc/Ngang &amp; Fade Out mượt mà</h3>
+          <p>Hai thanh kính mờ thông minh nằm gọn hai bên thanh Dock macOS với <strong>4 giao diện Glass</strong> tùy chọn. Tùy biến từng biểu tượng thuộc bên Trái, Phải hay Ẩn và <strong>⇄ đổi chỗ hai bên</strong> chỉ bằng 1 chạm.</p>
+          <ul class="card-points">
+            <li>Tự động cập nhật <strong>dạng 1 cột dọc</strong> gọn đẹp khi bạn đặt Dock macOS ở cạnh Trái hoặc Phải, giữ nguyên hướng dọc cả khi kéo di chuyển.</li>
+            <li>Không che mất icon: tự động <strong>Fade Out mờ dần</strong> khi Dock macOS phóng to chạm tới và <strong>Fade In</strong> trở lại ngay khi thu gọn.</li>
+            <li>Hỗ trợ <strong>Scale 1:1</strong> theo cỡ Dock macOS, tự ẩn khi vào app Full-Screen và tùy chọn <strong>Giữ cố định vị trí</strong> chống kéo lệch.</li>
+          </ul>
           <div class="tags">
-            <span class="tag">Drop Shelf</span>
-            <span class="tag">Auto-Scale 1:1</span>
-            <span class="tag">Full-Screen Auto-Hide</span>
+            <span class="tag">Dual Dock Split</span>
+            <span class="tag">Vertical 1-Column</span>
+            <span class="tag">Smart Fade Out</span>
+            <span class="tag">Position Lock</span>
           </div>
         </article>
 
-        <article class="card c-purple">
-          <div class="card-icon">📊</div>
-          <h3>CPU/GPU/RAM, SSD Cleaner, Gỡ App &amp; Terminal</h3>
-          <p>Đo chuẩn % CPU/GPU/RAM + Top 20 tiến trình. Click <strong>SSD</strong> để dọn rác, tìm file lớn/trùng lặp (SHA-256), <strong>gỡ app sạch sâu (như AppCleaner)</strong> và đo tốc độ NVMe/SSD (F_NOCACHE + 4K IOPS). Kèm <strong>Terminal Command List</strong> &amp; tự cập nhật GitHub.</p>
+        <!-- 2. Drop Shelf with Image Thumbnail & Preview -->
+        <article class="card span-3 c-blue glass-fx reveal">
+          <div class="card-top">
+            <div class="card-icon">📥</div>
+            <span class="card-kicker">Drop Shelf • Dropover-Style</span>
+          </div>
+          <h3>Ngăn chứa tạm thông minh — Hiển thị &amp; Xem ảnh thu nhỏ</h3>
+          <p>Gom file, thư mục hoặc hình ảnh từ nhiều nơi vào chung một chỗ. Khi đang kéo file từ Finder, chỉ cần <strong>lắc nhẹ chuột hoặc chạm cạnh màn hình</strong> là ngăn chứa tự bật ra đón bạn thả file, rồi tự thu gọn lại.</p>
+          <ul class="card-points">
+            <li><strong>Ảnh thu nhỏ (Thumbnail) sắc nét:</strong> file hình tự động hiện ảnh xem trước kèm kích thước pixel (W×H) và dung lượng ngay trong danh sách.</li>
+            <li><strong>Xem ảnh cỡ lớn tích hợp:</strong> bấm nút con mắt hoặc double-click để xem chi tiết, duyệt ảnh trước/sau, copy ảnh trực tiếp hay mở Preview.</li>
+            <li><strong>Thao tác 1 chạm:</strong> kéo cả ngăn vào Zalo, Chrome, Mail, AirDrop; hỗ trợ Copy (⌘V), Chép tới, Di chuyển hoặc đưa vào Thùng rác.</li>
+          </ul>
           <div class="tags">
-            <span class="tag">App Uninstaller</span>
-            <span class="tag">SSD Speed &amp; Cleaner</span>
-            <span class="tag">Terminal &amp; Auto-Update</span>
+            <span class="tag">Image Thumbnails</span>
+            <span class="tag">Built-in Lightbox</span>
+            <span class="tag">Auto-Reveal Drag</span>
           </div>
         </article>
 
-        <article class="card c-blue">
-          <div class="card-icon">🖥️</div>
-          <h3>Display Inspector, Flexible HiDPI &amp; True BlackOut</h3>
-          <p>Hiển thị trực tiếp độ phân giải, tần số quét (Hz), RGB / YCbCr, bit màu và ICC Profile. Tích hợp thanh kéo <strong>Flexible HiDPI</strong> nét chuẩn Retina trên màn 2K/4K, cùng <strong>True BlackOut</strong> (1 click / phím tắt ⌃⌥⌘B) ngắt tín hiệu màn hình phụ thật sự.</p>
+        <!-- 3. Real-Time Hardware Telemetry + Top 20 Processes -->
+        <article class="card c-mint glass-fx reveal">
+          <div class="card-top">
+            <div class="card-icon">📊</div>
+            <span class="card-kicker">Telemetry</span>
+          </div>
+          <h3>%CPU, %GPU tổng nhân, RAM &amp; Top 20 tiến trình</h3>
+          <p>Đo chính xác phần trăm <strong>tổng tất cả các nhân</strong> CPU &amp; GPU thay vì số ảo một nhân, kèm dung lượng RAM và SSD còn trống với số cố định không giật UI.</p>
+          <p>Bấm trực tiếp vào bất kỳ chỉ số <strong>CPU / GPU / RAM</strong> nào để soi ngay <strong>Top 20 tiến trình</strong> đang ngốn nhiều tài nguyên nhất.</p>
+          <div class="tags">
+            <span class="tag">All-Core %</span>
+            <span class="tag">Top 20 Processes</span>
+          </div>
+        </article>
+
+        <!-- 4. Display Inspector, Flexible HiDPI & BlackOut -->
+        <article class="card c-indigo glass-fx reveal">
+          <div class="card-top">
+            <div class="card-icon">🖥️</div>
+            <span class="card-kicker">Display Pro</span>
+          </div>
+          <h3>Flexible HiDPI, Tần số quét &amp; True BlackOut</h3>
+          <p>Hiển thị đầy đủ độ phân giải, <strong>HiDPI</strong>, tần số quét (Hz), hệ màu (<strong>RGB / YCbCr</strong>), bit màu &amp; Color Profile ngay trên thanh Dock.</p>
+          <p>Tích hợp thanh kéo <strong>Flexible HiDPI</strong> nét như Retina cho màn 2K/4K và <strong>True BlackOut</strong> (1 click / <code>⌃⌥⌘B</code>) ngắt tín hiệu màn hình phụ thật sự.</p>
           <div class="tags">
             <span class="tag">Flexible HiDPI</span>
-            <span class="tag">True BlackOut</span>
-            <span class="tag">RGB / YCbCr / ICC</span>
+            <span class="tag">BlackOut</span>
+            <span class="tag">120Hz / 10-bit</span>
           </div>
         </article>
 
-        <article class="card c-amber">
-          <div class="card-icon">🌀</div>
-          <h3>Điều khiển Quạt tự động (Auto Fan Curve)</h3>
-          <p>Đọc cảm biến nhiệt độ CPU/GPU và tốc độ quạt RPM trực tiếp từ AppleSMC. Tự chọn mốc nhiệt độ bắt đầu tăng tốc, nhiệt độ đạt 100%, nguồn cảm biến CPU/GPU/Max kèm cài đặt 1 chạm helper ghi tốc độ quạt.</p>
+        <!-- 5. AppleSMC Thermal & Auto Fan Curve -->
+        <article class="card c-amber glass-fx reveal">
+          <div class="card-top">
+            <div class="card-icon">🌀</div>
+            <span class="card-kicker">AppleSMC</span>
+          </div>
+          <h3>Kiểm soát Nhiệt độ &amp; Điều khiển Quạt tự động</h3>
+          <p>Đọc trực tiếp cảm biến CPU/GPU và tốc độ quạt RPM từ <strong>AppleSMC</strong>. Cho phép thiết lập mốc nhiệt độ quạt bắt đầu tăng tốc và mốc đạt tối đa.</p>
+          <p>Hỗ trợ chế độ <strong>macOS Auto</strong>, <strong>Auto Curve</strong> tùy chỉnh và chỉnh <strong>RPM thủ công</strong> cho cả Mac Apple Silicon &amp; Intel.</p>
           <div class="tags">
-            <span class="tag">AppleSMC</span>
-            <span class="tag">Custom Curve</span>
-            <span class="tag">M-Series &amp; Intel</span>
+            <span class="tag">Auto Fan Curve</span>
+            <span class="tag">Manual RPM</span>
           </div>
         </article>
 
-        <article class="card c-emerald">
-          <div class="card-icon">🖱️</div>
-          <h3>Nhấn icon Dock thu nhỏ / mở từng cửa sổ</h3>
-          <p>Chỉ cần click vào biểu tượng ứng dụng trên thanh Dock macOS để thu nhỏ hoặc mở lại <strong>từng cửa sổ một</strong> theo từng lần nhấn — gọn gàng, kiểm soát từng cửa sổ thay vì ẩn/hiện đồng loạt.</p>
+        <!-- 6. SSD Cleaner, Duplicate Finder, Uninstaller & Benchmark -->
+        <article class="card c-purple glass-fx reveal">
+          <div class="card-top">
+            <div class="card-icon">💾</div>
+            <span class="card-kicker">Storage Suite</span>
+          </div>
+          <h3>Dọn rác, File trùng, Gỡ App sạch sâu &amp; Đo SSD</h3>
+          <p>Quét rác hệ thống/cache chỉ trong vài giây, tìm <strong>file lớn</strong> và lọc <strong>file trùng lặp chuẩn SHA-256</strong> an toàn.</p>
+          <p>Tích hợp <strong>App Uninstaller</strong> quét sạch mọi file tàn dư (Caches, Preferences, Containers, LaunchAgents) cùng <strong>đo tốc độ NVMe</strong> chuẩn <code>F_NOCACHE</code>.</p>
           <div class="tags">
-            <span class="tag">Per-Window Cycle</span>
-            <span class="tag">Instant Restore</span>
+            <span class="tag">App Uninstaller</span>
+            <span class="tag">SHA-256 Dedup</span>
+            <span class="tag">SSD Speed Test</span>
           </div>
         </article>
 
-        <article class="card c-red">
-          <div class="card-icon">🇻🇳</div>
-          <h3>Bộ gõ Tiếng Việt Simple Telex tích hợp</h3>
-          <p>Chuẩn Simple Telex: gõ <code>w</code> đứng một mình luôn ra <code>w</code> (không ra <code>ư</code>). Kiến trúc Atomic Unicode chống rớt chữ khi gõ nhanh gối phím trên Chrome, Facebook, VS Code; sửa lỗi lặp chữ thanh địa chỉ và tự chuyển sang Tiếng Anh cho game/app tự chọn.</p>
+        <!-- 7. Vietnamese Input Simple Telex -->
+        <article class="card c-pink glass-fx reveal">
+          <div class="card-top">
+            <div class="card-icon">🇻🇳</div>
+            <span class="card-kicker">Input Engine</span>
+          </div>
+          <h3>Bộ gõ Tiếng Việt Simple Telex chống lỗi</h3>
+          <p>Chuẩn <strong>Simple Telex</strong>: gõ chữ <code>w</code> đứng một mình luôn ra <code>w</code> (không ra <code>ư</code>). Kiến trúc <strong>Atomic Unicode</strong> xử lý chuẩn xác khi gõ nhanh gối phím.</p>
+          <p>Không mất/lặp chữ trên <strong>Chrome, Facebook Web, VS Code</strong>; tự động chuyển về <strong>Tiếng Anh</strong> khi mở game hay app lập trình tự chọn.</p>
           <div class="tags">
             <span class="tag">Simple Telex</span>
-            <span class="tag">Rollover-Proof</span>
             <span class="tag">Auto-EN App</span>
+          </div>
+        </article>
+
+        <!-- 8. Windows-style Dock Window Cycle -->
+        <article class="card c-blue glass-fx reveal">
+          <div class="card-top">
+            <div class="card-icon">🖱️</div>
+            <span class="card-kicker">Window Switcher</span>
+          </div>
+          <h3>Nhấn icon Dock thu nhỏ / mở từng cửa sổ</h3>
+          <p>Mang trải nghiệm quen thuộc từ Windows sang macOS: bấm vào icon ứng dụng đang mở trên Dock để thu nhỏ, bấm lần nữa để khôi phục.</p>
+          <p>Đặc biệt xử lý <strong>từng cửa sổ riêng lẻ theo mỗi lần nhấn</strong> thay vì gộp hoặc ẩn đồng loạt toàn bộ cửa sổ của ứng dụng.</p>
+          <div class="tags">
+            <span class="tag">Per-Window Toggle</span>
+            <span class="tag">Dock Click</span>
+          </div>
+        </article>
+
+        <!-- 9. Terminal Command Hub (63+ Commands) -->
+        <article class="card span-3 glass-fx reveal">
+          <div class="card-top">
+            <div class="card-icon">⌨️</div>
+            <span class="card-kicker">Terminal Power Hub</span>
+          </div>
+          <h3>Kho 63+ lệnh Terminal macOS hữu ích — Chạy chỉ với 1 click</h3>
+          <p>Lưu sẵn các câu lệnh thường dùng của riêng bạn hoặc dùng ngay <strong>63+ lệnh dựng sẵn</strong> chia nhóm khoa học: <em>Hệ thống, Dọn dẹp, Dev, Mạng, macOS</em>.</p>
+          <ul class="card-points">
+            <li>Kiểm tra chu kỳ Pin, sức khỏe SSD SMART, dọn Time Machine snapshots, đo tốc độ mạng <code>networkQuality</code>, giải phóng Port, bật/tắt file ẩn Finder...</li>
+            <li>Xem output trực tiếp trong True Mac hoặc bật <strong>Chạy bằng Terminal.app của macOS</strong> (hỗ trợ cả iTerm2, Warp, Ghostty).</li>
+          </ul>
+          <div class="tags">
+            <span class="tag">63+ Presets</span>
+            <span class="tag">Terminal.app</span>
+            <span class="tag">Inline Log</span>
+          </div>
+        </article>
+
+        <!-- 10. QR Remote, LAN File Share & LAN Speed Test -->
+        <article class="card span-3 c-indigo glass-fx reveal">
+          <div class="card-top">
+            <div class="card-icon">📱</div>
+            <span class="card-kicker">QR Remote &amp; LAN Hub</span>
+          </div>
+          <h3>Điều khiển Mac bằng QR, Gửi file LAN &amp; Đo tốc độ Wi-Fi</h3>
+          <p>Quét mã QR bằng điện thoại để mở trình điều khiển qua trình duyệt (không cần cài app phụ). Máy chủ mặc định tắt và chỉ bật khi bạn bấm dùng, kèm <strong>ghi nhớ thiết bị tin cậy</strong> cho các lần sau.</p>
+          <ul class="card-points">
+            <li><strong>Trackpad không dây mượt, Bàn phím &amp; Media Remote:</strong> rê chuột, cuộn trang, gõ văn bản, chỉnh âm lượng/Play-Pause từ xa qua WebSocket.</li>
+            <li><strong>Gửi / Nhận file nhanh qua mạng LAN</strong> giữa điện thoại &amp; Mac + <strong>Đo tốc độ LAN</strong> trực tiếp tới Điện thoại, Router hoặc ổ NAS nội bộ.</li>
+          </ul>
+          <div class="tags">
+            <span class="tag">QR Trackpad</span>
+            <span class="tag">Trusted Devices</span>
+            <span class="tag">LAN File Share</span>
+            <span class="tag">LAN Speed Test</span>
           </div>
         </article>
       </div>
     </div>
   </section>
 
-  <!-- Download & GitHub CTA -->
+  <!-- Download & Build CTA -->
   <section id="download">
     <div class="container">
-      <div class="download-box">
-        <h2>Sẵn sàng trả lại không gian cho màn hình Mac?</h2>
-        <p>Tải bản dựng sẵn siêu nhẹ (3.2 MB) từ GitHub Releases hoặc tự biên dịch trực tiếp từ mã nguồn mở mà không cần cài Xcode.app.</p>
+      <div class="download-box glass-fx reveal">
+        <h2>Nâng cấp trải nghiệm macOS của bạn ngay hôm nay.</h2>
+        <p>Tải bản phát hành đóng gói sẵn (3.7 MB) trực tiếp từ GitHub Releases hoặc tự biên dịch từ mã nguồn mở mà không cần cài Xcode.app.</p>
+
         <div class="hero-cta" style="margin-bottom: 10px;">
           <a class="btn btn-primary btn-lg" href="https://github.com/motminhemchaphet/TrueMac/releases/download/v1.0.0/TrueMac-v1.0.0-macOS.zip">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             Tải TrueMac-v1.0.0-macOS.zip
           </a>
           <a class="btn btn-glass btn-lg" href="https://github.com/motminhemchaphet/TrueMac" target="_blank" rel="noopener">
-            Mở kho mã nguồn trên GitHub
+            Mở kho mã nguồn trên GitHub →
           </a>
         </div>
 
@@ -1331,23 +1602,22 @@ open dist/TrueMac.app</pre>
     </div>
   </section>
 
-  <!-- About, Contact & Donate Section -->
+  <!-- About Author & Donate -->
   <section id="donate">
     <div class="container">
-      <div class="section-head">
-        <div class="section-kicker">Thông tin ứng dụng • Liên hệ • Ủng hộ</div>
-        <h2>Phát triển bởi cộng đồng, miễn phí cho mọi người dùng Mac</h2>
-        <p>True Mac hoàn toàn miễn phí, mã nguồn mở và không quảng cáo. Nếu ứng dụng giúp không gian làm việc của bạn gọn gàng hơn, bạn có thể kết nối góp ý hoặc ủng hộ tác giả một ly cà phê nhé!</p>
+      <div class="section-head reveal">
+        <div class="section-kicker">Thông tin • Liên hệ • Ủng hộ</div>
+        <h2>Phát triển tại Việt Nam, miễn phí cho cộng đồng Mac</h2>
+        <p>True Mac hoàn toàn miễn phí, mã nguồn mở MIT, có sẵn trình tự kiểm tra cập nhật từ GitHub Releases ngay bên trong ứng dụng.</p>
       </div>
 
       <div class="donate-grid">
-        <!-- App Info & Author Contact -->
-        <div class="about-card">
+        <div class="about-card glass-fx reveal">
           <div>
-            <span class="badge green">Thông tin ứng dụng</span>
-            <h3 style="font-size: 24px; font-weight: 800; margin-bottom: 10px;">True Mac v1.0.0</h3>
-            <p style="color: var(--muted); font-size: 15px; margin-bottom: 20px;">
-              Ứng dụng tiện ích thuần Swift dành cho macOS giúp ẩn thanh Menu Bar thừa thãi và tận dụng thông minh vùng trống cạnh Dock cùng 6 công cụ phần cứng &amp; gõ Tiếng Việt thiết thực.
+            <span class="badge blue">Thông tin ứng dụng</span>
+            <h3 style="font-size: 26px; font-weight: 760; letter-spacing: -0.025em; margin-bottom: 10px;">True Mac v1.0.0</h3>
+            <p style="color: var(--text-soft); font-size: 15px; margin-bottom: 20px;">
+              Giải pháp thay thế Menu Bar chiếm chỗ bằng Dual Liquid Glass Dock tinh tế cạnh Dock macOS, tích hợp trọn bộ công cụ phần cứng, hiển thị, gõ Tiếng Việt, Ngăn chứa tạm, Terminal Hub và QR Remote.
             </p>
             <div class="about-specs">
               <div class="spec-tile">
@@ -1355,7 +1625,7 @@ open dist/TrueMac.app</pre>
                 <strong>Nguyễn Thanh Lâm</strong>
               </div>
               <div class="spec-tile">
-                <small>Phiên bản / Nền tảng</small>
+                <small>Phiên bản / Hệ điều hành</small>
                 <strong>v1.0.0 • macOS 14+</strong>
               </div>
               <div class="spec-tile">
@@ -1363,32 +1633,31 @@ open dist/TrueMac.app</pre>
                 <strong>Apple Silicon &amp; Intel</strong>
               </div>
               <div class="spec-tile">
-                <small>Giấy phép &amp; Dung lượng</small>
-                <strong>MIT Open Source • 943 KB</strong>
+                <small>Giấy phép &amp; Cập nhật</small>
+                <strong>MIT • Auto-Check GitHub</strong>
               </div>
             </div>
           </div>
 
           <div>
-            <div style="font-size: 13px; font-weight: 700; color: #cbd5e1; margin-bottom: 10px;">Liên hệ góp ý, báo lỗi &amp; đồng hành:</div>
+            <div style="font-size: 13px; font-weight: 650; color: #d1d5db; margin-bottom: 10px;">Góp ý tính năng mới hoặc báo lỗi trực tiếp cho tác giả:</div>
             <div class="contact-row">
               <a class="btn btn-fb" href="https://www.facebook.com/cpi.tl" target="_blank" rel="noopener">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M22 12a10 10 0 1 0-11.56 9.88v-6.99H7.9V12h2.54V9.8c0-2.5 1.49-3.89 3.77-3.89 1.09 0 2.23.2 2.23.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56V12h2.78l-.44 2.89h-2.34v6.99A10 10 0 0 0 22 12Z"/></svg>
                 Facebook: fb.com/cpi.tl
               </a>
               <a class="btn btn-glass" href="https://github.com/motminhemchaphet/TrueMac/issues" target="_blank" rel="noopener">
-                Báo lỗi / Đề xuất trên GitHub
+                GitHub Issues
               </a>
             </div>
           </div>
         </div>
 
-        <!-- Donate QR Card -->
-        <div class="qr-card">
+        <div class="qr-card glass-fx reveal">
           <div>
-            <span class="badge red">❤️ Ủng hộ tác giả (Donate)</span>
-            <h3 style="font-size: 20px; font-weight: 800; margin-bottom: 4px;">Quét mã VietQR để ủng hộ</h3>
-            <p style="font-size: 13.5px; color: var(--muted);">Mọi sự ủng hộ đều là động lực lớn để duy trì và cập nhật True Mac!</p>
+            <span class="badge red">❤️ Ủng hộ tác giả</span>
+            <h3 style="font-size: 21px; font-weight: 760; margin-bottom: 4px;">Quét VietQR mời cà phê</h3>
+            <p style="font-size: 13.5px; color: var(--text-soft);">Mọi sự động viên giúp True Mac tiếp tục được nâng cấp miễn phí!</p>
           </div>
 
           <div class="qr-frame">
@@ -1396,10 +1665,10 @@ open dist/TrueMac.app</pre>
           </div>
 
           <div class="bank-box">
-            <div><span style="color:var(--muted);">Ngân hàng:</span> <strong>Techcombank</strong> (VietQR / Napas 247)</div>
-            <div><span style="color:var(--muted);">Chủ tài khoản:</span> <strong>NGUYEN THANH LAM</strong></div>
+            <div><span style="color:var(--text-soft);">Ngân hàng:</span> <strong>Techcombank</strong> (VietQR / Napas 247)</div>
+            <div><span style="color:var(--text-soft);">Chủ tài khoản:</span> <strong>NGUYEN THANH LAM</strong></div>
             <div class="bank-stk">1903 5456 2920 10</div>
-            <button class="btn btn-donate" id="copyStkBtn" style="margin-top: 6px; padding: 9px 14px;">
+            <button class="btn btn-donate" id="copyStkBtn" style="margin-top: 6px; padding: 10px 14px;">
               Sao chép số tài khoản
             </button>
           </div>
@@ -1410,10 +1679,10 @@ open dist/TrueMac.app</pre>
 
   <footer>
     <div class="container footer-inner">
-      <div>© 2026 <strong>True Mac</strong> by Nguyễn Thanh Lâm — Mã nguồn mở theo giấy phép MIT • Yêu cầu macOS 14.0+</div>
+      <div>© 2026 <strong>True Mac</strong> by Nguyễn Thanh Lâm — Mã nguồn mở MIT • Thiết kế dành cho macOS 14.0+</div>
       <div class="footer-links">
         <a href="https://www.facebook.com/cpi.tl" target="_blank" rel="noopener">Facebook</a>
-        <a href="https://github.com/motminhemchaphet/TrueMac" target="_blank" rel="noopener">GitHub Repository</a>
+        <a href="https://github.com/motminhemchaphet/TrueMac" target="_blank" rel="noopener">GitHub</a>
         <a href="https://github.com/motminhemchaphet/TrueMac/releases" target="_blank" rel="noopener">Releases</a>
         <a href="#donate">Donate</a>
         <a href="https://github.com/motminhemchaphet/TrueMac/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
@@ -1422,39 +1691,188 @@ open dist/TrueMac.app</pre>
   </footer>
 
   <script>
-    // 1. Live Interactive Dock Bar Theme Switcher
-    const tmBar = document.getElementById('tmBar');
-    document.querySelectorAll('.theme-pill').forEach(btn => {
+    // 1. Apple Cursor Aura, Spring Ring & Specular Glass Spotlight
+    (() => {
+      const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!finePointer || reducedMotion) return;
+
+      const aura = document.getElementById('cursorAura');
+      const ring = document.getElementById('cursorRing');
+      let targetX = window.innerWidth / 2;
+      let targetY = window.innerHeight / 2;
+      let ringX = targetX;
+      let ringY = targetY;
+      let auraX = targetX;
+      let auraY = targetY;
+      let isVisible = false;
+
+      window.addEventListener('mousemove', (e) => {
+        targetX = e.clientX;
+        targetY = e.clientY;
+        if (!isVisible) {
+          isVisible = true;
+          aura.classList.add('visible');
+          ring.classList.add('visible');
+        }
+      }, { passive: true });
+
+      document.addEventListener('mouseleave', () => {
+        isVisible = false;
+        aura.classList.remove('visible');
+        ring.classList.remove('visible');
+      });
+
+      window.addEventListener('mousedown', () => ring.classList.add('is-press'));
+      window.addEventListener('mouseup', () => ring.classList.remove('is-press'));
+
+      const hoverSelector = 'a, button, input, .tm-metric, .mac-icon, .glass-fx';
+      document.addEventListener('mouseover', (e) => {
+        if (e.target.closest(hoverSelector)) {
+          ring.classList.add('is-hover');
+        }
+      }, { passive: true });
+      document.addEventListener('mouseout', (e) => {
+        if (e.target.closest(hoverSelector)) {
+          ring.classList.remove('is-hover');
+        }
+      }, { passive: true });
+
+      function animateCursor() {
+        ringX += (targetX - ringX) * 0.24;
+        ringY += (targetY - ringY) * 0.24;
+        auraX += (targetX - auraX) * 0.12;
+        auraY += (targetY - auraY) * 0.12;
+        ring.style.transform = `translate3d(${ringX.toFixed(1)}px, ${ringY.toFixed(1)}px, 0)`;
+        aura.style.transform = `translate3d(${auraX.toFixed(1)}px, ${auraY.toFixed(1)}px, 0)`;
+        requestAnimationFrame(animateCursor);
+      }
+      requestAnimationFrame(animateCursor);
+
+      // Per-card specular glass highlight tracking
+      document.querySelectorAll('.glass-fx').forEach((el) => {
+        el.addEventListener('mousemove', (e) => {
+          const rect = el.getBoundingClientRect();
+          const x = e.clientX - rect.left;
+          const y = e.clientY - rect.top;
+          el.style.setProperty('--mx', `${x}px`);
+          el.style.setProperty('--my', `${y}px`);
+          el.style.setProperty('--spot-alpha', '1');
+        }, { passive: true });
+        el.addEventListener('mouseleave', () => {
+          el.style.setProperty('--spot-alpha', '0');
+        });
+      });
+
+      // Subtle interactive Apple-card parallax tilt on Hero Playground
+      const demoCard = document.getElementById('demo');
+      if (demoCard) {
+        demoCard.addEventListener('mousemove', (e) => {
+          const r = demoCard.getBoundingClientRect();
+          const nx = (e.clientX - r.left) / r.width - 0.5;
+          const ny = (e.clientY - r.top) / r.height - 0.5;
+          demoCard.style.transform = `perspective(1200px) rotateX(${(-ny * 2.2).toFixed(2)}deg) rotateY(${(nx * 2.2).toFixed(2)}deg)`;
+        }, { passive: true });
+        demoCard.addEventListener('mouseleave', () => {
+          demoCard.style.transform = '';
+        });
+      }
+    })();
+
+    // 2. Scroll Reveal Observer
+    (() => {
+      const els = document.querySelectorAll('.reveal');
+      if (!('IntersectionObserver' in window)) {
+        els.forEach(el => el.classList.add('in-view'));
+        return;
+      }
+      const io = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('in-view');
+            io.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.08, rootMargin: '0px 0px -30px 0px' });
+      els.forEach(el => io.observe(el));
+    })();
+
+    // 3. Interactive Dual Dock Bar Simulator (Theme + Vertical/Horizontal + Swap + Scale 1:1)
+    const tmBarLeft = document.getElementById('tmBarLeft');
+    const tmBarRight = document.getElementById('tmBarRight');
+    const dockScaler = document.getElementById('dockScaler');
+    const dockStage = document.getElementById('dockStage');
+    const macDock = document.getElementById('macDockCenter');
+    const scaleSlider = document.getElementById('dockScaleSlider');
+    const scaleVal = document.getElementById('dockScaleVal');
+    const oriHorizBtn = document.getElementById('oriHorizBtn');
+    const oriVertBtn = document.getElementById('oriVertBtn');
+    const swapDemoBtn = document.getElementById('swapDemoBtn');
+    let isVerticalDemo = false;
+    let isSwappedDemo = false;
+
+    document.querySelectorAll('.pill-btn[data-theme]').forEach(btn => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('.theme-pill').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.pill-btn[data-theme]').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
-        tmBar.className = 'tm-bar ' + btn.dataset.theme;
+        tmBarLeft.className = 'tm-bar ' + btn.dataset.theme;
+        tmBarRight.className = 'tm-bar ' + btn.dataset.theme;
       });
     });
 
-    // 2. Live 1:1 macOS Dock Auto-Scale Slider (Auto-fits mobile viewports cleanly with zero clipping!)
-    const scaleSlider = document.getElementById('dockScaleSlider');
-    const scaleVal = document.getElementById('dockScaleVal');
-    const dockScaler = document.getElementById('dockScaler');
-    const dockStage = document.querySelector('.dock-stage');
-    const macDock = document.querySelector('.mac-dock');
-    function applyDockScale() {
+    function applyDockLayout() {
       const userScale = parseFloat(scaleSlider.value);
       scaleVal.textContent = Math.round(userScale * 100) + '%';
-      const macVisible = macDock && getComputedStyle(macDock).display !== 'none';
-      const naturalW = tmBar.scrollWidth + (macVisible ? macDock.scrollWidth + 10 : 0) + 12;
-      const availW = Math.max(220, dockStage.clientWidth - 20);
-      const fitRatio = Math.min(1, availW / Math.max(1, naturalW));
-      const finalScale = fitRatio * userScale;
-      dockScaler.style.transform = `translate(-50%, -50%) scale(${finalScale.toFixed(3)})`;
-      dockStage.style.height = Math.max(72, Math.round(58 * finalScale + 26)) + 'px';
-    }
-    scaleSlider.addEventListener('input', applyDockScale);
-    window.addEventListener('resize', applyDockScale);
-    window.addEventListener('load', applyDockScale);
-    requestAnimationFrame(applyDockScale);
+      dockScaler.classList.toggle('is-vertical', isVerticalDemo);
 
-    // 3. Interactive VI / EN Toggle
+      const macVisible = macDock && getComputedStyle(macDock).display !== 'none';
+      if (isVerticalDemo) {
+        const naturalH = tmBarLeft.scrollHeight + tmBarRight.scrollHeight + (macVisible ? macDock.scrollHeight + 16 : 8) + 16;
+        const targetStageH = 440;
+        const fitRatio = Math.min(1, (targetStageH - 24) / Math.max(1, naturalH));
+        const finalScale = fitRatio * userScale;
+        dockScaler.style.transform = `translate(-50%, -50%) scale(${finalScale.toFixed(3)})`;
+        dockStage.style.height = targetStageH + 'px';
+      } else {
+        const naturalW = tmBarLeft.scrollWidth + tmBarRight.scrollWidth + (macVisible ? macDock.scrollWidth + 20 : 10) + 16;
+        const availW = Math.max(220, dockStage.clientWidth - 20);
+        const fitRatio = Math.min(1, availW / Math.max(1, naturalW));
+        const finalScale = fitRatio * userScale;
+        dockScaler.style.transform = `translate(-50%, -50%) scale(${finalScale.toFixed(3)})`;
+        dockStage.style.height = Math.max(82, Math.round(62 * finalScale + 34)) + 'px';
+      }
+    }
+
+    oriHorizBtn.addEventListener('click', () => {
+      isVerticalDemo = false;
+      oriHorizBtn.classList.add('active');
+      oriVertBtn.classList.remove('active');
+      requestAnimationFrame(applyDockLayout);
+    });
+    oriVertBtn.addEventListener('click', () => {
+      isVerticalDemo = true;
+      oriVertBtn.classList.add('active');
+      oriHorizBtn.classList.remove('active');
+      requestAnimationFrame(applyDockLayout);
+    });
+    swapDemoBtn.addEventListener('click', () => {
+      isSwappedDemo = !isSwappedDemo;
+      swapDemoBtn.classList.toggle('active', isSwappedDemo);
+      dockScaler.innerHTML = '';
+      if (isSwappedDemo) {
+        dockScaler.append(tmBarRight, macDock, tmBarLeft);
+      } else {
+        dockScaler.append(tmBarLeft, macDock, tmBarRight);
+      }
+      requestAnimationFrame(applyDockLayout);
+    });
+
+    scaleSlider.addEventListener('input', applyDockLayout);
+    window.addEventListener('resize', applyDockLayout);
+    window.addEventListener('load', applyDockLayout);
+    requestAnimationFrame(applyDockLayout);
+
+    // 4. Interactive VI / EN Toggle
     let isVI = true;
     const imeToggle = document.getElementById('imeToggle');
     const imePill = document.getElementById('imePill');
@@ -1466,7 +1884,7 @@ open dist/TrueMac.app</pre>
       imeSub.textContent = isVI ? 'Telex' : 'Eng';
     });
 
-    // 4. Smooth Live Telemetry & Real Local Clock in Interactive Demo
+    // 5. Smooth Live Telemetry & Clock
     const C = 56.55;
     function setRing(el, pct) {
       el.style.strokeDashoffset = (C * (1 - pct / 100)).toFixed(2);
@@ -1476,10 +1894,9 @@ open dist/TrueMac.app</pre>
       const hh = String(now.getHours()).padStart(2, '0');
       const mm = String(now.getMinutes()).padStart(2, '0');
       document.getElementById('liveTime').textContent = `${hh}:${mm}`;
-      const days = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
       const dd = String(now.getDate()).padStart(2, '0');
       const mo = String(now.getMonth() + 1).padStart(2, '0');
-      document.getElementById('liveDate').textContent = `${days[now.getDay()]}, ${dd}/${mo}`;
+      document.getElementById('liveDate').textContent = `${dd}/${mo}`;
 
       const t = Date.now() / 1000;
       const cpu = Math.round(18 + 10 * Math.sin(t * 0.7) + 4 * Math.cos(t * 1.9));
@@ -1495,20 +1912,7 @@ open dist/TrueMac.app</pre>
     updateDemoStats();
     setInterval(updateDemoStats, 1400);
 
-    // 5. Promo Video Play Overlay
-    const video = document.getElementById('promoVideo');
-    const overlay = document.getElementById('playOverlay');
-    overlay.addEventListener('click', () => {
-      video.play();
-      overlay.classList.add('hidden');
-    });
-    video.addEventListener('play', () => overlay.classList.add('hidden'));
-    video.addEventListener('pause', () => {
-      if (video.currentTime === 0 || video.ended) overlay.classList.remove('hidden');
-    });
-    video.addEventListener('ended', () => overlay.classList.remove('hidden'));
-
-    // 6. Copy Build Command & Bank Account
+    // 6. Copy Actions
     const copyBtn = document.getElementById('copyCmd');
     copyBtn.addEventListener('click', async () => {
       try {
