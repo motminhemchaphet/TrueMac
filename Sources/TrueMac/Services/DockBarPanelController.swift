@@ -88,14 +88,14 @@ private final class DraggableDockPanel: NSPanel, NSDraggingDestination {
                     mode = .resizing
                     onResizeBegan?()
                     let rawScale = resizeStartScale + Double(dx) / 260.0
-                    let clamped = min(2.40, max(0.55, (rawScale * 100).rounded() / 100.0))
+                    let clamped = min(2.40, max(0.35, (rawScale * 100).rounded() / 100.0))
                     onResizeScaleChanged?(clamped)
                     NSCursor.resizeLeftRight.set()
                 }
                 return
             case .resizing:
                 let rawScale = resizeStartScale + Double(dx) / 260.0
-                let clamped = min(2.40, max(0.55, (rawScale * 100).rounded() / 100.0))
+                let clamped = min(2.40, max(0.35, (rawScale * 100).rounded() / 100.0))
                 onResizeScaleChanged?(clamped)
                 NSCursor.resizeLeftRight.set()
                 return
@@ -210,6 +210,7 @@ final class DockBarPanelController: NSObject {
     private var isUserInteracting: Bool = false
     private var isHiddenForFullScreen: Bool = false
     private var lastSyncedMacDockHeight: Double = 0
+    private var lastStableDockRect: CGRect?
     private static let referenceDockBarHeight: Double = 52.0
 
     var onAutoHideForFullScreen: (() -> Void)?
@@ -330,6 +331,17 @@ final class DockBarPanelController: NSObject {
         reposition(animated: false, forceSizeUpdate: true)
         panel.alphaValue = 1.0
         panel.orderFrontRegardless()
+
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, !self.isHiddenForFullScreen else { return }
+            if self.syncSizeWithMacDockIfNeeded(force: false) {
+                DispatchQueue.main.async { [weak self] in
+                    self?.reposition(animated: false, forceSizeUpdate: true)
+                }
+            } else {
+                self.reposition(animated: false, forceSizeUpdate: true)
+            }
+        }
     }
 
     func hide() {
@@ -342,9 +354,7 @@ final class DockBarPanelController: NSObject {
 
     func refreshLayout(animated: Bool = true) {
         guard let panel = panel, panel.isVisible, !isUserInteracting, !isHiddenForFullScreen else { return }
-        if settings.autoSyncMacDockSize {
-            _ = syncSizeWithMacDockIfNeeded(force: false)
-        }
+        _ = syncSizeWithMacDockIfNeeded(force: false)
         DispatchQueue.main.async { [weak self] in
             self?.reposition(animated: animated, forceSizeUpdate: true)
         }
@@ -656,9 +666,9 @@ final class DockBarPanelController: NSObject {
         NSMenu.popUpContextMenu(menu, with: event, for: view)
     }
 
-    /// Measures the exact visual height of the native macOS Dock glass shelf on `screen` (immune to magnification).
-    /// On macOS Sequoia/Tahoe bottom Dock, `visibleFrame.minY - frame.minY` is `tilesize + 20pt`, consisting of
-    /// ~8pt bottom margin below the Dock glass, ~4pt top margin above it, and `tilesize + 8pt` visual pill height.
+    /// Measures the visual height of the native macOS Dock glass pill on `screen` (immune to magnification).
+    /// Calibrated against live Sequoia/Tahoe Dock metrics: with `tilesize = 43` and a `63pt` Dock reserve band,
+    /// the native Dock glass pill stands `59pt` tall floating `~4pt` above the bottom screen edge.
     private func measuredMacDockHeight(on screen: NSScreen) -> Double {
         CFPreferencesAppSynchronize("com.apple.dock" as CFString)
         let tile = (CFPreferencesCopyAppValue("tilesize" as CFString, "com.apple.dock" as CFString) as? NSNumber)?.doubleValue ?? 0
@@ -666,35 +676,109 @@ final class DockBarPanelController: NSObject {
         let bottomBand = Double(max(0, screen.visibleFrame.minY - screen.frame.minY))
         if bottomBand >= 24.0 {
             if tile >= 14.0 {
-                return min(116.0, max(26.0, min(bottomBand - 12.0, tile + 8.5).rounded()))
+                return min(132.0, max(30.0, min(bottomBand - 4.0, tile + 16.0).rounded()))
             }
-            return min(116.0, max(26.0, (bottomBand - 12.0).rounded()))
+            return min(132.0, max(30.0, (bottomBand - 4.0).rounded()))
         }
         // Fallback when macOS Dock is auto-hidden or on left/right edge
         if tile >= 14.0 {
-            return min(116.0, max(26.0, (tile + 8.5).rounded()))
+            return min(132.0, max(30.0, (tile + 16.0).rounded()))
         }
         return Self.referenceDockBarHeight
     }
 
+    private func stableDockRect(on screen: NSScreen) -> CGRect? {
+        if let rect = queryNativeDockPillRect(on: screen), rect.width > rect.height {
+            let magnificationEnabled = (CFPreferencesCopyAppValue("magnification" as CFString, "com.apple.dock" as CFString) as? Bool) ?? false
+            if magnificationEnabled {
+                let mouse = NSEvent.mouseLocation
+                if rect.insetBy(dx: -32, dy: -36).contains(mouse),
+                   let cached = lastStableDockRect,
+                   screen.frame.insetBy(dx: -20, dy: -20).contains(CGPoint(x: cached.midX, y: cached.midY)) {
+                    return cached
+                }
+            }
+            lastStableDockRect = rect
+            return rect
+        }
+        if let cached = lastStableDockRect,
+           screen.frame.insetBy(dx: -20, dy: -20).contains(CGPoint(x: cached.midX, y: cached.midY)) {
+            return cached
+        }
+        return nil
+    }
+
+    private func availableGlassWidth(on screen: NSScreen) -> Double {
+        let scrFrame = screen.frame
+        switch settings.dockBarPlacement {
+        case .attachLeftOfDock:
+            if let dockRect = stableDockRect(on: screen), dockRect.width > dockRect.height {
+                return max(40.0, Double(dockRect.minX - scrFrame.minX) - 14.0)
+            }
+            return max(120.0, Double(scrFrame.width) - 24.0)
+        case .attachRightOfDock:
+            if let dockRect = stableDockRect(on: screen), dockRect.width > dockRect.height {
+                return max(40.0, Double(scrFrame.maxX - dockRect.maxX) - 14.0)
+            }
+            return max(120.0, Double(scrFrame.width) - 24.0)
+        case .bottomLeft, .bottomRight, .bottomCenter, .topRight, .freeFloating:
+            return max(120.0, Double(scrFrame.width) - 24.0)
+        }
+    }
+
     /// Proportionally scales True Mac (`dockBarHeight = 52pt`, `dockBarScale = targetHeight / 52pt`)
-    /// so both outer height AND every inner icon/ring/font match the macOS Dock 1:1 at any size!
+    /// so both outer height and inner glyphs match the macOS Dock 1:1, and auto-shrinks cleanly
+    /// if the macOS Dock expands and leaves less horizontal room beside it.
     @discardableResult
     private func syncSizeWithMacDockIfNeeded(force: Bool) -> Bool {
-        guard force || settings.autoSyncMacDockSize else { return false }
-        guard let screen = NSScreen.main ?? NSScreen.screens.first else { return false }
+        guard let screen = currentTargetScreen() ?? NSScreen.main ?? NSScreen.screens.first else { return false }
 
-        let targetH = measuredMacDockHeight(on: screen)
-        let targetScale = min(2.40, max(0.55, (targetH / Self.referenceDockBarHeight * 1000.0).rounded() / 1000.0))
+        let dockHeight = measuredMacDockHeight(on: screen)
+        let desiredScale: Double
+        if force || settings.autoSyncMacDockSize {
+            desiredScale = min(2.40, max(0.35, (dockHeight / Self.referenceDockBarHeight * 1000.0).rounded() / 1000.0))
+        } else {
+            desiredScale = min(2.40, max(0.35, settings.dockBarScale))
+        }
+
+        // Check horizontal space left beside macOS Dock and auto-shrink if needed
+        let currentScale = max(0.35, min(2.40, settings.dockBarScale))
+        var currentGlassW: Double = 0
+        if let hosting = hostingController {
+            hosting.view.layoutSubtreeIfNeeded()
+            let fw = Double(hosting.view.fittingSize.width) - 16.0
+            if fw >= 60.0 {
+                currentGlassW = fw
+            }
+        }
+        if currentGlassW < 60.0, let p = panel, p.frame.width >= 80.0 {
+            currentGlassW = Double(p.frame.width) - 16.0
+        }
+
+        var targetScale = desiredScale
+        if currentGlassW >= 60.0 {
+            let widthAt1x = currentGlassW / currentScale
+            let availW = availableGlassWidth(on: screen)
+            let fitScaleRaw = (availW / widthAt1x) * 0.985
+            let fitScale = min(2.40, max(0.35, (fitScaleRaw * 1000.0).rounded() / 1000.0))
+            if force || settings.autoSyncMacDockSize {
+                targetScale = min(desiredScale, fitScale)
+            } else if fitScale < currentScale - 0.015 {
+                // Even in manual scale mode, avoid overlapping macOS Dock if it crowds the bar
+                targetScale = fitScale
+            }
+        }
+
+        guard force || settings.autoSyncMacDockSize || targetScale < currentScale - 0.015 else { return false }
 
         let needsUpdate = force
-            || abs(lastSyncedMacDockHeight - targetH) >= 0.5
+            || abs(lastSyncedMacDockHeight - dockHeight) >= 0.5
             || abs(settings.dockBarHeight - Self.referenceDockBarHeight) > 0.5
-            || abs(settings.dockBarScale - targetScale) > 0.008
+            || abs(settings.dockBarScale - targetScale) > 0.012
 
         guard needsUpdate else { return false }
 
-        lastSyncedMacDockHeight = targetH
+        lastSyncedMacDockHeight = dockHeight
         settings.dockBarHeight = Self.referenceDockBarHeight
         settings.dockBarScale = targetScale
         return true
@@ -706,11 +790,7 @@ final class DockBarPanelController: NSObject {
         guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
         isUserInteracting = false
 
-        let dockRect = queryNativeDockPillRect(on: screen)
-
-        // Re-enable live auto-sync and scale proportionally 1:1 with the current macOS Dock size
-        settings.autoSyncMacDockSize = true
-        _ = syncSizeWithMacDockIfNeeded(force: true)
+        let dockRect = stableDockRect(on: screen)
 
         // Preserve user's chosen side! Never jump from left to right when double-clicking.
         let currentPlacement = settings.dockBarPlacement
@@ -733,6 +813,10 @@ final class DockBarPanelController: NSObject {
                 settings.dockBarPlacement = .attachRightOfDock
             }
         }
+
+        // Re-enable live auto-sync and scale proportionally 1:1 with the current macOS Dock size & available space
+        settings.autoSyncMacDockSize = true
+        _ = syncSizeWithMacDockIfNeeded(force: true)
 
         // Allow SwiftUI 1 runloop tick to re-measure the newly scaled view before positioning
         DispatchQueue.main.async { [weak self] in
@@ -985,18 +1069,21 @@ final class DockBarPanelController: NSObject {
         let scrFrame = screen.frame
         let visFrame = screen.visibleFrame
         let bottomBand = Double(max(0, visFrame.minY - scrFrame.minY))
+        let dockPillHeight = measuredMacDockHeight(on: screen)
         let visualGlassHeight = Double(panelH - shadowInset * 2.0)
-        // macOS Dock glass shelf floats ~7.5-9pt above the bottom display edge inside the 20pt reserve band
-        let dockBottomMargin: CGFloat = bottomBand >= 24.0
-            ? CGFloat(max(7.0, min(10.0, ((bottomBand - visualGlassHeight) * 0.65).rounded())))
-            : 8.0
-        let defaultBaselineY: CGFloat = scrFrame.minY + dockBottomMargin - shadowInset
+        // Native macOS Dock glass floats ~4-4.5pt above the bottom display edge.
+        // Center True Mac vertically on the macOS Dock pill so even auto-shrunken bars stay vertically aligned 1:1.
+        let dockPillBottomMargin: CGFloat = bottomBand >= 24.0
+            ? CGFloat(max(4.0, min(5.5, bottomBand - dockPillHeight)))
+            : 4.5
+        let dockCenterY: CGFloat = scrFrame.minY + dockPillBottomMargin + CGFloat(dockPillHeight) / 2.0
+        let defaultBaselineY: CGFloat = dockCenterY - CGFloat(visualGlassHeight) / 2.0 - shadowInset
 
         var targetOrigin = CGPoint(x: scrFrame.maxX - panelW - 10 + shadowInset, y: defaultBaselineY)
 
         switch settings.dockBarPlacement {
         case .attachRightOfDock:
-            if let dockRect = queryNativeDockPillRect(on: screen), dockRect.width > dockRect.height {
+            if let dockRect = stableDockRect(on: screen), dockRect.width > dockRect.height {
                 let desiredX = dockRect.maxX + 8.0 - shadowInset
                 let maxAllowedX = scrFrame.maxX - panelW - 6.0 + shadowInset
                 let finalX = min(desiredX, maxAllowedX)
@@ -1006,7 +1093,7 @@ final class DockBarPanelController: NSObject {
             }
 
         case .attachLeftOfDock:
-            if let dockRect = queryNativeDockPillRect(on: screen), dockRect.width > dockRect.height {
+            if let dockRect = stableDockRect(on: screen), dockRect.width > dockRect.height {
                 let desiredX = dockRect.minX - panelW - 8.0 + shadowInset
                 let minAllowedX = scrFrame.minX + 6.0 - shadowInset
                 let finalX = max(desiredX, minAllowedX)

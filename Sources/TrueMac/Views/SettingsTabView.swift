@@ -66,7 +66,7 @@ struct SettingsTabView: View {
                         settings.dockBarScale = val
                         onSettingsChanged()
                     }
-                ), in: 0.55...2.40, step: 0.05)
+                ), in: 0.35...2.40, step: 0.05)
                 ForEach([0.75, 1.0, 1.25, 1.50], id: \.self) { preset in
                     Button("\(Int(preset * 100))%") {
                         settings.autoSyncMacDockSize = false

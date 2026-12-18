@@ -53,7 +53,7 @@ struct DockBarView: View {
     @State private var isHoveringResizeEdge: Bool = false
 
     private var s: CGFloat {
-        CGFloat(min(2.40, max(0.55, settings.dockBarScale)))
+        CGFloat(min(2.40, max(0.35, settings.dockBarScale)))
     }
 
     private var effectiveHeight: CGFloat {
