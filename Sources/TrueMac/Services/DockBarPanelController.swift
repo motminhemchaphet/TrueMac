@@ -414,6 +414,10 @@ final class DockBarPanelController: NSObject {
             guard let self = self, let v = self.panel?.contentView else { return }
             self.onSelectTab(.overview, v)
         })
+        menu.addItem(makeActionItem("Quét & Dọn dẹp SSD (Rác / File lớn / Trùng lặp)") { [weak self] in
+            guard let self = self, let v = self.panel?.contentView else { return }
+            self.onSelectTab(.storage, v)
+        })
         menu.addItem(makeActionItem("Đổi độ phân giải / Màu màn hình") { [weak self] in
             guard let self = self, let v = self.panel?.contentView else { return }
             self.onSelectTab(.display, v)

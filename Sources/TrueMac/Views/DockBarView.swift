@@ -170,8 +170,9 @@ struct DockBarView: View {
                             isLight: isLightTheme,
                             scale: s
                         ) {
-                            onSelectTab(.overview)
+                            onSelectTab(.storage)
                         }
+                        .help("Click để quét & dọn rác hệ thống, tìm file lớn và file trùng lặp")
                     }
                 }
             }

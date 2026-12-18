@@ -3,6 +3,7 @@ import SwiftUI
 enum TrueMacTab: String, CaseIterable, Identifiable {
     case overview = "Tổng quan"
     case processes = "Tiến trình"
+    case storage = "SSD"
     case display = "Màn hình"
     case fan = "Quạt"
     case input = "Bộ gõ"
@@ -14,6 +15,7 @@ enum TrueMacTab: String, CaseIterable, Identifiable {
         switch self {
         case .overview: return "gauge.with.dots.needle.33percent"
         case .processes: return "list.bullet.rectangle.portrait"
+        case .storage: return "internaldrive.fill"
         case .display: return "display"
         case .fan: return "fanblades"
         case .input: return "keyboard"
@@ -34,6 +36,7 @@ struct MainPopoverView: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var systemMonitor: SystemMonitorService
     @ObservedObject var processMonitor: ProcessMonitorService
+    @ObservedObject var storageCleaner: StorageCleanerService
     @ObservedObject var thermalFan: ThermalFanService
     @ObservedObject var displayManager: DisplayManagerService
     @ObservedObject var dockService: DockMinimizeService
@@ -127,6 +130,7 @@ struct MainPopoverView: View {
                             navigation.selectedProcessKind = kind
                             navigation.selectedTab = .processes
                         },
+                        onOpenStorageTab: { navigation.selectedTab = .storage },
                         onOpenDisplayTab: { navigation.selectedTab = .display },
                         onOpenFanTab: { navigation.selectedTab = .fan }
                     )
@@ -135,6 +139,11 @@ struct MainPopoverView: View {
                         navigation: navigation,
                         systemMonitor: systemMonitor,
                         processMonitor: processMonitor
+                    )
+                case .storage:
+                    StorageCleanerView(
+                        systemMonitor: systemMonitor,
+                        cleaner: storageCleaner
                     )
                 case .display:
                     DisplayTabView(displayManager: displayManager)
@@ -158,6 +167,6 @@ struct MainPopoverView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(width: 600, height: 630)
+        .frame(width: 660, height: 650)
     }
 }

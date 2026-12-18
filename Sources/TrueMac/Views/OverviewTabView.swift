@@ -60,6 +60,7 @@ struct OverviewTabView: View {
     @ObservedObject var thermalFan: ThermalFanService
     @ObservedObject var displayManager: DisplayManagerService
     var onOpenProcesses: (ResourceProcessKind) -> Void
+    var onOpenStorageTab: () -> Void
     var onOpenDisplayTab: () -> Void
     var onOpenFanTab: () -> Void
 
@@ -162,28 +163,34 @@ struct OverviewTabView: View {
                     }
                     .buttonStyle(.plain)
 
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Label("Ổ cứng trống", systemImage: "internaldrive")
-                                .font(.caption.weight(.semibold))
+                    Button(action: onOpenStorageTab) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Label("Ổ cứng trống", systemImage: "internaldrive")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                Text(String(format: "%.1f GB", systemMonitor.stats.diskFreeGB))
+                                    .font(.system(.title3, design: .rounded).weight(.bold).monospacedDigit())
+                                    .foregroundStyle(.orange)
+                                Image(systemName: "chevron.right")
+                                    .font(.caption2)
+                                    .foregroundStyle(.tertiary)
+                            }
+                            ProgressView(value: systemMonitor.stats.diskUsedPercent, total: 100)
+                                .tint(.orange)
+                            Text(String(format: "Đã dùng %.0f%% trên %.0f GB • Bấm để dọn rác",
+                                        systemMonitor.stats.diskUsedPercent,
+                                        systemMonitor.stats.diskTotalGB))
+                                .font(.system(size: 10, design: .monospaced))
                                 .foregroundStyle(.secondary)
-                            Spacer()
-                            Text(String(format: "%.1f GB", systemMonitor.stats.diskFreeGB))
-                                .font(.system(.title3, design: .rounded).weight(.bold).monospacedDigit())
-                                .foregroundStyle(.orange)
+                                .lineLimit(1)
                         }
-                        ProgressView(value: systemMonitor.stats.diskUsedPercent, total: 100)
-                            .tint(.orange)
-                        Text(String(format: "Đã dùng %.0f%% trên %.0f GB",
-                                    systemMonitor.stats.diskUsedPercent,
-                                    systemMonitor.stats.diskTotalGB))
-                            .font(.system(size: 10, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                        .padding(10)
+                        .frame(maxWidth: .infinity)
+                        .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 10))
                     }
-                    .padding(10)
-                    .frame(maxWidth: .infinity)
-                    .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 10))
+                    .buttonStyle(.plain)
                 }
 
                 // Active Display Summary Card

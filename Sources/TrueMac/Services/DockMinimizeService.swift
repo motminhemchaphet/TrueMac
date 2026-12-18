@@ -13,6 +13,17 @@ final class DockMinimizeService: ObservableObject {
     nonisolated(unsafe) private var permissionTimer: Timer?
     fileprivate var suppressNextMouseUp: Bool = false
 
+    private enum WindowCycleDirection {
+        case minimizing
+        case restoring
+    }
+
+    /// Tracks per-app minimize/restore direction so clicking a Dock icon cycles through
+    /// windows one-by-one (minimize 1 per click until all minimized, then restore 1 per click).
+    private var appCycleDirection: [pid_t: WindowCycleDirection] = [:]
+    /// LIFO stack of windows minimized by Dock clicks per app PID for predictable 1-by-1 restore.
+    private var minimizedWindowOrder: [pid_t: [AXUIElement]] = [:]
+
     init() {
         refreshPermissionAndState()
         // Periodically check if user granted Accessibility permission in System Settings
@@ -167,58 +178,152 @@ final class DockMinimizeService: ObservableObject {
 
         let frontApp = NSWorkspace.shared.frontmostApplication
         let isFrontmost = (frontApp?.processIdentifier == clickedApp.processIdentifier)
+        let pid = clickedApp.processIdentifier
 
-        let axApp = AXUIElementCreateApplication(clickedApp.processIdentifier)
+        let axApp = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(axApp, 0.08)
         let windows = copyStandardWindows(of: axApp)
         let visibleWindows = windows.filter { !isWindowMinimized($0) }
         let minimizedWindows = windows.filter { isWindowMinimized($0) }
+        let appName = clickedApp.localizedName ?? "App"
 
         if isFrontmost {
-            if !visibleWindows.isEmpty {
-                // Active app has visible windows -> Minimize or Hide like Windows Taskbar!
+            let action = AppSettings.shared.dockMinimizeAction
+
+            // If user explicitly chose Hide App (Cmd+H) and windows are visible, hide the app
+            if action == .hideApp && !visibleWindows.isEmpty {
                 suppressNextMouseUp = true
-                let action = AppSettings.shared.dockMinimizeAction
                 DispatchQueue.main.async { [weak self] in
-                    if action == .hideApp {
-                        clickedApp.hide()
-                        self?.lastEventNote = "Đã ẩn \(clickedApp.localizedName ?? "App")"
-                    } else {
-                        for win in visibleWindows {
-                            AXUIElementSetAttributeValue(win, kAXMinimizedAttribute as CFString, kCFBooleanTrue)
-                        }
-                        self?.lastEventNote = "Đã thu nhỏ \(clickedApp.localizedName ?? "App")"
-                    }
+                    clickedApp.hide()
+                    self?.lastEventNote = "Đã ẩn \(appName)"
                 }
-                return true // Swallow click so Dock doesn't undo minimize
-            } else if !minimizedWindows.isEmpty {
-                // Frontmost app but all windows were minimized -> Restore them!
+                return true
+            }
+
+            if visibleWindows.isEmpty && !minimizedWindows.isEmpty {
+                // All windows minimized -> Restore 1 window per click
                 suppressNextMouseUp = true
+                let target = popNextWindowToRestore(pid: pid, liveMinimized: minimizedWindows)
+                let remainingMin = minimizedWindows.count - 1
+                appCycleDirection[pid] = remainingMin > 0 ? .restoring : .minimizing
                 DispatchQueue.main.async { [weak self] in
-                    for win in minimizedWindows {
-                        AXUIElementSetAttributeValue(win, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
+                    self?.restoreSingleWindow(target, app: clickedApp)
+                    self?.lastEventNote = remainingMin > 0
+                        ? "Mở lại 1 cửa sổ \(appName) (còn \(remainingMin) đang thu nhỏ)"
+                        : "Đã mở lại hết cửa sổ \(appName)"
+                }
+                return true
+            } else if !visibleWindows.isEmpty && minimizedWindows.isEmpty {
+                // All windows visible -> Minimize ONLY 1 (frontmost) window per click
+                suppressNextMouseUp = true
+                let target = pickFrontmostVisibleWindow(axApp: axApp, visibleWindows: visibleWindows)
+                pushMinimizedWindow(target, for: pid)
+                let remainingVis = visibleWindows.count - 1
+                appCycleDirection[pid] = remainingVis > 0 ? .minimizing : .restoring
+                DispatchQueue.main.async { [weak self] in
+                    AXUIElementSetAttributeValue(target, kAXMinimizedAttribute as CFString, kCFBooleanTrue)
+                    self?.lastEventNote = remainingVis > 0
+                        ? "Thu nhỏ 1 cửa sổ \(appName) (còn \(remainingVis) đang mở)"
+                        : "Đã thu nhỏ cửa sổ cuối của \(appName)"
+                }
+                return true
+            } else if !visibleWindows.isEmpty && !minimizedWindows.isEmpty {
+                // Mixed state: follow current cycle direction (minimize 1-by-1 OR restore 1-by-1)
+                let direction = appCycleDirection[pid] ?? .minimizing
+                suppressNextMouseUp = true
+                if direction == .restoring {
+                    let target = popNextWindowToRestore(pid: pid, liveMinimized: minimizedWindows)
+                    let remainingMin = minimizedWindows.count - 1
+                    appCycleDirection[pid] = remainingMin > 0 ? .restoring : .minimizing
+                    DispatchQueue.main.async { [weak self] in
+                        self?.restoreSingleWindow(target, app: clickedApp)
+                        self?.lastEventNote = remainingMin > 0
+                            ? "Mở lại 1 cửa sổ \(appName) (còn \(remainingMin) đang thu nhỏ)"
+                            : "Đã mở lại hết cửa sổ \(appName)"
                     }
-                    clickedApp.activate(options: [])
-                    self?.lastEventNote = "Đã mở lại \(clickedApp.localizedName ?? "App")"
+                } else {
+                    let target = pickFrontmostVisibleWindow(axApp: axApp, visibleWindows: visibleWindows)
+                    pushMinimizedWindow(target, for: pid)
+                    let remainingVis = visibleWindows.count - 1
+                    appCycleDirection[pid] = remainingVis > 0 ? .minimizing : .restoring
+                    DispatchQueue.main.async { [weak self] in
+                        AXUIElementSetAttributeValue(target, kAXMinimizedAttribute as CFString, kCFBooleanTrue)
+                        self?.lastEventNote = remainingVis > 0
+                            ? "Thu nhỏ 1 cửa sổ \(appName) (còn \(remainingVis) đang mở)"
+                            : "Đã thu nhỏ cửa sổ cuối của \(appName)"
+                    }
                 }
                 return true
             }
         } else {
-            // App is in background: if all its windows are minimized, unminimize them cleanly when activating!
+            // App is NOT frontmost:
             if visibleWindows.isEmpty && !minimizedWindows.isEmpty {
+                // All windows are minimized -> Restore ONLY 1 window on this click & enter restoring cycle!
                 suppressNextMouseUp = true
+                let target = popNextWindowToRestore(pid: pid, liveMinimized: minimizedWindows)
+                let remainingMin = minimizedWindows.count - 1
+                appCycleDirection[pid] = remainingMin > 0 ? .restoring : .minimizing
                 DispatchQueue.main.async { [weak self] in
-                    for win in minimizedWindows {
-                        AXUIElementSetAttributeValue(win, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
-                    }
-                    clickedApp.unhide()
-                    clickedApp.activate(options: [])
-                    self?.lastEventNote = "Đã mở lại \(clickedApp.localizedName ?? "App")"
+                    self?.restoreSingleWindow(target, app: clickedApp)
+                    self?.lastEventNote = remainingMin > 0
+                        ? "Mở lại 1 cửa sổ \(appName) (còn \(remainingMin) đang thu nhỏ)"
+                        : "Đã mở lại \(appName)"
                 }
                 return true
+            } else if !visibleWindows.isEmpty {
+                // Background app already has visible windows -> let macOS focus it normally,
+                // and reset direction to .minimizing so subsequent clicks minimize 1 window at a time.
+                appCycleDirection[pid] = .minimizing
             }
         }
 
         return false
+    }
+
+    private func pickFrontmostVisibleWindow(axApp: AXUIElement, visibleWindows: [AXUIElement]) -> AXUIElement {
+        var focusedRef: CFTypeRef?
+        if AXUIElementCopyAttributeValue(axApp, kAXFocusedWindowAttribute as CFString, &focusedRef) == .success,
+           let focusedObj = focusedRef,
+           let match = visibleWindows.first(where: { CFEqual($0, focusedObj) }) {
+            return match
+        }
+        var mainRef: CFTypeRef?
+        if AXUIElementCopyAttributeValue(axApp, kAXMainWindowAttribute as CFString, &mainRef) == .success,
+           let mainObj = mainRef,
+           let match = visibleWindows.first(where: { CFEqual($0, mainObj) }) {
+            return match
+        }
+        return visibleWindows[0]
+    }
+
+    private func pushMinimizedWindow(_ win: AXUIElement, for pid: pid_t) {
+        var stack = minimizedWindowOrder[pid] ?? []
+        stack.removeAll { CFEqual($0, win) }
+        stack.append(win)
+        minimizedWindowOrder[pid] = stack
+    }
+
+    private func popNextWindowToRestore(pid: pid_t, liveMinimized: [AXUIElement]) -> AXUIElement {
+        var stack = (minimizedWindowOrder[pid] ?? []).filter { saved in
+            liveMinimized.contains { CFEqual($0, saved) }
+        }
+        if let last = stack.popLast(),
+           let liveMatch = liveMinimized.first(where: { CFEqual($0, last) }) {
+            minimizedWindowOrder[pid] = stack
+            return liveMatch
+        }
+        minimizedWindowOrder[pid] = stack
+        return liveMinimized[0]
+    }
+
+    private func restoreSingleWindow(_ win: AXUIElement, app: NSRunningApplication) {
+        AXUIElementSetAttributeValue(win, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
+        AXUIElementPerformAction(win, kAXRaiseAction as CFString)
+        AXUIElementSetAttributeValue(win, kAXMainAttribute as CFString, kCFBooleanTrue)
+        if app.isHidden {
+            app.unhide()
+        }
+        app.activate(options: [])
     }
 
     private func findRunningAppForDockIcon(at point: CGPoint) -> NSRunningApplication? {

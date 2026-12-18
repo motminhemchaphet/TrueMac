@@ -255,7 +255,7 @@ struct SettingsTabView: View {
             Label("Thanh Dock kiểu Windows (Click-to-Minimize)", systemImage: "dock.rectangle")
                 .font(.subheadline.weight(.semibold))
 
-            Toggle("Nhấn icon trên Dock để thu nhỏ app đang mở, nhấn lại để mở lên", isOn: $settings.dockClickToMinimize)
+            Toggle("Nhấn icon trên Dock để thu nhỏ / mở lại từng cửa sổ một theo từng lần nhấn", isOn: $settings.dockClickToMinimize)
                 .font(.caption)
                 .onChange(of: settings.dockClickToMinimize) { _, _ in
                     dockService.refreshPermissionAndState()

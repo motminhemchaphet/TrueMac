@@ -26,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settings = AppSettings.shared
     private let systemMonitor = SystemMonitorService()
     private let processMonitor = ProcessMonitorService()
+    private let storageCleaner = StorageCleanerService()
     private let thermalFan = ThermalFanService()
     private let displayManager = DisplayManagerService()
     private let dockService = DockMinimizeService()
@@ -37,6 +38,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     nonisolated(unsafe) private var resignActiveObserver: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        storageCleaner.onDiskSpaceChanged = { [weak self] in
+            self?.systemMonitor.sample()
+        }
         setupPopover()
         setupDockBar()
         setupAutoDismissMonitors()
@@ -185,6 +189,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settings: settings,
             systemMonitor: systemMonitor,
             processMonitor: processMonitor,
+            storageCleaner: storageCleaner,
             thermalFan: thermalFan,
             displayManager: displayManager,
             dockService: dockService,
@@ -199,7 +204,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         let hosting = NSHostingController(rootView: contentView)
         popover = NSPopover()
-        popover.contentSize = NSSize(width: 600, height: 630)
+        popover.contentSize = NSSize(width: 660, height: 650)
         popover.behavior = .transient
         popover.contentViewController = hosting
     }
@@ -298,6 +303,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settings: settings,
             systemMonitor: systemMonitor,
             processMonitor: processMonitor,
+            storageCleaner: storageCleaner,
             thermalFan: thermalFan,
             displayManager: displayManager,
             dockService: dockService,
@@ -309,7 +315,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         )
         let win = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 600, height: 650),
+            contentRect: NSRect(x: 0, y: 0, width: 660, height: 660),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false
