@@ -6,6 +6,7 @@ enum StorageToolMode: String, CaseIterable, Identifiable {
     case junk = "Dọn rác"
     case largeFiles = "File lớn"
     case duplicates = "Trùng lặp"
+    case speedTest = "Tốc độ"
 
     var id: String { rawValue }
     var icon: String {
@@ -13,6 +14,7 @@ enum StorageToolMode: String, CaseIterable, Identifiable {
         case .junk: return "sparkles"
         case .largeFiles: return "doc.badge.arrow.up"
         case .duplicates: return "doc.on.doc"
+        case .speedTest: return "speedometer"
         }
     }
 }

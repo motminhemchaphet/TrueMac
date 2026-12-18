@@ -4,6 +4,7 @@ import AppKit
 struct StorageCleanerView: View {
     @ObservedObject var systemMonitor: SystemMonitorService
     @ObservedObject var cleaner: StorageCleanerService
+    @ObservedObject var benchmark: DiskBenchmarkService
 
     @State private var mode: StorageToolMode = .junk
     @State private var expandedCategories: Set<JunkCategoryKind> = []
@@ -90,6 +91,8 @@ struct StorageCleanerView: View {
                 largeFilesPane
             case .duplicates:
                 duplicateFilesPane
+            case .speedTest:
+                speedBenchmarkPane
             }
         }
         .onAppear {
@@ -165,6 +168,11 @@ struct StorageCleanerView: View {
             return cleaner.largeFiles.isEmpty ? nil : "\(cleaner.largeFiles.count)"
         case .duplicates:
             return cleaner.duplicateGroups.isEmpty ? nil : "\(cleaner.duplicateGroups.count)"
+        case .speedTest:
+            if let r = benchmark.lastResult {
+                return String(format: "%.0f MB/s", r.seqReadMBps)
+            }
+            return nil
         }
     }
 
@@ -814,5 +822,272 @@ struct StorageCleanerView: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
         }
+    }
+
+    // MARK: - Pane 4: Real NVMe / SSD Disk Speed Benchmark (F_NOCACHE)
+
+    private var speedBenchmarkPane: some View {
+        ScrollView {
+            VStack(spacing: 12) {
+                // Volume & Size Controls
+                HStack(spacing: 8) {
+                    Picker("Ổ đĩa", selection: $benchmark.selectedVolumePath) {
+                        ForEach(benchmark.volumes) { vol in
+                            Text("\(vol.isInternal ? "SSD" : "USB") • \(vol.name)")
+                                .tag(vol.url.path)
+                        }
+                    }
+                    .labelsHidden()
+                    .frame(width: 185)
+                    .disabled(benchmark.isRunning)
+
+                    Button {
+                        benchmark.refreshVolumes()
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.caption)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(benchmark.isRunning)
+                    .help("Làm mới danh sách ổ đĩa gắn ngoài")
+
+                    Picker("Dung lượng thử", selection: $benchmark.testSizeMB) {
+                        Text("256 MB").tag(256)
+                        Text("512 MB").tag(512)
+                        Text("1 GB").tag(1024)
+                        Text("2 GB").tag(2048)
+                    }
+                    .labelsHidden()
+                    .frame(width: 92)
+                    .disabled(benchmark.isRunning)
+
+                    Spacer()
+
+                    if benchmark.isRunning {
+                        Button("Dừng đo") {
+                            benchmark.cancelBenchmark()
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    } else {
+                        Button {
+                            benchmark.startBenchmark()
+                        } label: {
+                            Label("Bắt đầu đo", systemImage: "play.fill")
+                                .font(.caption.weight(.bold))
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.orange)
+                        .controlSize(.small)
+                    }
+                }
+
+                if !benchmark.errorMessage.isEmpty {
+                    HStack(spacing: 6) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                            .font(.caption)
+                        Text(benchmark.errorMessage)
+                            .font(.caption)
+                        Spacer()
+                    }
+                    .padding(8)
+                    .background(Color.orange.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
+                }
+
+                // Live Progress Strip
+                if benchmark.isRunning {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            ProgressView().controlSize(.mini)
+                            Text(benchmark.phase.rawValue)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.orange)
+                            Spacer()
+                            Text("\(Int((benchmark.progress * 100).rounded()))%")
+                                .font(.caption.monospacedDigit().weight(.bold))
+                        }
+                        ProgressView(value: benchmark.progress, total: 1.0)
+                            .tint(.orange)
+                    }
+                    .padding(9)
+                    .background(.quaternary.opacity(0.42), in: RoundedRectangle(cornerRadius: 10))
+                }
+
+                // Dual Speedometer Dials (Sequential Write & Sequential Read)
+                HStack(spacing: 12) {
+                    DiskSpeedGaugeCard(
+                        title: "GHI TUẦN TỰ (WRITE)",
+                        subtitle: "F_NOCACHE • fsync",
+                        speedMBps: benchmark.isRunning ? benchmark.liveWriteMBps : (benchmark.lastResult?.seqWriteMBps ?? 0),
+                        maxScaleMBps: 7500,
+                        accent: .cyan,
+                        secondaryAccent: .blue
+                    )
+
+                    DiskSpeedGaugeCard(
+                        title: "ĐỌC TUẦN TỰ (READ)",
+                        subtitle: "F_NOCACHE • Direct",
+                        speedMBps: benchmark.isRunning ? benchmark.liveReadMBps : (benchmark.lastResult?.seqReadMBps ?? 0),
+                        maxScaleMBps: 7500,
+                        accent: .green,
+                        secondaryAccent: .mint
+                    )
+                }
+
+                // Random 4K Performance Row (IOPS & MB/s)
+                if let res = benchmark.lastResult {
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Random 4K Write")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                                Text(String(format: "%.1f MB/s", res.rand4KWriteMBps))
+                                    .font(.callout.monospacedDigit().weight(.bold))
+                                    .foregroundStyle(.cyan)
+                                Text(String(format: "• %.0f IOPS", res.rand4KWriteIOPS))
+                                    .font(.caption2.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(10)
+                        .background(.quaternary.opacity(0.42), in: RoundedRectangle(cornerRadius: 10))
+
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Random 4K Read")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                                Text(String(format: "%.1f MB/s", res.rand4KReadMBps))
+                                    .font(.callout.monospacedDigit().weight(.bold))
+                                    .foregroundStyle(.green)
+                                Text(String(format: "• %.0f IOPS", res.rand4KReadIOPS))
+                                    .font(.caption2.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(10)
+                        .background(.quaternary.opacity(0.42), in: RoundedRectangle(cornerRadius: 10))
+                    }
+                }
+
+                // Benchmark History
+                if !benchmark.history.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Label("Lịch sử đo tốc độ gần đây", systemImage: "clock.arrow.circlepath")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Button("Xóa lịch sử") {
+                                benchmark.clearHistory()
+                            }
+                            .buttonStyle(.plain)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        }
+
+                        ForEach(benchmark.history) { item in
+                            HStack(spacing: 8) {
+                                Text(item.volumeName)
+                                    .font(.caption.weight(.semibold))
+                                    .lineLimit(1)
+                                Text("\(item.testSizeMB) MB")
+                                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 1)
+                                    .background(.secondary.opacity(0.16), in: Capsule())
+                                Spacer()
+                                Text(String(format: "W %.0f MB/s", item.seqWriteMBps))
+                                    .font(.caption.monospacedDigit().weight(.bold))
+                                    .foregroundStyle(.cyan)
+                                Text(String(format: "R %.0f MB/s", item.seqReadMBps))
+                                    .font(.caption.monospacedDigit().weight(.bold))
+                                    .foregroundStyle(.green)
+                                Text(Self.dateFormatter.string(from: item.date))
+                                    .font(.system(size: 9.5, design: .monospaced))
+                                    .foregroundStyle(.tertiary)
+                            }
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 5)
+                            .background(.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 7))
+                        }
+                    }
+                    .padding(10)
+                    .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 10))
+                } else {
+                    Text("Đo trực tiếp tốc độ phần cứng NVMe/SSD không qua RAM Cache (F_NOCACHE + fsync) và tự động xóa tệp thử ngay sau khi xong.")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 16)
+                }
+            }
+            .padding(14)
+        }
+        .onAppear {
+            benchmark.refreshVolumes()
+        }
+    }
+}
+
+private struct DiskSpeedGaugeCard: View {
+    let title: String
+    let subtitle: String
+    let speedMBps: Double
+    let maxScaleMBps: Double
+    let accent: Color
+    let secondaryAccent: Color
+
+    private var normalized: Double {
+        guard speedMBps > 0 else { return 0 }
+        // Non-linear scale so both 500 MB/s USB SSDs and 6000 MB/s NVMe drives read clearly!
+        return min(1.0, pow(speedMBps / maxScaleMBps, 0.72))
+    }
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Text(title)
+                .font(.system(size: 10.5, weight: .bold))
+                .foregroundStyle(.secondary)
+
+            ZStack {
+                Circle()
+                    .trim(from: 0.14, to: 0.86)
+                    .stroke(Color.secondary.opacity(0.18), style: StrokeStyle(lineWidth: 11, lineCap: .round))
+                    .rotationEffect(.degrees(90))
+
+                Circle()
+                    .trim(from: 0.14, to: 0.14 + 0.72 * normalized)
+                    .stroke(
+                        LinearGradient(colors: [accent, secondaryAccent], startPoint: .leading, endPoint: .trailing),
+                        style: StrokeStyle(lineWidth: 11, lineCap: .round)
+                    )
+                    .rotationEffect(.degrees(90))
+                    .animation(.easeOut(duration: 0.25), value: normalized)
+
+                VStack(spacing: 1) {
+                    Text(speedMBps > 0 ? String(format: "%.0f", speedMBps) : "—")
+                        .font(.system(size: 26, weight: .heavy, design: .rounded).monospacedDigit())
+                        .foregroundStyle(speedMBps > 0 ? accent : .secondary)
+                    Text("MB/s")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(width: 126, height: 112)
+
+            Text(subtitle)
+                .font(.system(size: 9.5, design: .monospaced))
+                .foregroundStyle(.tertiary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .padding(.horizontal, 10)
+        .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 12))
     }
 }

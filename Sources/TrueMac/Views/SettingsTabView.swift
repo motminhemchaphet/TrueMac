@@ -211,6 +211,7 @@ struct SettingsTabView: View {
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 6) {
                 metricToggle("Nút chuyển nhanh VI / EN", binding: $settings.showInputIndicator)
                 metricToggle("Ngăn chứa tạm (Kéo thả file)", binding: $settings.showShelfInDockBar)
+                metricToggle("Nút Lệnh Terminal (>_)", binding: $settings.showTerminalInDockBar)
                 metricToggle("Đồng hồ (Dock Bar)", binding: $settings.showClockInDockBar)
                 metricToggle("Hiển thị ngày (T4, 16/12)", binding: $settings.showClockDate)
                     .disabled(!settings.showClockInDockBar)

@@ -85,7 +85,7 @@ struct DockBarView: View {
     }
 
     private var hasAnyVisibleSection: Bool {
-        hasAnyHardwareMetric || hasAnyThermalMetric || (settings.hasAnyDisplayMetricEnabled && displayManager.primaryDisplay != nil) || settings.showInputIndicator || settings.showShelfInDockBar || settings.showClockInDockBar
+        hasAnyHardwareMetric || hasAnyThermalMetric || (settings.hasAnyDisplayMetricEnabled && displayManager.primaryDisplay != nil) || settings.showInputIndicator || settings.showShelfInDockBar || settings.showTerminalInDockBar || settings.showClockInDockBar
     }
 
     var body: some View {
@@ -174,7 +174,7 @@ struct DockBarView: View {
                         ) {
                             onSelectTab(.storage)
                         }
-                        .help("Click để quét & dọn rác hệ thống, tìm file lớn và file trùng lặp")
+                        .help("Click để dọn rác SSD, tìm file lớn/trùng lặp & đo tốc độ ổ cứng")
                     }
                 }
             }
@@ -244,9 +244,31 @@ struct DockBarView: View {
                 )
             }
 
+            // 4.6. Compact Terminal Command List Quick Button
+            if settings.showTerminalInDockBar {
+                if hasAnyHardwareMetric || hasAnyThermalMetric || (settings.hasAnyDisplayMetricEnabled && displayManager.primaryDisplay != nil) || settings.showInputIndicator || settings.showShelfInDockBar {
+                    glassDivider
+                }
+                HoverGlassPill(isLight: isLightTheme, scale: s, action: { onSelectTab(.terminal) }) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 6 * s, style: .continuous)
+                            .fill(isLightTheme ? Color.black.opacity(0.10) : Color(red: 0.08, green: 0.14, blue: 0.12).opacity(0.85))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 6 * s, style: .continuous)
+                                    .strokeBorder(Color.green.opacity(0.55), lineWidth: 0.9)
+                            )
+                            .frame(width: 24 * s, height: 22 * s)
+                        Image(systemName: "terminal.fill")
+                            .font(.system(size: 10.5 * s, weight: .bold))
+                            .foregroundStyle(.green)
+                    }
+                }
+                .help("Danh sách lệnh Terminal đã lưu — Click để mở hoặc chạy nhanh bằng chuột phải")
+            }
+
             // 5. Clean Digital Clock Widget
             if settings.showClockInDockBar {
-                if hasAnyHardwareMetric || hasAnyThermalMetric || (settings.hasAnyDisplayMetricEnabled && displayManager.primaryDisplay != nil) || settings.showInputIndicator || settings.showShelfInDockBar {
+                if hasAnyHardwareMetric || hasAnyThermalMetric || (settings.hasAnyDisplayMetricEnabled && displayManager.primaryDisplay != nil) || settings.showInputIndicator || settings.showShelfInDockBar || settings.showTerminalInDockBar {
                     glassDivider
                 }
                 DockDigitalClockWidget(

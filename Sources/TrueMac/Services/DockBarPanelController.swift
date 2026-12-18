@@ -217,6 +217,7 @@ final class DockBarPanelController: NSObject {
     private let displayManager: DisplayManagerService
     private let vietnameseInput: VietnameseInputService
     private let dropShelf: DropShelfService
+    private let terminalCommands: TerminalCommandService
     private let onSelectTab: (TrueMacTab, NSView) -> Void
     private let onOpenProcesses: (ResourceProcessKind, NSView) -> Void
 
@@ -227,6 +228,7 @@ final class DockBarPanelController: NSObject {
         displayManager: DisplayManagerService,
         vietnameseInput: VietnameseInputService,
         dropShelf: DropShelfService,
+        terminalCommands: TerminalCommandService,
         onSelectTab: @escaping (TrueMacTab, NSView) -> Void,
         onOpenProcesses: @escaping (ResourceProcessKind, NSView) -> Void
     ) {
@@ -236,6 +238,7 @@ final class DockBarPanelController: NSObject {
         self.displayManager = displayManager
         self.vietnameseInput = vietnameseInput
         self.dropShelf = dropShelf
+        self.terminalCommands = terminalCommands
         self.onSelectTab = onSelectTab
         self.onOpenProcesses = onOpenProcesses
         super.init()
@@ -477,13 +480,37 @@ final class DockBarPanelController: NSObject {
             guard let self = self, let v = self.panel?.contentView else { return }
             self.onSelectTab(.overview, v)
         })
-        menu.addItem(makeActionItem("Quét & Dọn dẹp SSD (Rác / File lớn / Trùng lặp)") { [weak self] in
+        menu.addItem(makeActionItem("Quét & Dọn dẹp SSD / Đo tốc độ ổ cứng") { [weak self] in
             guard let self = self, let v = self.panel?.contentView else { return }
             self.onSelectTab(.storage, v)
         })
         menu.addItem(makeActionItem("Ngăn chứa tạm (Kéo thả file)") { [weak self] in
             self?.onToggleDropShelf?()
         })
+
+        // Quick-Run Terminal Commands Submenu (1-click run any saved command!)
+        let termParent = NSMenuItem(title: "Chạy nhanh lệnh Terminal", action: nil, keyEquivalent: "")
+        let termMenu = NSMenu(title: "Chạy nhanh lệnh Terminal")
+        let savedCmds = terminalCommands.sortedCommands
+        if savedCmds.isEmpty {
+            let emptyItem = NSMenuItem(title: "(Chưa có lệnh nào được lưu)", action: nil, keyEquivalent: "")
+            emptyItem.isEnabled = false
+            termMenu.addItem(emptyItem)
+        } else {
+            for cmd in savedCmds {
+                let prefix = cmd.isPinned ? "★ " : "▶ "
+                termMenu.addItem(makeActionItem("\(prefix)\(cmd.name)") { [weak self] in
+                    self?.terminalCommands.runCommand(cmd)
+                })
+            }
+        }
+        termMenu.addItem(.separator())
+        termMenu.addItem(makeActionItem("Quản lý danh sách lệnh Terminal...") { [weak self] in
+            guard let self = self, let v = self.panel?.contentView else { return }
+            self.onSelectTab(.terminal, v)
+        })
+        termParent.submenu = termMenu
+        menu.addItem(termParent)
         menu.addItem(makeActionItem("Đổi độ phân giải / Màu màn hình") { [weak self] in
             guard let self = self, let v = self.panel?.contentView else { return }
             self.onSelectTab(.display, v)
@@ -516,6 +543,7 @@ final class DockBarPanelController: NSObject {
         metricsMenu.addItem(.separator())
         metricsMenu.addItem(makeActionItem("Nút bộ gõ VI / EN", checked: settings.showInputIndicator) { [weak self] in self?.settings.showInputIndicator.toggle() })
         metricsMenu.addItem(makeActionItem("Ngăn chứa tạm (Kéo thả file)", checked: settings.showShelfInDockBar) { [weak self] in self?.settings.showShelfInDockBar.toggle() })
+        metricsMenu.addItem(makeActionItem("Nút Lệnh Terminal (>_)", checked: settings.showTerminalInDockBar) { [weak self] in self?.settings.showTerminalInDockBar.toggle() })
         metricsMenu.addItem(makeActionItem("Đồng hồ", checked: settings.showClockInDockBar) { [weak self] in self?.settings.showClockInDockBar.toggle() })
         metricsMenu.addItem(makeActionItem("Ngày tháng", checked: settings.showClockDate) { [weak self] in self?.settings.showClockDate.toggle() })
         metricsMenu.addItem(makeActionItem("Hiển thị giây (:ss)", checked: settings.showClockSeconds) { [weak self] in self?.settings.showClockSeconds.toggle() })

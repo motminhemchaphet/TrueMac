@@ -5,6 +5,7 @@ enum TrueMacTab: String, CaseIterable, Identifiable {
     case overview = "Tổng quan"
     case processes = "Tiến trình"
     case storage = "SSD"
+    case terminal = "Terminal"
     case display = "Màn hình"
     case fan = "Quạt"
     case input = "Bộ gõ"
@@ -17,6 +18,7 @@ enum TrueMacTab: String, CaseIterable, Identifiable {
         case .overview: return "gauge.with.dots.needle.33percent"
         case .processes: return "list.bullet.rectangle.portrait"
         case .storage: return "internaldrive.fill"
+        case .terminal: return "terminal.fill"
         case .display: return "display"
         case .fan: return "fanblades"
         case .input: return "keyboard"
@@ -38,6 +40,8 @@ struct MainPopoverView: View {
     @ObservedObject var systemMonitor: SystemMonitorService
     @ObservedObject var processMonitor: ProcessMonitorService
     @ObservedObject var storageCleaner: StorageCleanerService
+    @ObservedObject var diskBenchmark: DiskBenchmarkService
+    @ObservedObject var terminalCommands: TerminalCommandService
     @ObservedObject var thermalFan: ThermalFanService
     @ObservedObject var displayManager: DisplayManagerService
     @ObservedObject var dockService: DockMinimizeService
@@ -98,21 +102,23 @@ struct MainPopoverView: View {
             .padding(.bottom, 10)
 
             // Tab Strip
-            HStack(spacing: 4) {
+            HStack(spacing: 3) {
                 ForEach(TrueMacTab.allCases) { tab in
                     Button {
                         withAnimation(.easeInOut(duration: 0.15)) {
                             navigation.selectedTab = tab
                         }
                     } label: {
-                        HStack(spacing: 5) {
+                        HStack(spacing: 4) {
                             Image(systemName: tab.icon)
-                                .font(.caption)
+                                .font(.system(size: 10.5))
                             Text(tab.rawValue)
-                                .font(.caption.weight(.semibold))
+                                .font(.system(size: 11, weight: .semibold))
+                                .lineLimit(1)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
+                        .padding(.horizontal, 2)
                         .background(navigation.selectedTab == tab ? Color.accentColor : Color.clear, in: RoundedRectangle(cornerRadius: 7))
                         .foregroundStyle(navigation.selectedTab == tab ? .white : .secondary)
                     }
@@ -151,8 +157,11 @@ struct MainPopoverView: View {
                 case .storage:
                     StorageCleanerView(
                         systemMonitor: systemMonitor,
-                        cleaner: storageCleaner
+                        cleaner: storageCleaner,
+                        benchmark: diskBenchmark
                     )
+                case .terminal:
+                    TerminalCommandsView(service: terminalCommands)
                 case .display:
                     DisplayTabView(displayManager: displayManager)
                 case .fan:
@@ -175,6 +184,6 @@ struct MainPopoverView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(width: 660, height: 650)
+        .frame(width: 690, height: 650)
     }
 }

@@ -116,6 +116,7 @@ final class AppSettings: ObservableObject {
     @AppStorage("dockbar_showDate") var showClockDate: Bool = true
     @AppStorage("dockbar_showSeconds") var showClockSeconds: Bool = false
     @AppStorage("dockbar_showShelf") var showShelfInDockBar: Bool = true
+    @AppStorage("dockbar_showTerminal") var showTerminalInDockBar: Bool = true
     @AppStorage("dockbar_scale") var dockBarScale: Double = 1.0
     @AppStorage("dockbar_height") var dockBarHeight: Double = 52.0
     @AppStorage("dockbar_autoSyncMacDockSize") var autoSyncMacDockSize: Bool = true
