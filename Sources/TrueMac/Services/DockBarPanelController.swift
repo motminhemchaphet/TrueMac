@@ -220,11 +220,8 @@ final class DockBarPanelController: NSObject {
         let slot: DockSlot
         var panel: DraggableDockPanel?
         var hostingController: NSHostingController<DockBarView>?
-        var velocityX: Double = 0
-        var velocityY: Double = 0
-        var cached1xWidth: Double = 0
-        var cached1xHeight: Double = 0
-        var lastScaleSetAt: CFAbsoluteTime = 0
+        var isHiddenForDockOverlap: Bool = false
+        var restingTargetFrame: NSRect = .zero
 
         init(slot: DockSlot) {
             self.slot = slot
@@ -254,7 +251,6 @@ final class DockBarPanelController: NSObject {
     private var cachedFirstDockItem: AXUIElement?
     private var cachedLastDockItem: AXUIElement?
     private var hoverTrackDeadline: TimeInterval = 0
-    private var lastDisplayLinkTime: CFTimeInterval = 0
     private static let referenceDockBarHeight: Double = 52.0
 
     var onAutoHideForFullScreen: (() -> Void)?
@@ -413,7 +409,8 @@ final class DockBarPanelController: NSObject {
         isHiddenForFullScreen = false
         reposition(animated: false, forceSizeUpdate: true)
         for h in allHolders {
-            if shouldShowSlot(h.slot) {
+            if shouldShowSlot(h.slot) && !h.isHiddenForDockOverlap {
+                h.panel?.ignoresMouseEvents = false
                 h.panel?.alphaValue = 1.0
                 h.panel?.orderFrontRegardless()
             } else {
@@ -445,6 +442,8 @@ final class DockBarPanelController: NSObject {
         }
         isHiddenForFullScreen = false
         for h in allHolders {
+            h.isHiddenForDockOverlap = false
+            h.panel?.ignoresMouseEvents = false
             h.panel?.alphaValue = 1.0
             h.panel?.orderOut(nil)
         }
@@ -453,15 +452,15 @@ final class DockBarPanelController: NSObject {
     func refreshLayout(animated: Bool = true) {
         guard !isUserInteracting, !isHiddenForFullScreen else { return }
         for h in allHolders {
-            h.cached1xWidth = 0
-            h.cached1xHeight = 0
             if shouldShowSlot(h.slot) {
                 if h.panel == nil { createPanel(for: h) }
-                if h.panel?.isVisible == false {
+                if h.panel?.isVisible == false && !h.isHiddenForDockOverlap {
+                    h.panel?.ignoresMouseEvents = false
                     h.panel?.alphaValue = 1.0
                     h.panel?.orderFrontRegardless()
                 }
             } else {
+                h.isHiddenForDockOverlap = false
                 h.panel?.orderOut(nil)
             }
         }
@@ -853,11 +852,16 @@ final class DockBarPanelController: NSObject {
         return Self.referenceDockBarHeight
     }
 
-    private func stableDockRect(on screen: NSScreen) -> CGRect? {
-        // Always track live Dock pill bounds so hover magnification smoothly pushes True Mac aside instead of getting covered
-        if let rect = queryNativeDockPillRect(on: screen) {
-            lastStableDockRect = rect
-            return rect
+    private func restingDockRect(on screen: NSScreen) -> CGRect? {
+        if let live = queryNativeDockPillRect(on: screen) {
+            // While cursor is hovering near macOS Dock, freeze the resting anchor so panels stay still
+            // and simply fade out / fade in instead of shifting or shrinking.
+            if isCursorNearDockZone(), let cached = lastStableDockRect,
+               screen.frame.insetBy(dx: -20, dy: -20).contains(CGPoint(x: cached.midX, y: cached.midY)) {
+                return cached
+            }
+            lastStableDockRect = live
+            return live
         }
         if let cached = lastStableDockRect,
            screen.frame.insetBy(dx: -20, dy: -20).contains(CGPoint(x: cached.midX, y: cached.midY)) {
@@ -866,27 +870,8 @@ final class DockBarPanelController: NSObject {
         return nil
     }
 
-    private func measured1xGlassWidth(for slot: DockSlot) -> Double {
-        let holder = self.holder(for: slot)
-        if holder.cached1xWidth > 0 && (CFAbsoluteTimeGetCurrent() - holder.lastScaleSetAt) < 0.14 {
-            return holder.cached1xWidth
-        }
-        let appliedScale = max(0.35, min(2.40, min(settings.dockBarScale, layoutState.maxScale(for: slot))))
-        var currentGlassW: Double = 0
-        if let hosting = holder.hostingController {
-            hosting.view.layoutSubtreeIfNeeded()
-            let fw = Double(hosting.view.fittingSize.width) - 16.0
-            if fw >= 24.0 {
-                currentGlassW = fw
-            }
-        }
-        if currentGlassW < 24.0, let p = holder.panel, p.frame.width >= 40.0 {
-            currentGlassW = Double(p.frame.width) - 16.0
-        }
-        guard currentGlassW >= 24.0 else { return holder.cached1xWidth }
-        let w1x = currentGlassW / appliedScale
-        holder.cached1xWidth = w1x
-        return w1x
+    private func liveDockRect(on screen: NSScreen) -> CGRect? {
+        axDockReader.latestRect() ?? queryNativeDockPillRect(on: screen)
     }
 
     private func refreshSlowDockMetrics(on screen: NSScreen, dockRect: CGRect?) {
@@ -895,7 +880,6 @@ final class DockBarPanelController: NSObject {
         cachedDockEdge = edge
         cachedDockThickness = thickness
 
-        // Refresh cached AX children pointers cleanly at 0.35s slow cadence
         if AXIsProcessTrusted(),
            let dockApp = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first {
             if cachedDockPID != dockApp.processIdentifier || cachedAXDockList == nil {
@@ -926,34 +910,11 @@ final class DockBarPanelController: NSObject {
         }
     }
 
-    private func measured1xGlassHeight(for slot: DockSlot) -> Double {
-        let holder = self.holder(for: slot)
-        if holder.cached1xHeight > 0 && (CFAbsoluteTimeGetCurrent() - holder.lastScaleSetAt) < 0.14 {
-            return holder.cached1xHeight
-        }
-        let appliedScale = max(0.35, min(2.40, min(settings.dockBarScale, layoutState.maxScale(for: slot))))
-        var currentGlassH: Double = 0
-        if let hosting = holder.hostingController {
-            hosting.view.layoutSubtreeIfNeeded()
-            let fh = Double(hosting.view.fittingSize.height) - 16.0
-            if fh >= 32.0 {
-                currentGlassH = fh
-            }
-        }
-        if currentGlassH < 32.0, let p = holder.panel, p.frame.height >= 48.0 {
-            currentGlassH = Double(p.frame.height) - 16.0
-        }
-        guard currentGlassH >= 32.0 else { return holder.cached1xHeight }
-        let h1x = currentGlassH / appliedScale
-        holder.cached1xHeight = h1x
-        return h1x
-    }
-
     @discardableResult
     private func syncSizeWithMacDockIfNeeded(force: Bool, useCachedPrefs: Bool = false) -> Bool {
         guard let screen = currentTargetScreen() ?? NSScreen.main ?? NSScreen.screens.first else { return false }
 
-        let dockRect = stableDockRect(on: screen)
+        let dockRect = restingDockRect(on: screen)
         if !useCachedPrefs || cachedDockThickness <= 0 {
             refreshSlowDockMetrics(on: screen, dockRect: dockRect)
         }
@@ -965,33 +926,15 @@ final class DockBarPanelController: NSObject {
         let orientationChanged = (layoutState.isVertical != shouldBeVertical)
         if orientationChanged {
             layoutState.isVertical = shouldBeVertical
-            let now = CFAbsoluteTimeGetCurrent()
-            for h in allHolders {
-                h.cached1xWidth = 0
-                h.cached1xHeight = 0
-                h.lastScaleSetAt = now
-            }
-            layoutState.setMaxScale(2.40, for: .left)
-            layoutState.setMaxScale(2.40, for: .right)
-            if settings.autoSyncMacDockSize {
-                let target = min(2.40, max(0.35, (dockThickness / Self.referenceDockBarHeight * 1000.0).rounded() / 1000.0))
-                lastSyncedMacDockThickness = dockThickness
-                settings.dockBarHeight = Self.referenceDockBarHeight
-                settings.dockBarScale = target
-            }
-            return true
         }
 
-        // Prevent cap recalculation while SwiftUI is settling from a very recent scale change
-        let recentlyScaled = (CFAbsoluteTimeGetCurrent() - max(leftHolder.lastScaleSetAt, rightHolder.lastScaleSetAt)) < 0.14
-        if recentlyScaled && !force {
-            return false
-        }
+        // Always keep 1:1 macOS Dock scale without shrinking when Dock grows; overlapped bars fade out instead!
+        layoutState.setMaxScale(2.40, for: .left)
+        layoutState.setMaxScale(2.40, for: .right)
 
-        var targetBaseScale = settings.dockBarScale
         var baseScaleChanged = false
         if force || settings.autoSyncMacDockSize {
-            targetBaseScale = min(2.40, max(0.35, (dockThickness / Self.referenceDockBarHeight * 1000.0).rounded() / 1000.0))
+            let targetBaseScale = min(2.40, max(0.35, (dockThickness / Self.referenceDockBarHeight * 1000.0).rounded() / 1000.0))
             if force
                 || abs(lastSyncedMacDockThickness - dockThickness) >= 0.5
                 || abs(settings.dockBarHeight - Self.referenceDockBarHeight) > 0.5
@@ -1003,94 +946,7 @@ final class DockBarPanelController: NSObject {
             }
         }
 
-        // Compute independent auto-shrink caps per slot so neither Dock overlaps macOS Dock or screen edges
-        let prevLeftCap = layoutState.leftMaxScale
-        let prevRightCap = layoutState.rightMaxScale
-        let hasRight = shouldShowSlot(.right)
-        let scrFrame = screen.frame
-        let visFrame = screen.visibleFrame
-
-        var nextLeftCap = 2.40
-        var nextRightCap = 2.40
-
-        if shouldBeVertical {
-            let leftH1x = measured1xGlassHeight(for: .left)
-            let rightH1x = hasRight ? measured1xGlassHeight(for: .right) : 0
-            let visTop = visFrame.maxY - 6.0
-            let visBot = scrFrame.minY + 6.0
-
-            if let dr = dockRect, dr.height > dr.width {
-                let availTop = max(40.0, Double(visTop - (dr.maxY + 8.0)) - 6.0)
-                let availBot = max(40.0, Double((dr.minY - 8.0) - visBot) - 6.0)
-                if leftH1x >= 40.0 {
-                    let raw = (availTop / leftH1x) * 0.985
-                    nextLeftCap = min(2.40, max(0.35, (raw * 1000.0).rounded() / 1000.0))
-                }
-                if hasRight && rightH1x >= 40.0 {
-                    let raw = (availBot / rightH1x) * 0.985
-                    nextRightCap = min(2.40, max(0.35, (raw * 1000.0).rounded() / 1000.0))
-                }
-            } else {
-                let gap = hasRight ? 18.0 : 0.0
-                let sharedAvail = max(80.0, Double(visTop - visBot) - gap)
-                let totalH1x = leftH1x + rightH1x
-                if totalH1x >= 40.0 {
-                    let raw = (sharedAvail / totalH1x) * 0.985
-                    let sharedCap = min(2.40, max(0.35, (raw * 1000.0).rounded() / 1000.0))
-                    nextLeftCap = sharedCap
-                    nextRightCap = sharedCap
-                }
-            }
-            // Keep both Top & Bottom vertical bars identical width!
-            let uniformVertCap = min(nextLeftCap, nextRightCap)
-            nextLeftCap = uniformVertCap
-            nextRightCap = uniformVertCap
-        } else {
-            let leftW1x = measured1xGlassWidth(for: .left)
-            let rightW1x = hasRight ? measured1xGlassWidth(for: .right) : 0
-            let dockIsHorizontal = (dockEdge == .bottom || dockEdge == .top)
-            let splitAroundHorizontalDock = (effectiveMode == .followMacDock || effectiveMode == .bottomCorners)
-                && dockIsHorizontal
-                && (dockRect != nil)
-                && (dockRect!.width > dockRect!.height)
-                && !(effectiveMode == .bottomCorners && dockEdge == .top)
-
-            if splitAroundHorizontalDock, let dr = dockRect {
-                let availLeft = max(40.0, Double(dr.minX - scrFrame.minX) - 14.0)
-                let availRight = max(40.0, Double(scrFrame.maxX - dr.maxX) - 14.0)
-                if leftW1x >= 40.0 {
-                    let raw = (availLeft / leftW1x) * 0.985
-                    nextLeftCap = min(2.40, max(0.35, (raw * 1000.0).rounded() / 1000.0))
-                }
-                if hasRight && rightW1x >= 40.0 {
-                    let raw = (availRight / rightW1x) * 0.985
-                    nextRightCap = min(2.40, max(0.35, (raw * 1000.0).rounded() / 1000.0))
-                }
-            } else if effectiveMode != .freeFloating {
-                let edgeForClearance: MacDockEdge = (effectiveMode == .topCorners) ? .top : .bottom
-                let (safeMinX, safeMaxX) = horizontalSafeBounds(on: screen, edge: edgeForClearance, dockEdge: dockEdge, dockRect: dockRect, barThickness: dockThickness)
-                let gap = hasRight ? 18.0 : 0.0
-                let sharedAvail = max(80.0, Double(safeMaxX - safeMinX) - gap)
-                let totalW1x = leftW1x + rightW1x
-                if totalW1x >= 40.0 {
-                    let raw = (sharedAvail / totalW1x) * 0.985
-                    let sharedCap = min(2.40, max(0.35, (raw * 1000.0).rounded() / 1000.0))
-                    nextLeftCap = sharedCap
-                    nextRightCap = sharedCap
-                }
-            }
-        }
-
-        layoutState.setMaxScale(nextLeftCap, for: .left)
-        layoutState.setMaxScale(nextRightCap, for: .right)
-
-        let capChanged = abs(prevLeftCap - nextLeftCap) > 0.012 || abs(prevRightCap - nextRightCap) > 0.012
-        if baseScaleChanged || capChanged {
-            let now = CFAbsoluteTimeGetCurrent()
-            leftHolder.lastScaleSetAt = now
-            rightHolder.lastScaleSetAt = now
-        }
-        return baseScaleChanged || capChanged
+        return orientationChanged || baseScaleChanged
     }
 
     /// Auto-aligns both Docks neatly alongside the native macOS Dock (and re-enables auto-sync).
@@ -1181,31 +1037,22 @@ final class DockBarPanelController: NSObject {
         let primaryH = NSScreen.screens.first?.frame.height ?? screen.frame.height
         axDockReader.startPolling(primaryHeight: primaryH)
 
-        lastDisplayLinkTime = CFAbsoluteTimeGetCurrent()
         let link = screen.displayLink(target: self, selector: #selector(onDisplayLinkTick(_:)))
         link.add(to: .main, forMode: .common)
         hoverDisplayLink = link
     }
 
     @objc private func onDisplayLinkTick(_ link: CADisplayLink) {
-        let now = CFAbsoluteTimeGetCurrent()
-        let rawDT = link.targetTimestamp - link.timestamp
-        let dt = min(0.035, max(0.002, (rawDT > 0.001 && rawDT < 0.1) ? rawDT : (now - lastDisplayLinkTime)))
-        lastDisplayLinkTime = now
-        performHoverTrackTick(dt: dt)
+        performHoverTrackTick()
     }
 
     private func stopHoverDisplayLink() {
         hoverDisplayLink?.invalidate()
         hoverDisplayLink = nil
         axDockReader.stopPolling()
-        leftHolder.velocityX = 0
-        leftHolder.velocityY = 0
-        rightHolder.velocityX = 0
-        rightHolder.velocityY = 0
     }
 
-    private func performHoverTrackTick(dt: Double) {
+    private func performHoverTrackTick() {
         guard !isUserInteracting, !isHiddenForFullScreen else { return }
         guard let screen = currentTargetScreen() ?? NSScreen.main ?? NSScreen.screens.first else { return }
 
@@ -1214,53 +1061,70 @@ final class DockBarPanelController: NSObject {
             hoverTrackDeadline = Date().timeIntervalSinceReferenceDate + 0.55
         }
 
-        guard settings.dockPairPlacement != .freeFloating else {
-            if Date().timeIntervalSinceReferenceDate > hoverTrackDeadline {
-                stopHoverDisplayLink()
-            }
-            return
-        }
+        let liveRect = liveDockRect(on: screen)
+        updateDockOverlapVisibility(liveDockRect: liveRect, on: screen)
 
-        // Read off-main-thread cached AX Dock pill rect (zero IPC stalls on VSync thread!)
-        let dockRect = axDockReader.latestRect() ?? stableDockRect(on: screen)
-        if let dr = dockRect {
-            lastStableDockRect = dr
-        }
-        let dockEdge = cachedDockEdge
-
-        // Re-evaluate auto-shrink scale ONLY when Dock expansion squeezes panels against screen edges
-        if let dr = dockRect {
-            let wasShrunk = layoutState.leftMaxScale < settings.dockBarScale - 0.02 || layoutState.rightMaxScale < settings.dockBarScale - 0.02
-            if layoutState.isVertical && dr.height > dr.width {
-                let leftH = leftHolder.panel?.frame.height ?? 0
-                let rightH = shouldShowSlot(.right) ? (rightHolder.panel?.frame.height ?? 0) : 0
-                let topCrowded = leftH > 40 && (screen.visibleFrame.maxY - 6.0 - (dr.maxY + 8.0)) < (leftH - 12.0)
-                let botCrowded = rightH > 40 && ((dr.minY - 8.0) - (screen.frame.minY + 6.0)) < (rightH - 12.0)
-                if topCrowded || botCrowded || wasShrunk {
-                    if syncSizeWithMacDockIfNeeded(force: false, useCachedPrefs: true) {
-                        reposition(animated: false, forceSizeUpdate: true, smoothHoverDockRect: dockRect, smoothHover: true, springDT: dt)
-                        return
-                    }
-                }
-            } else if !layoutState.isVertical && (dockEdge == .bottom || dockEdge == .top) && dr.width > dr.height {
-                let leftW = leftHolder.panel?.frame.width ?? 0
-                let rightW = shouldShowSlot(.right) ? (rightHolder.panel?.frame.width ?? 0) : 0
-                let leftCrowded = leftW > 40 && (dr.minX - screen.frame.minX - 14.0) < (leftW - 14.0)
-                let rightCrowded = rightW > 40 && (screen.frame.maxX - dr.maxX - 14.0) < (rightW - 14.0)
-                if leftCrowded || rightCrowded || wasShrunk {
-                    if syncSizeWithMacDockIfNeeded(force: false, useCachedPrefs: true) {
-                        reposition(animated: false, forceSizeUpdate: true, smoothHoverDockRect: dockRect, smoothHover: true, springDT: dt)
-                        return
-                    }
-                }
-            }
-        }
-
-        reposition(animated: false, forceSizeUpdate: false, smoothHoverDockRect: dockRect, smoothHover: true, springDT: dt)
-
-        let settled = abs(leftHolder.velocityX) < 1.0 && abs(rightHolder.velocityX) < 1.0
-        if !near && settled && Date().timeIntervalSinceReferenceDate > hoverTrackDeadline {
+        if !near && Date().timeIntervalSinceReferenceDate > hoverTrackDeadline {
             stopHoverDisplayLink()
+        }
+    }
+
+    private func updateDockOverlapVisibility(liveDockRect: CGRect?, on screen: NSScreen) {
+        guard !isHiddenForFullScreen else { return }
+
+        for holder in allHolders {
+            let slotActive = shouldShowSlot(holder.slot)
+            guard slotActive, let panel = holder.panel else { continue }
+            let target = holder.restingTargetFrame
+            guard target.width > 20 && target.height > 20 else { continue }
+
+            let glass = target.insetBy(dx: 8.0, dy: 8.0)
+            let outOfBounds: Bool
+            if settings.dockPairPlacement == .freeFloating {
+                outOfBounds = false
+            } else {
+                let topLimit = (settings.dockPairPlacement == .topCorners)
+                    ? max(screen.frame.maxY - 2.0, screen.visibleFrame.maxY - 2.0)
+                    : (screen.visibleFrame.maxY - 2.0)
+                outOfBounds = glass.minX < screen.frame.minX + 2.0
+                    || glass.maxX > screen.frame.maxX - 2.0
+                    || glass.minY < screen.frame.minY + 2.0
+                    || glass.maxY > topLimit
+            }
+
+            let pad: CGFloat = holder.isHiddenForDockOverlap ? 7.0 : 3.0
+            let dockEncroached = liveDockRect?.insetBy(dx: -pad, dy: -pad).intersects(glass) ?? false
+            let shouldFadeOut = outOfBounds || dockEncroached
+
+            if shouldFadeOut && !holder.isHiddenForDockOverlap {
+                let slot = holder.slot
+                holder.isHiddenForDockOverlap = true
+                panel.ignoresMouseEvents = true
+                NSAnimationContext.runAnimationGroup({ ctx in
+                    ctx.duration = 0.16
+                    ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                    panel.animator().alphaValue = 0.0
+                }, completionHandler: { [weak self] in
+                    Task { @MainActor [weak self] in
+                        guard let self = self else { return }
+                        let targetHolder = self.holder(for: slot)
+                        if targetHolder.isHiddenForDockOverlap && !self.isHiddenForFullScreen {
+                            targetHolder.panel?.orderOut(nil)
+                        }
+                    }
+                })
+            } else if !shouldFadeOut && holder.isHiddenForDockOverlap {
+                holder.isHiddenForDockOverlap = false
+                panel.ignoresMouseEvents = false
+                panel.setFrame(target, display: true)
+                panel.alphaValue = 0.0
+                panel.orderFrontRegardless()
+                NSAnimationContext.runAnimationGroup { ctx in
+                    ctx.duration = 0.22
+                    ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                    panel.animator().alphaValue = 1.0
+                }
+            }
         }
     }
 
@@ -1301,7 +1165,8 @@ final class DockBarPanelController: NSObject {
             isHiddenForFullScreen = false
             _ = syncSizeWithMacDockIfNeeded(force: false)
             reposition(animated: false, forceSizeUpdate: true)
-            for h in allHolders where shouldShowSlot(h.slot) {
+            for h in allHolders where shouldShowSlot(h.slot) && !h.isHiddenForDockOverlap {
+                h.panel?.ignoresMouseEvents = false
                 h.panel?.alphaValue = 0.0
                 h.panel?.orderFrontRegardless()
             }
@@ -1309,7 +1174,7 @@ final class DockBarPanelController: NSObject {
             NSAnimationContext.runAnimationGroup { ctx in
                 ctx.duration = 0.18
                 ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-                for h in allHolders where shouldShowSlot(h.slot) {
+                for h in allHolders where shouldShowSlot(h.slot) && !h.isHiddenForDockOverlap {
                     h.panel?.animator().alphaValue = 1.0
                 }
             }
@@ -1474,20 +1339,12 @@ final class DockBarPanelController: NSObject {
         return (minX, maxX)
     }
 
-    private func reposition(
-        animated: Bool,
-        forceSizeUpdate: Bool,
-        smoothHoverDockRect: CGRect? = nil,
-        smoothHover: Bool = false,
-        springDT: Double = 1.0 / 60.0
-    ) {
+    private func reposition(animated: Bool, forceSizeUpdate: Bool) {
         guard !isUserInteracting, !isHiddenForFullScreen else { return }
         guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
 
-        let dockRect = smoothHover ? (smoothHoverDockRect ?? stableDockRect(on: screen)) : stableDockRect(on: screen)
-        if !smoothHover {
-            refreshSlowDockMetrics(on: screen, dockRect: dockRect)
-        }
+        let dockRect = restingDockRect(on: screen)
+        refreshSlowDockMetrics(on: screen, dockRect: dockRect)
         let dockEdge = cachedDockEdge
         let dockThickness = cachedDockThickness
 
@@ -1495,19 +1352,9 @@ final class DockBarPanelController: NSObject {
         let scrFrame = screen.frame
         let visFrame = screen.visibleFrame
 
-        let leftSize: NSSize
+        let leftSize = measurePanelSize(holder: leftHolder, forceSizeUpdate: forceSizeUpdate)
         let rightVisible = shouldShowSlot(.right)
-        let rightSize: NSSize
-        if !forceSizeUpdate, smoothHover,
-           let lf = leftHolder.panel?.frame.size, lf.width >= 60,
-           (!rightVisible || (rightHolder.panel?.frame.size.width ?? 0) >= 60) {
-            // Fast 60fps path: skip SwiftUI layout pass when size didn't change
-            leftSize = lf
-            rightSize = rightVisible ? (rightHolder.panel?.frame.size ?? .zero) : .zero
-        } else {
-            leftSize = measurePanelSize(holder: leftHolder, forceSizeUpdate: forceSizeUpdate)
-            rightSize = rightVisible ? measurePanelSize(holder: rightHolder, forceSizeUpdate: forceSizeUpdate) : .zero
-        }
+        let rightSize = rightVisible ? measurePanelSize(holder: rightHolder, forceSizeUpdate: forceSizeUpdate) : .zero
 
         // Compute vertical baseline matching macOS Dock pill center
         func baselineY(for panelH: CGFloat, verticalEdge: MacDockEdge) -> CGFloat {
@@ -1585,12 +1432,13 @@ final class DockBarPanelController: NSObject {
                 let safeBotMinY = scrFrame.minY + 6.0 - shadowInset
 
                 if let dr = dockRect, dr.height > dr.width {
-                    // Left slot sits ABOVE macOS Dock; Right slot sits BELOW macOS Dock
+                    // Left slot sits ABOVE macOS Dock; Right slot sits BELOW macOS Dock.
+                    // Do not clamp onto Dock — if pushed off-screen or overlapped, fade out cleanly!
                     let desiredTopY = dr.maxY + 8.0 - shadowInset
-                    leftOrigin = CGPoint(x: xL, y: min(desiredTopY, safeTopMaxY))
+                    leftOrigin = CGPoint(x: xL, y: desiredTopY)
 
                     let desiredBotY = dr.minY - rightSize.height - 8.0 + shadowInset
-                    rightOrigin = CGPoint(x: xR, y: max(desiredBotY, safeBotMinY))
+                    rightOrigin = CGPoint(x: xR, y: desiredBotY)
                 } else {
                     leftOrigin = CGPoint(x: xL, y: safeTopMaxY - 4.0)
                     rightOrigin = CGPoint(x: xR, y: safeBotMinY + 4.0)
@@ -1601,14 +1449,13 @@ final class DockBarPanelController: NSObject {
                 let yR = baselineY(for: rightSize.height, verticalEdge: verticalEdge)
 
                 if (dockEdge == .bottom || dockEdge == .top), let dr = dockRect, dr.width > dr.height {
-                    // Attach cleanly on the Left & Right flanks of the horizontal macOS Dock
+                    // Attach cleanly on the Left & Right flanks of the horizontal macOS Dock.
+                    // Do not clamp onto Dock — if space runs out, bar fades out instead of covering Dock.
                     let desiredLeftX = dr.minX - leftSize.width - 8.0 + shadowInset
-                    let minAllowedLeftX = scrFrame.minX + 6.0 - shadowInset
-                    leftOrigin = CGPoint(x: max(desiredLeftX, minAllowedLeftX), y: yL)
+                    leftOrigin = CGPoint(x: desiredLeftX, y: yL)
 
                     let desiredRightX = dr.maxX + 8.0 - shadowInset
-                    let maxAllowedRightX = scrFrame.maxX - rightSize.width - 6.0 + shadowInset
-                    rightOrigin = CGPoint(x: min(desiredRightX, maxAllowedRightX), y: yR)
+                    rightOrigin = CGPoint(x: desiredRightX, y: yR)
                 } else {
                     // Auto-hidden Dock -> clean Left & Right corners
                     let (safeMinX, safeMaxX) = horizontalSafeBounds(on: screen, edge: verticalEdge, dockEdge: dockEdge, dockRect: dockRect, barThickness: dockThickness)
@@ -1618,35 +1465,20 @@ final class DockBarPanelController: NSObject {
             }
         }
 
-        let isVert = layoutState.isVertical
-        applyFrame(
-            holder: leftHolder,
-            targetFrame: NSRect(origin: leftOrigin, size: leftSize),
-            animated: animated,
-            smoothHover: smoothHover,
-            springDT: springDT,
-            isVertical: isVert,
-            hardMaxX: (!isVert && dockEdge == .bottom && dockRect != nil) ? (dockRect!.minX - leftSize.width - 4.0 + shadowInset) : nil,
-            hardMinX: nil,
-            hardMinY: (isVert && dockRect != nil) ? (dockRect!.maxY + 4.0 - shadowInset) : nil,
-            hardMaxY: nil
-        )
+        let leftFrame = NSRect(origin: leftOrigin, size: leftSize)
+        leftHolder.restingTargetFrame = leftFrame
+        applyFrame(holder: leftHolder, targetFrame: leftFrame, animated: animated)
+
         if rightVisible {
-            applyFrame(
-                holder: rightHolder,
-                targetFrame: NSRect(origin: rightOrigin, size: rightSize),
-                animated: animated,
-                smoothHover: smoothHover,
-                springDT: springDT,
-                isVertical: isVert,
-                hardMaxX: nil,
-                hardMinX: (!isVert && dockEdge == .bottom && dockRect != nil) ? (dockRect!.maxX + 4.0 - shadowInset) : nil,
-                hardMinY: nil,
-                hardMaxY: (isVert && dockRect != nil) ? (dockRect!.minY - rightSize.height - 4.0 + shadowInset) : nil
-            )
+            let rightFrame = NSRect(origin: rightOrigin, size: rightSize)
+            rightHolder.restingTargetFrame = rightFrame
+            applyFrame(holder: rightHolder, targetFrame: rightFrame, animated: animated)
         } else {
+            rightHolder.isHiddenForDockOverlap = false
             rightHolder.panel?.orderOut(nil)
         }
+
+        updateDockOverlapVisibility(liveDockRect: liveDockRect(on: screen), on: screen)
     }
 
     private func measurePanelSize(holder: SlotPanelHolder, forceSizeUpdate: Bool) -> NSSize {
@@ -1679,89 +1511,17 @@ final class DockBarPanelController: NSObject {
         return CGPoint(x: fx, y: fy)
     }
 
-    private func smoothDamp(current: Double, target: Double, velocity: inout Double, omega: Double, dt: Double) -> Double {
-        let diff = current - target
-        if abs(diff) <= 0.12 && abs(velocity) < 1.2 {
-            velocity = 0
-            return target
-        }
-        let factor = 1.0 / (1.0 + omega * dt + 0.48 * omega * omega * dt * dt)
-        let temp = (velocity + omega * diff) * dt
-        velocity = (velocity - omega * temp) * factor
-        let output = target + (diff + temp) * factor
-        if (target - current > 0) == (output > target) {
-            velocity = 0
-            return target
-        }
-        return output
-    }
-
-    private func applyFrame(
-        holder: SlotPanelHolder,
-        targetFrame: NSRect,
-        animated: Bool,
-        smoothHover: Bool = false,
-        springDT: Double = 1.0 / 60.0,
-        isVertical: Bool = false,
-        hardMaxX: CGFloat? = nil,
-        hardMinX: CGFloat? = nil,
-        hardMinY: CGFloat? = nil,
-        hardMaxY: CGFloat? = nil
-    ) {
+    private func applyFrame(holder: SlotPanelHolder, targetFrame: NSRect, animated: Bool) {
         guard let panel = holder.panel else { return }
+        if holder.isHiddenForDockOverlap {
+            // Keep hidden frame synced silently while faded out
+            panel.setFrame(targetFrame, display: false)
+            return
+        }
         if !panel.isVisible && !isHiddenForFullScreen {
+            panel.ignoresMouseEvents = false
             panel.alphaValue = 1.0
             panel.orderFrontRegardless()
-        }
-
-        if smoothHover && abs(panel.frame.width - targetFrame.width) <= 1.0 && abs(panel.frame.height - targetFrame.height) <= 1.0 {
-            let curOrigin = panel.frame.origin
-            let dx = Double(targetFrame.origin.x - curOrigin.x)
-            let dy = Double(targetFrame.origin.y - curOrigin.y)
-            if abs(dx) <= 0.12 && abs(dy) <= 0.12 && abs(holder.velocityX) < 1.0 && abs(holder.velocityY) < 1.0 {
-                holder.velocityX = 0
-                holder.velocityY = 0
-                return
-            }
-
-            // VSync Critically-Damped Spring: C1-continuous velocity eliminates staircase AX jitter!
-            let movingOutward: Bool
-            if isVertical {
-                movingOutward = (holder.slot == .left) ? (dy > 0) : (dy < 0)
-            } else {
-                movingOutward = (holder.slot == .left) ? (dx < 0) : (dx > 0)
-            }
-            let omegaX = (!isVertical && movingOutward) ? 44.0 : 26.0
-            let omegaY = (isVertical && movingOutward) ? 44.0 : 26.0
-            var nextX = smoothDamp(
-                current: Double(curOrigin.x),
-                target: Double(targetFrame.origin.x),
-                velocity: &holder.velocityX,
-                omega: omegaX,
-                dt: springDT
-            )
-            var nextY = smoothDamp(
-                current: Double(curOrigin.y),
-                target: Double(targetFrame.origin.y),
-                velocity: &holder.velocityY,
-                omega: omegaY,
-                dt: springDT
-            )
-
-            // Guard clearance so macOS Dock icons never clip behind True Mac during outward burst
-            if movingOutward {
-                if let maxX = hardMaxX { nextX = min(nextX, Double(maxX)) }
-                if let minX = hardMinX { nextX = max(nextX, Double(minX)) }
-                if let minY = hardMinY { nextY = max(nextY, Double(minY)) }
-                if let maxY = hardMaxY { nextY = min(nextY, Double(maxY)) }
-            }
-
-            hoverTrackDeadline = max(hoverTrackDeadline, Date().timeIntervalSinceReferenceDate + 0.18)
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            panel.setFrameOrigin(CGPoint(x: nextX, y: nextY))
-            CATransaction.commit()
-            return
         }
 
         let delta = abs(panel.frame.origin.x - targetFrame.origin.x)
