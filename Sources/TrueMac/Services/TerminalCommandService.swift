@@ -85,6 +85,7 @@ final class TerminalCommandService: ObservableObject {
     private let seededKey = "truemac_saved_terminal_commands_seeded_v1"
     private let seededV2Key = "truemac_saved_terminal_commands_seeded_v2"
     private let seededV3Key = "truemac_saved_terminal_commands_seeded_v3"
+    private let seededV4Key = "truemac_saved_terminal_commands_seeded_v4"
 
     init() {
         loadCommands()
@@ -554,7 +555,7 @@ final class TerminalCommandService: ObservableObject {
         ),
         SavedTerminalCommand(
             name: "Gỡ lỗi \"App bị hỏng\" / Quarantine (xattr)",
-            command: "printf 'Kéo thả app/file vào đây rồi nhấn Enter: '; read target; xattr -cr \"$target\" && echo '✅ Đã gỡ thuộc tính quarantine!'",
+            command: "printf 'Kéo thả app/file vào đây rồi nhấn Enter: '; IFS= read -r target; target=\"${target#\"${target%%[![:space:]]*}\"}\"; target=\"${target%\"${target##*[![:space:]]}\"}\"; target=\"${target//\\\\ / }\"; xattr -cr \"$target\" && echo '✅ Đã gỡ thuộc tính quarantine!'",
             category: "macOS",
             terminalChoice: .terminalApp,
             isPinned: false
@@ -707,28 +708,28 @@ final class TerminalCommandService: ObservableObject {
         ),
         SavedTerminalCommand(
             name: "Xem cây lịch sử Git (15 commit gần nhất)",
-            command: "printf 'Kéo thư mục Repo Git vào đây rồi nhấn Enter: '; read dir; cd \"$dir\" && git status -sb && git log --oneline --graph --decorate -n 15",
+            command: "printf 'Kéo thư mục Repo Git vào đây rồi nhấn Enter: '; IFS= read -r dir; dir=\"${dir#\"${dir%%[![:space:]]*}\"}\"; dir=\"${dir%\"${dir##*[![:space:]]}\"}\"; dir=\"${dir//\\\\ / }\"; cd \"$dir\" && git status -sb && git log --oneline --graph --decorate -n 15",
             category: "Dev",
             terminalChoice: .terminalApp,
             isPinned: false
         ),
         SavedTerminalCommand(
             name: "Dọn các nhánh Git local đã merge xong",
-            command: "printf 'Kéo thư mục Repo Git vào đây rồi nhấn Enter: '; read dir; cd \"$dir\" && git branch --merged | grep -Ev '(^\\*|main|master|dev)' | xargs git branch -d && echo '✅ Đã dọn các nhánh Git đã merge!'",
+            command: "printf 'Kéo thư mục Repo Git vào đây rồi nhấn Enter: '; IFS= read -r dir; dir=\"${dir#\"${dir%%[![:space:]]*}\"}\"; dir=\"${dir%\"${dir##*[![:space:]]}\"}\"; dir=\"${dir//\\\\ / }\"; cd \"$dir\" && branches=$(git branch --merged | grep -Ev '(^\\*|main|master|dev)'); [ -n \"$branches\" ] && echo \"$branches\" | xargs git branch -d && echo '✅ Đã dọn các nhánh Git đã merge!' || echo 'Không có nhánh thừa nào cần dọn.'",
             category: "Dev",
             terminalChoice: .terminalApp,
             isPinned: false
         ),
         SavedTerminalCommand(
             name: "Bật nhanh Web Server chia sẻ thư mục (Port 8000)",
-            command: "printf 'Kéo thư mục cần chia sẻ (Enter = Desktop): '; read dir; cd \"${dir:-$HOME/Desktop}\" && echo '🌐 Đang chia sẻ tại http://localhost:8000 (Ctrl+C để tắt)' && python3 -m http.server 8000",
+            command: "printf 'Kéo thư mục cần chia sẻ (Enter = Desktop): '; IFS= read -r dir; dir=\"${dir#\"${dir%%[![:space:]]*}\"}\"; dir=\"${dir%\"${dir##*[![:space:]]}\"}\"; dir=\"${dir//\\\\ / }\"; cd \"${dir:-$HOME/Desktop}\" && echo '🌐 Đang chia sẻ tại http://localhost:8000 (Ctrl+C để tắt)' && python3 -m http.server 8000",
             category: "Dev",
             terminalChoice: .terminalApp,
             isPinned: false
         ),
         SavedTerminalCommand(
             name: "Kiểm tra mã băm SHA-256 của một file",
-            command: "printf 'Kéo thả file cần tính SHA-256 vào đây: '; read f; shasum -a 256 \"$f\"",
+            command: "printf 'Kéo thả file cần tính SHA-256 vào đây: '; IFS= read -r f; f=\"${f#\"${f%%[![:space:]]*}\"}\"; f=\"${f%\"${f##*[![:space:]]}\"}\"; f=\"${f//\\\\ / }\"; shasum -a 256 \"$f\"",
             category: "Dev",
             terminalChoice: .terminalApp,
             isPinned: false
@@ -849,11 +850,30 @@ final class TerminalCommandService: ObservableObject {
         }
 
         // Non-destructive upgrade: append newly added built-in utility commands once without overwriting user edits
-        if !UserDefaults.standard.bool(forKey: seededV2Key) || !UserDefaults.standard.bool(forKey: seededV3Key) {
+        if !UserDefaults.standard.bool(forKey: seededV2Key)
+            || !UserDefaults.standard.bool(forKey: seededV3Key)
+            || !UserDefaults.standard.bool(forKey: seededV4Key) {
             UserDefaults.standard.set(true, forKey: seededKey)
             UserDefaults.standard.set(true, forKey: seededV2Key)
             UserDefaults.standard.set(true, forKey: seededV3Key)
+            UserDefaults.standard.set(true, forKey: seededV4Key)
+
+            // Refresh existing untouched preset shell snippets that improved drag-path trimming
+            let presetByName = Dictionary(uniqueKeysWithValues: Self.builtInPresetCommands.map { ($0.name, $0.command) })
+            let upgradeNames: Set<String> = [
+                "Gỡ lỗi \"App bị hỏng\" / Quarantine (xattr)",
+                "Xem cây lịch sử Git (15 commit gần nhất)",
+                "Dọn các nhánh Git local đã merge xong",
+                "Bật nhanh Web Server chia sẻ thư mục (Port 8000)",
+                "Kiểm tra mã băm SHA-256 của một file"
+            ]
+            for i in commands.indices where upgradeNames.contains(commands[i].name) {
+                if let updated = presetByName[commands[i].name], commands[i].command.contains("; read ") {
+                    commands[i].command = updated
+                }
+            }
             _ = restoreBuiltInPresets(silentIfZero: true)
+            saveCommands()
             statusMessage = ""
         }
     }

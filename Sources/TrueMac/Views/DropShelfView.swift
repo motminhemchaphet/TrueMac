@@ -44,13 +44,21 @@ private final class MultiFileDragSourceNSView: NSView, NSDraggingSource {
 
             let icon = previewImageProvider?(url) ?? NSWorkspace.shared.icon(forFile: url.path)
             let dragIcon = (icon.copy() as? NSImage) ?? icon
-            dragIcon.size = NSSize(width: 44, height: 44)
+            let origSize = dragIcon.size
+            let targetSize: NSSize
+            if origSize.width > 0 && origSize.height > 0 {
+                let ratio = min(44.0 / origSize.width, 44.0 / origSize.height)
+                targetSize = NSSize(width: max(18, origSize.width * ratio), height: max(18, origSize.height * ratio))
+            } else {
+                targetSize = NSSize(width: 44, height: 44)
+            }
+            dragIcon.size = targetSize
             let offset = CGFloat(min(idx, 4)) * 5.0
             let frame = NSRect(
-                x: currentPt.x - 22 + offset,
-                y: currentPt.y - 22 - offset,
-                width: 44,
-                height: 44
+                x: currentPt.x - targetSize.width / 2.0 + offset,
+                y: currentPt.y - targetSize.height / 2.0 - offset,
+                width: targetSize.width,
+                height: targetSize.height
             )
             item.setDraggingFrame(frame, contents: dragIcon)
             draggingItems.append(item)

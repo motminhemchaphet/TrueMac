@@ -269,7 +269,8 @@ final class DockBarPanelController: NSObject {
 
     /// Returns the panel frame that currently hosts the Drop Shelf (for anchored Drop Shelf popup).
     var panelFrame: NSRect? {
-        if settings.assignment(for: .shelf) == .right, let rf = rightHolder.panel?.frame, rightHolder.panel?.isVisible == true {
+        if settings.dockDualModeEnabled && settings.assignment(for: .shelf) == .right,
+           let rf = rightHolder.panel?.frame, rightHolder.panel?.isVisible == true {
             return rf
         }
         if let lf = leftHolder.panel?.frame, leftHolder.panel?.isVisible == true {
@@ -279,11 +280,22 @@ final class DockBarPanelController: NSObject {
     }
 
     var preferredPopoverEdge: NSRectEdge {
+        let activeFrame = panelFrame
+        let screen = activeFrame.flatMap { f in
+            NSScreen.screens.first(where: { $0.frame.contains(CGPoint(x: f.midX, y: f.midY)) })
+        } ?? currentTargetScreen() ?? NSScreen.main ?? NSScreen.screens.first
+
         if layoutState.isVertical {
+            if settings.dockPairPlacement == .freeFloating, let f = activeFrame, let scr = screen {
+                return f.midX > scr.frame.midX ? .minX : .maxX
+            }
             return cachedDockEdge == .right ? .minX : .maxX
         }
-        if settings.dockPairPlacement == .topCorners || cachedDockEdge == .top {
+        if settings.dockPairPlacement == .topCorners || (settings.dockPairPlacement == .followMacDock && cachedDockEdge == .top) {
             return .minY
+        }
+        if settings.dockPairPlacement == .freeFloating, let f = activeFrame, let scr = screen {
+            return f.midY > scr.frame.midY ? .minY : .maxY
         }
         return .maxY
     }
@@ -1043,6 +1055,7 @@ final class DockBarPanelController: NSObject {
             let newH = max(28, ceil(fitting.height))
             var frame = panel.frame
             frame.size = NSSize(width: newW, height: newH)
+            holder.restingTargetFrame = frame
             panel.setFrame(frame, display: true)
         }
     }
@@ -1065,8 +1078,13 @@ final class DockBarPanelController: NSObject {
                     }
                     return
                 }
-                if self.settings.dockPairPlacement != .freeFloating && self.hoverDisplayLink == nil {
-                    self.reposition(animated: true, forceSizeUpdate: false)
+                if self.hoverDisplayLink == nil {
+                    if self.settings.dockPairPlacement != .freeFloating {
+                        self.reposition(animated: true, forceSizeUpdate: false)
+                    } else if self.allHolders.contains(where: { $0.isHiddenForDockOverlap }),
+                              let scr = self.currentTargetScreen() ?? NSScreen.main ?? NSScreen.screens.first {
+                        self.updateDockOverlapVisibility(liveDockRect: self.liveDockRect(on: scr), on: scr)
+                    }
                 }
             }
         }
@@ -1188,8 +1206,10 @@ final class DockBarPanelController: NSObject {
                 holder.isHiddenForDockOverlap = false
                 panel.ignoresMouseEvents = false
                 panel.setFrame(target, display: true)
-                panel.alphaValue = 0.0
-                panel.orderFrontRegardless()
+                if !panel.isVisible {
+                    panel.alphaValue = 0.0
+                    panel.orderFrontRegardless()
+                }
                 NSAnimationContext.runAnimationGroup { ctx in
                     ctx.duration = 0.22
                     ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
