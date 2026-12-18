@@ -1018,14 +1018,26 @@ final class DockBarPanelController: NSObject {
     func setPositionLocked(_ locked: Bool) {
         if locked {
             for slot in DockSlot.allCases {
-                if let f = holder(for: slot).panel?.frame {
-                    settings.setFloatPoint(f.origin, for: slot)
+                let h = holder(for: slot)
+                if let p = h.panel, p.frame.width > 20 && p.frame.height > 20 {
+                    settings.setFloatPoint(p.frame.origin, for: slot)
+                } else if h.restingTargetFrame.width > 20 {
+                    settings.setFloatPoint(h.restingTargetFrame.origin, for: slot)
                 }
             }
             if settings.dockPairPlacement != .freeFloating {
                 settings.dockPairPlacement = .freeFloating
             }
             settings.dockPositionLocked = true
+            isHiddenForFullScreen = false
+            for h in allHolders where shouldShowSlot(h.slot) {
+                h.isHiddenForDockOverlap = false
+                if let p = h.panel {
+                    p.ignoresMouseEvents = false
+                    p.alphaValue = 1.0
+                    p.orderFrontRegardless()
+                }
+            }
         } else {
             settings.dockPositionLocked = false
         }
@@ -1160,6 +1172,21 @@ final class DockBarPanelController: NSObject {
 
     private func updateDockOverlapVisibility(liveDockRect: CGRect?, on screen: NSScreen) {
         guard !isHiddenForFullScreen else { return }
+
+        // When user explicitly locks Dock position, keep panels always visible at their locked spot.
+        if settings.dockPositionLocked {
+            for holder in allHolders where shouldShowSlot(holder.slot) {
+                if holder.isHiddenForDockOverlap {
+                    holder.isHiddenForDockOverlap = false
+                }
+                if let panel = holder.panel, !panel.isVisible || panel.alphaValue < 0.99 {
+                    panel.ignoresMouseEvents = false
+                    panel.alphaValue = 1.0
+                    panel.orderFrontRegardless()
+                }
+            }
+            return
+        }
 
         for holder in allHolders {
             let slotActive = shouldShowSlot(holder.slot)

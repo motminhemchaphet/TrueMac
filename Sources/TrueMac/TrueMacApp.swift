@@ -10,13 +10,15 @@ struct TrueMacEntry {
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate
-        app.setActivationPolicy(.accessory) // Pure Floating Dock Bar Utility (no Menu Bar clutter)
+        app.setActivationPolicy(.accessory) // Floating Dock Bars + Menu Bar status icon (no Dock clutter)
         app.run()
     }
 }
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private var statusItem: NSStatusItem?
+    private var statusMenu: NSMenu?
     private var popover: NSPopover!
     private var standaloneWindow: NSWindow?
     private var onboardingWindow: NSWindow?
@@ -54,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         dropShelfController = DropShelfPanelController(shelf: dropShelf, settings: settings)
         setupPopover()
         setupDockBar()
+        setupStatusBarItem()
         dropShelfController.startDragAutoRevealMonitor { [weak self] in
             self?.dockBarController?.panelFrame
         }
@@ -325,7 +328,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.contentViewController?.view.window?.makeKey()
     }
 
-    private func openPopoverAboveDock(tab: TrueMacTab, anchorView: NSView) {
+    private func openPopoverAboveDock(tab: TrueMacTab, anchorView: NSView, preferredEdge: NSRectEdge? = nil) {
         if popover.isShown && navigation.selectedTab == tab {
             popover.performClose(nil)
             return
@@ -337,7 +340,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if popover.isShown {
             popover.performClose(nil)
         }
-        popover.show(relativeTo: anchorView.bounds, of: anchorView, preferredEdge: dockBarController.preferredPopoverEdge)
+        popover.show(relativeTo: anchorView.bounds, of: anchorView, preferredEdge: preferredEdge ?? dockBarController.preferredPopoverEdge)
         NSApp.activate(ignoringOtherApps: true)
         popover.contentViewController?.view.window?.makeKey()
     }
@@ -385,4 +388,115 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         win.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
+
+    // MARK: - macOS Menu Bar Status Item
+
+    private func setupStatusBarItem() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        if let btn = item.button {
+            if let img = NSImage(systemSymbolName: "dock.rectangle", accessibilityDescription: "True Mac") {
+                img.isTemplate = true
+                btn.image = img
+            } else {
+                btn.title = "TM"
+            }
+            btn.toolTip = "True Mac — Tiện ích cạnh Dock & Hệ thống"
+        }
+
+        let menu = NSMenu(title: "True Mac")
+        menu.delegate = self
+        item.menu = menu
+
+        self.statusMenu = menu
+        self.statusItem = item
+        rebuildStatusBarMenu()
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        if menu == statusMenu {
+            rebuildStatusBarMenu()
+        }
+    }
+
+    private func rebuildStatusBarMenu() {
+        guard let menu = statusMenu else { return }
+        menu.removeAllItems()
+
+        let version = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "1.0.0"
+        let header = NSMenuItem(title: "True Mac v\(version)", action: nil, keyEquivalent: "")
+        header.isEnabled = false
+        menu.addItem(header)
+        menu.addItem(.separator())
+
+        menu.addItem(makeMenuItem("Mở bảng điều khiển True Mac", action: #selector(menuOpenDashboard)))
+        menu.addItem(makeMenuItem("Mở cửa sổ riêng", action: #selector(menuOpenStandalone)))
+        menu.addItem(.separator())
+
+        menu.addItem(makeMenuItem("⇄ Đổi chỗ 2 Dock (Trái ↔ Phải)", action: #selector(menuSwapDocks)))
+        menu.addItem(makeMenuItem("Canh thẳng hàng với Dock macOS", action: #selector(menuAlignDock)))
+
+        let lockItem = makeMenuItem("Giữ cố định Dock tại vị trí hiện tại", action: #selector(menuTogglePositionLock))
+        lockItem.state = settings.dockPositionLocked ? .on : .off
+        menu.addItem(lockItem)
+
+        menu.addItem(makeMenuItem("Hiện lại Dock Bar", action: #selector(menuShowDockBars)))
+        menu.addItem(.separator())
+
+        menu.addItem(makeMenuItem("Ngăn chứa tạm (Drop Shelf)", action: #selector(menuToggleDropShelf)))
+        menu.addItem(makeMenuItem("Quét & Dọn dẹp SSD / Gỡ App", action: #selector(menuOpenStorage)))
+        menu.addItem(makeMenuItem("Kho lệnh Terminal", action: #selector(menuOpenTerminal)))
+        menu.addItem(makeMenuItem("QR Remote & Truyền file LAN", action: #selector(menuOpenRemote)))
+        menu.addItem(makeMenuItem("Màn hình HiDPI & BlackOut", action: #selector(menuOpenDisplay)))
+        menu.addItem(makeMenuItem("Quạt & Nhiệt độ AppleSMC", action: #selector(menuOpenFan)))
+
+        let imeItem = makeMenuItem("Bộ gõ Tiếng Việt (Simple Telex)", action: #selector(menuToggleIME))
+        imeItem.state = settings.imeVietnameseActive ? .on : .off
+        menu.addItem(imeItem)
+
+        menu.addItem(.separator())
+        menu.addItem(makeMenuItem("Cài đặt True Mac...", action: #selector(menuOpenSettings), keyEquivalent: ","))
+        menu.addItem(makeMenuItem("Thông tin, Cập nhật & Donate", action: #selector(menuOpenAbout)))
+        menu.addItem(.separator())
+        menu.addItem(makeMenuItem("Thoát True Mac", action: #selector(menuQuitApp), keyEquivalent: "q"))
+    }
+
+    private func makeMenuItem(_ title: String, action: Selector, keyEquivalent: String = "") -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: keyEquivalent)
+        item.target = self
+        return item
+    }
+
+    private func openTabFromStatusBar(_ tab: TrueMacTab) {
+        if let btn = statusItem?.button {
+            openPopoverAboveDock(tab: tab, anchorView: btn, preferredEdge: .minY)
+        } else {
+            navigation.selectedTab = tab
+            openStandaloneWindow()
+        }
+    }
+
+    @objc private func menuOpenDashboard() { openTabFromStatusBar(.overview) }
+    @objc private func menuOpenStandalone() { openStandaloneWindow() }
+    @objc private func menuSwapDocks() {
+        settings.swapLeftAndRightDocks()
+        dockBarController?.refreshLayout(animated: true)
+    }
+    @objc private func menuAlignDock() { dockBarController?.snapAndAlignToMacDock() }
+    @objc private func menuTogglePositionLock() {
+        dockBarController?.setPositionLocked(!settings.dockPositionLocked)
+    }
+    @objc private func menuShowDockBars() { dockBarController?.show() }
+    @objc private func menuToggleDropShelf() { dockBarController?.onToggleDropShelf?() }
+    @objc private func menuOpenStorage() { openTabFromStatusBar(.storage) }
+    @objc private func menuOpenTerminal() { openTabFromStatusBar(.terminal) }
+    @objc private func menuOpenRemote() { openTabFromStatusBar(.remote) }
+    @objc private func menuOpenDisplay() { openTabFromStatusBar(.display) }
+    @objc private func menuOpenFan() { openTabFromStatusBar(.fan) }
+    @objc private func menuToggleIME() {
+        settings.imeVietnameseActive.toggle()
+        vietnameseInput.refreshPermissionAndState()
+    }
+    @objc private func menuOpenSettings() { openTabFromStatusBar(.settings) }
+    @objc private func menuOpenAbout() { openTabFromStatusBar(.about) }
+    @objc private func menuQuitApp() { NSApplication.shared.terminate(nil) }
 }
