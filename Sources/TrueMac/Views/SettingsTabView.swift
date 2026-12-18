@@ -108,6 +108,9 @@ struct SettingsTabView: View {
                 Picker("", selection: Binding(
                     get: { settings.dockPairPlacement },
                     set: { val in
+                        if val != .freeFloating {
+                            settings.dockPositionLocked = false
+                        }
                         settings.dockPairPlacement = val
                         onSettingsChanged()
                     }
@@ -119,6 +122,35 @@ struct SettingsTabView: View {
                 .labelsHidden()
                 .frame(width: 280)
             }
+
+            HStack {
+                Text("Hướng hiển thị Dock App:")
+                    .font(.caption)
+                Spacer()
+                Picker("", selection: Binding(
+                    get: { settings.dockOrientationMode },
+                    set: { val in
+                        settings.dockOrientationMode = val
+                        onSettingsChanged()
+                    }
+                )) {
+                    ForEach(DockOrientationMode.allCases) { m in
+                        Text(m.displayName).tag(m)
+                    }
+                }
+                .labelsHidden()
+                .frame(width: 240)
+            }
+
+            Toggle("Giữ cố định Dock App tại vị trí hiện tại (khóa kéo/nhảy vị trí)", isOn: Binding(
+                get: { settings.dockPositionLocked },
+                set: { locked in
+                    settings.dockPositionLocked = locked
+                    onSettingsChanged()
+                }
+            ))
+            .font(.caption.weight(.semibold))
+            .help("Khóa 2 thanh Dock của True Mac đứng yên tại tọa độ hiện tại, không bị kéo nhầm và không tự dịch chuyển theo Dock macOS.")
 
             if settings.dockPairPlacement == .freeFloating {
                 HStack {
@@ -181,7 +213,7 @@ struct SettingsTabView: View {
                 .frame(width: 210)
             }
 
-            Text("Mẹo: Kéo giữ bất kỳ đâu để di chuyển • Kéo mép phải để phóng to/thu nhỏ • Double-Click để tự canh thẳng hàng 1:1 theo Dock macOS (Dưới / Trái / Phải / Trên).")
+            Text("Mẹo: Kéo giữ bất kỳ đâu để di chuyển • Kéo mép phải/dưới để phóng to/thu nhỏ • Double-Click để canh 1:1 theo Dock macOS (hoặc bật Khóa cố định để đứng yên tại chỗ).")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }

@@ -69,6 +69,11 @@ final class TerminalCommandService: ObservableObject {
     @Published var commands: [SavedTerminalCommand] = []
     @Published var statusMessage: String = ""
     @Published var statusIsError: Bool = false
+    @Published var preferMacOSTerminalApp: Bool = UserDefaults.standard.bool(forKey: "truemac_terminal_prefer_macos_app") {
+        didSet {
+            UserDefaults.standard.set(preferMacOSTerminalApp, forKey: "truemac_terminal_prefer_macos_app")
+        }
+    }
 
     // Inline background run console state
     @Published var isRunningInline: Bool = false
@@ -79,6 +84,7 @@ final class TerminalCommandService: ObservableObject {
     private let storageKey = "truemac_saved_terminal_commands_v1"
     private let seededKey = "truemac_saved_terminal_commands_seeded_v1"
     private let seededV2Key = "truemac_saved_terminal_commands_seeded_v2"
+    private let seededV3Key = "truemac_saved_terminal_commands_seeded_v3"
 
     init() {
         loadCommands()
@@ -143,7 +149,7 @@ final class TerminalCommandService: ObservableObject {
 
     // MARK: - Execution Engine
 
-    func runCommand(_ cmd: SavedTerminalCommand) {
+    func runCommand(_ cmd: SavedTerminalCommand, forceMacOSTerminal: Bool = false) {
         let trimmed = cmd.command.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             showStatus("Câu lệnh đang trống", isError: true)
@@ -156,13 +162,15 @@ final class TerminalCommandService: ObservableObject {
             saveCommands()
         }
 
-        if cmd.terminalChoice == .inlineOutput {
+        let effectiveChoice: TerminalAppChoice = (forceMacOSTerminal || preferMacOSTerminalApp) ? .terminalApp : cmd.terminalChoice
+
+        if effectiveChoice == .inlineOutput {
             runInline(cmd)
             return
         }
 
         let invocation = fullShellInvocation(for: cmd)
-        let targetApp = cmd.terminalChoice
+        let targetApp = effectiveChoice
 
         Task.detached(priority: .userInitiated) { [weak self] in
             let launched = Self.launchInExternalTerminal(invocation: invocation, choice: targetApp, title: cmd.name)
@@ -585,6 +593,219 @@ final class TerminalCommandService: ObservableObject {
             category: "macOS",
             terminalChoice: .inlineOutput,
             isPinned: false
+        ),
+
+        // Hệ thống (bổ sung nâng cao)
+        SavedTerminalCommand(
+            name: "Kiểm tra sức khỏe SSD (SMART & TRIM)",
+            command: "diskutil info / | grep -E 'Device Node|Protocol|Solid State|SMART Status|Disk Size' && system_profiler SPNVMeDataType 2>/dev/null | grep -E 'Model|Capacity|TRIM|S.M.A.R.T' || true",
+            category: "Hệ thống",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Áp lực RAM & Top 15 tiến trình ngốn RAM",
+            command: "memory_pressure | head -n 6 && echo '\\n=== Top 15 RAM ===' && ps -axo pid,rss,%mem,comm -r | head -n 16 | awk 'NR==1{print $0} NR>1{printf \"%6s %7.1f MB %5s%%  %s\\n\", $1, $2/1024, $3, $4}'",
+            category: "Hệ thống",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Top 15 tiến trình ngốn CPU nhất",
+            command: "ps -axo pid,%cpu,%mem,comm -r | head -n 16",
+            category: "Hệ thống",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Theo dõi CPU/RAM trực tiếp (top)",
+            command: "top -o cpu",
+            category: "Hệ thống",
+            terminalChoice: .terminalApp,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Xem thiết bị USB & Thunderbolt đang kết nối",
+            command: "system_profiler SPUSBDataType SPThunderboltDataType 2>/dev/null | grep -E 'Product ID|Vendor|Manufacturer|Speed|Device Name|Link Speed' -B 1 | head -n 45",
+            category: "Hệ thống",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Liệt kê ứng dụng & dịch vụ tự khởi động",
+            command: "ls -1 ~/Library/LaunchAgents /Library/LaunchAgents /Library/LaunchDaemons 2>/dev/null",
+            category: "Hệ thống",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Khóa / Tắt màn hình ngay lập tức",
+            command: "pmset displaysleepnow",
+            category: "Hệ thống",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Khởi động lại Âm thanh CoreAudio (sửa mất tiếng)",
+            command: "sudo killall coreaudiod && echo '🔊 Đã khởi động lại hệ thống âm thanh CoreAudio!'",
+            category: "Hệ thống",
+            terminalChoice: .terminalApp,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Khởi động lại Bluetooth Daemon",
+            command: "sudo pkill bluetoothd && echo '🦷 Đã khởi động lại Bluetooth!'",
+            category: "Hệ thống",
+            terminalChoice: .terminalApp,
+            isPinned: false
+        ),
+
+        // Dọn dẹp (bổ sung nâng cao)
+        SavedTerminalCommand(
+            name: "Xem bản chụp Time Machine ẩn chiếm SSD",
+            command: "tmutil listlocalsnapshots /",
+            category: "Dọn dẹp",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Xoá bản chụp Time Machine nội bộ (giải phóng SSD)",
+            command: "tmutil thinlocalsnapshots / 999999999999 4 && echo '✅ Đã dọn bản chụp Time Machine nội bộ!'",
+            category: "Dọn dẹp",
+            terminalChoice: .terminalApp,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Đo dung lượng từng thư mục trong Home (~)",
+            command: "du -sh ~/* 2>/dev/null | sort -hr | head -n 20",
+            category: "Dọn dẹp",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Xoá dữ liệu Clipboard hiện tại",
+            command: "pbcopy < /dev/null && echo '📋 Đã xoá sạch bộ nhớ tạm Clipboard!'",
+            category: "Dọn dẹp",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Dọn sạch toàn bộ Thùng rác (~/.Trash)",
+            command: "rm -rf ~/.Trash/* && echo '🗑️ Đã dọn sạch Thùng rác!'",
+            category: "Dọn dẹp",
+            terminalChoice: .terminalApp,
+            isPinned: false
+        ),
+
+        // Dev (bổ sung nâng cao)
+        SavedTerminalCommand(
+            name: "Xem & Copy Public SSH Key vào Clipboard",
+            command: "key=$(ls ~/.ssh/*.pub 2>/dev/null | head -n1); [ -n \"$key\" ] && cat \"$key\" && cat \"$key\" | pbcopy && echo \"\\n✅ Đã copy $key vào Clipboard!\" || echo 'Chưa tìm thấy SSH key tại ~/.ssh/'",
+            category: "Dev",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Xem cây lịch sử Git (15 commit gần nhất)",
+            command: "printf 'Kéo thư mục Repo Git vào đây rồi nhấn Enter: '; read dir; cd \"$dir\" && git status -sb && git log --oneline --graph --decorate -n 15",
+            category: "Dev",
+            terminalChoice: .terminalApp,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Dọn các nhánh Git local đã merge xong",
+            command: "printf 'Kéo thư mục Repo Git vào đây rồi nhấn Enter: '; read dir; cd \"$dir\" && git branch --merged | grep -Ev '(^\\*|main|master|dev)' | xargs git branch -d && echo '✅ Đã dọn các nhánh Git đã merge!'",
+            category: "Dev",
+            terminalChoice: .terminalApp,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Bật nhanh Web Server chia sẻ thư mục (Port 8000)",
+            command: "printf 'Kéo thư mục cần chia sẻ (Enter = Desktop): '; read dir; cd \"${dir:-$HOME/Desktop}\" && echo '🌐 Đang chia sẻ tại http://localhost:8000 (Ctrl+C để tắt)' && python3 -m http.server 8000",
+            category: "Dev",
+            terminalChoice: .terminalApp,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Kiểm tra mã băm SHA-256 của một file",
+            command: "printf 'Kéo thả file cần tính SHA-256 vào đây: '; read f; shasum -a 256 \"$f\"",
+            category: "Dev",
+            terminalChoice: .terminalApp,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Kiểm tra gói Homebrew & npm global có bản mới",
+            command: "which brew >/dev/null && brew outdated; which npm >/dev/null && npm outdated -g || true",
+            category: "Dev",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+
+        // Mạng (bổ sung nâng cao)
+        SavedTerminalCommand(
+            name: "Đo tốc độ mạng thật bằng Apple networkQuality",
+            command: "networkQuality",
+            category: "Mạng",
+            terminalChoice: .terminalApp,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Xem DNS Server đang dùng thực tế (scutil)",
+            command: "scutil --dns | awk '/nameserver\\[/{print $0}' | sort -u",
+            category: "Mạng",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Xem lưu lượng mạng từng app (nettop)",
+            command: "nettop -P -L 1 -J bytes_in,bytes_out | head -n 25",
+            category: "Mạng",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Kiểm tra chứng chỉ SSL & hạn sử dụng Domain",
+            command: "printf 'Nhập domain cần kiểm tra (VD google.com): '; read host; echo | openssl s_client -servername \"$host\" -connect \"$host\":443 2>/dev/null | openssl x509 -noout -dates -subject -issuer",
+            category: "Mạng",
+            terminalChoice: .terminalApp,
+            isPinned: false
+        ),
+
+        // macOS (bổ sung nâng cao)
+        SavedTerminalCommand(
+            name: "Kiểm tra bản cập nhật macOS mới nhất",
+            command: "softwareupdate -l",
+            category: "macOS",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Bật / Tắt bóng đổ khi chụp cửa sổ Screenshot",
+            command: "cur=$(defaults read com.apple.screencapture disable-shadow 2>/dev/null || echo 0); if [ \"$cur\" = \"1\" ] || [ \"$cur\" = \"TRUE\" ] || [ \"$cur\" = \"true\" ]; then defaults write com.apple.screencapture disable-shadow -bool false; echo '🖼️ Đã BẬT bóng đổ Screenshot'; else defaults write com.apple.screencapture disable-shadow -bool true; echo '🖼️ Đã TẮT bóng đổ Screenshot'; fi; killall SystemUIServer",
+            category: "macOS",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Hẹn giờ tự động tắt màn hình sau X phút",
+            command: "printf 'Hẹn tắt màn hình sau bao nhiêu phút? (VD 30): '; read mins; sleep $((mins * 60)) && pmset displaysleepnow",
+            category: "macOS",
+            terminalChoice: .terminalApp,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Mở nhanh thư mục hệ thống ẩn ~/Library",
+            command: "open ~/Library && echo '📂 Đã mở ~/Library trong Finder!'",
+            category: "macOS",
+            terminalChoice: .inlineOutput,
+            isPinned: false
+        ),
+        SavedTerminalCommand(
+            name: "Ép thoát ứng dụng bị treo (Force Kill)",
+            command: "printf 'Nhập tên ứng dụng bị treo (VD Safari, Xcode): '; read appname; killall -9 \"$appname\" && echo \"💥 Đã đóng cưỡng bức $appname\"",
+            category: "macOS",
+            terminalChoice: .terminalApp,
+            isPinned: false
         )
     ]
 
@@ -622,14 +843,16 @@ final class TerminalCommandService: ObservableObject {
             commands = Self.builtInPresetCommands
             UserDefaults.standard.set(true, forKey: seededKey)
             UserDefaults.standard.set(true, forKey: seededV2Key)
+            UserDefaults.standard.set(true, forKey: seededV3Key)
             saveCommands()
             return
         }
 
         // Non-destructive upgrade: append newly added built-in utility commands once without overwriting user edits
-        if !UserDefaults.standard.bool(forKey: seededV2Key) {
+        if !UserDefaults.standard.bool(forKey: seededV2Key) || !UserDefaults.standard.bool(forKey: seededV3Key) {
             UserDefaults.standard.set(true, forKey: seededKey)
             UserDefaults.standard.set(true, forKey: seededV2Key)
+            UserDefaults.standard.set(true, forKey: seededV3Key)
             _ = restoreBuiltInPresets(silentIfZero: true)
             statusMessage = ""
         }

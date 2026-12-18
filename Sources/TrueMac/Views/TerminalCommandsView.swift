@@ -77,7 +77,7 @@ struct TerminalCommandsView: View {
                     .controlSize(.small)
                 }
 
-                // Category Filter Pills
+                // Category Filter Pills + macOS Terminal Toggle
                 HStack(spacing: 8) {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 5) {
@@ -100,6 +100,18 @@ struct TerminalCommandsView: View {
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .fixedSize()
+                }
+
+                HStack(spacing: 8) {
+                    Toggle("Luôn chạy bằng Terminal của macOS", isOn: $service.preferMacOSTerminalApp)
+                        .toggleStyle(.checkbox)
+                        .font(.caption.weight(.medium))
+                        .help("Khi bật, bấm \"Chạy\" ở mọi lệnh (kể cả lệnh Xem tại đây) sẽ mở trực tiếp ứng dụng Terminal.app của macOS")
+                    Spacer()
+                    Text(service.preferMacOSTerminalApp ? "Chế độ: Mở bằng Terminal.app" : "Mẹo: bấm biểu tượng >_ trên từng dòng để mở nhanh bằng Terminal.app")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
 
                 // Status Toast
@@ -356,12 +368,13 @@ struct TerminalCommandsView: View {
                         .padding(.vertical, 1)
                         .background(Color.accentColor.opacity(0.16), in: Capsule())
                         .foregroundStyle(Color.accentColor)
-                    Text(cmd.terminalChoice == .inlineOutput ? "Xem tại đây" : cmd.terminalChoice.displayName)
+                    let effectiveChoice = service.preferMacOSTerminalApp ? .terminalApp : cmd.terminalChoice
+                    Text(effectiveChoice == .inlineOutput ? "Xem tại đây" : effectiveChoice.displayName)
                         .font(.system(size: 9, weight: .semibold))
                         .padding(.horizontal, 5)
                         .padding(.vertical, 1)
-                        .background((cmd.terminalChoice == .inlineOutput ? Color.teal : Color.secondary).opacity(0.15), in: Capsule())
-                        .foregroundStyle(cmd.terminalChoice == .inlineOutput ? Color.teal : Color.secondary)
+                        .background((effectiveChoice == .inlineOutput ? Color.teal : Color.secondary).opacity(0.15), in: Capsule())
+                        .foregroundStyle(effectiveChoice == .inlineOutput ? Color.teal : Color.secondary)
                     if !cmd.workingDirectory.isEmpty {
                         Text(cmd.workingDirectory)
                             .font(.system(size: 9, design: .monospaced))
@@ -381,7 +394,7 @@ struct TerminalCommandsView: View {
 
             Spacer(minLength: 4)
 
-            // Action Buttons (Run / Copy / Edit / Delete)
+            // Action Buttons (Run / Run in Terminal.app / Copy / Edit / Delete)
             HStack(spacing: 5) {
                 Button {
                     service.runCommand(cmd)
@@ -392,7 +405,19 @@ struct TerminalCommandsView: View {
                 .buttonStyle(.borderedProminent)
                 .tint(.green)
                 .controlSize(.small)
-                .help("Mở \(cmd.terminalChoice.displayName) và tự chạy lệnh này")
+                .help(service.preferMacOSTerminalApp ? "Mở Terminal.app của macOS và chạy lệnh này" : "Chạy lệnh theo chế độ \(cmd.terminalChoice.displayName)")
+
+                if cmd.terminalChoice != .terminalApp && !service.preferMacOSTerminalApp {
+                    Button {
+                        service.runCommand(cmd, forceMacOSTerminal: true)
+                    } label: {
+                        Image(systemName: "terminal")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .help("Chạy trực tiếp bằng Terminal của macOS")
+                }
 
                 Button {
                     service.copyCommandToClipboard(cmd)

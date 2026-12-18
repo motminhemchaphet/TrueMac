@@ -12,6 +12,7 @@ private final class DraggableDockPanel: NSPanel, NSDraggingDestination {
 
     var currentScaleProvider: (() -> Double)?
     var isVerticalProvider: (() -> Bool)?
+    var isPositionLockedProvider: (() -> Bool)?
     var onDragBegan: (() -> Void)?
     var onDragMoved: ((CGPoint) -> Void)?
     var onDragEnded: ((CGPoint) -> Void)?
@@ -60,6 +61,10 @@ private final class DraggableDockPanel: NSPanel, NSDraggingDestination {
 
         case .leftMouseDown:
             if event.clickCount == 2 {
+                if isPositionLockedProvider?() ?? false {
+                    super.sendEvent(event)
+                    return
+                }
                 mode = .doubleClickSwallow
                 onDoubleClickAlign?()
                 return
@@ -110,6 +115,10 @@ private final class DraggableDockPanel: NSPanel, NSDraggingDestination {
                 return
 
             case .potentialDrag:
+                if isPositionLockedProvider?() ?? false {
+                    super.sendEvent(event)
+                    return
+                }
                 if hypot(dx, dy) >= dragThreshold {
                     mode = .dragging
                     onDragBegan?()
@@ -451,6 +460,9 @@ final class DockBarPanelController: NSObject {
 
     func refreshLayout(animated: Bool = true) {
         guard !isUserInteracting, !isHiddenForFullScreen else { return }
+        if settings.dockPositionLocked && settings.dockPairPlacement != .freeFloating {
+            setPositionLocked(true)
+        }
         for h in allHolders {
             if shouldShowSlot(h.slot) {
                 if h.panel == nil { createPanel(for: h) }
@@ -523,6 +535,9 @@ final class DockBarPanelController: NSObject {
         }
         p.isVerticalProvider = { [weak self] in
             self?.layoutState.isVertical ?? false
+        }
+        p.isPositionLockedProvider = { [weak self] in
+            self?.settings.dockPositionLocked ?? false
         }
 
         p.onDragBegan = { [weak self] in
@@ -615,6 +630,10 @@ final class DockBarPanelController: NSObject {
         let menu = NSMenu(title: "True Mac")
         menu.addItem(makeActionItem("⇄ Đổi chỗ 2 Dock (Trái ↔ Phải)") { [weak self] in
             self?.settings.swapLeftAndRightDocks()
+        })
+        menu.addItem(makeActionItem("Giữ cố định Dock tại vị trí hiện tại", checked: settings.dockPositionLocked) { [weak self] in
+            guard let self = self else { return }
+            self.setPositionLocked(!self.settings.dockPositionLocked)
         })
         menu.addItem(makeActionItem("Canh thẳng hàng với Dock macOS (Double-Click)") { [weak self] in
             self?.snapAndAlignToMacDock()
@@ -772,11 +791,31 @@ final class DockBarPanelController: NSObject {
         let posMenu = NSMenu(title: "Vị trí đặt 2 Dock")
         for p in DockPairPlacementMode.allCases {
             posMenu.addItem(makeActionItem(p.displayName, checked: settings.dockPairPlacement == p) { [weak self] in
-                self?.settings.dockPairPlacement = p
+                guard let self = self else { return }
+                if p != .freeFloating {
+                    self.settings.dockPositionLocked = false
+                }
+                self.settings.dockPairPlacement = p
             })
         }
         posParent.submenu = posMenu
         menu.addItem(posParent)
+
+        // Submenu: Dock Orientation (Auto / Vertical / Horizontal)
+        let oriParent = NSMenuItem(title: "Hướng hiển thị Dock App", action: nil, keyEquivalent: "")
+        let oriMenu = NSMenu(title: "Hướng hiển thị Dock App")
+        for mode in DockOrientationMode.allCases {
+            oriMenu.addItem(makeActionItem(mode.displayName, checked: settings.dockOrientationMode == mode) { [weak self] in
+                guard let self = self else { return }
+                self.settings.dockOrientationMode = mode
+                _ = self.syncSizeWithMacDockIfNeeded(force: false)
+                DispatchQueue.main.async { [weak self] in
+                    self?.reposition(animated: true, forceSizeUpdate: true)
+                }
+            })
+        }
+        oriParent.submenu = oriMenu
+        menu.addItem(oriParent)
 
         menu.addItem(.separator())
         menu.addItem(makeActionItem("Cài đặt bố cục 2 Dock & True Mac...") { [weak self] in
@@ -922,7 +961,21 @@ final class DockBarPanelController: NSObject {
         let dockThickness = cachedDockThickness
 
         let effectiveMode = settings.dockPairPlacement
-        let shouldBeVertical = (effectiveMode == .followMacDock) && (dockEdge == .left || dockEdge == .right)
+        let shouldBeVertical: Bool
+        switch settings.dockOrientationMode {
+        case .vertical:
+            shouldBeVertical = true
+        case .horizontal:
+            shouldBeVertical = false
+        case .auto:
+            // Preserve vertical orientation both when anchored alongside a vertical macOS Dock
+            // and when the user drags it to a custom floating position.
+            if effectiveMode == .followMacDock || effectiveMode == .freeFloating {
+                shouldBeVertical = (dockEdge == .left || dockEdge == .right)
+            } else {
+                shouldBeVertical = false
+            }
+        }
         let orientationChanged = (layoutState.isVertical != shouldBeVertical)
         if orientationChanged {
             layoutState.isVertical = shouldBeVertical
@@ -949,9 +1002,27 @@ final class DockBarPanelController: NSObject {
         return orientationChanged || baseScaleChanged
     }
 
+    /// Locks or unlocks the True Mac Dock bars at their current screen coordinates.
+    func setPositionLocked(_ locked: Bool) {
+        if locked {
+            for slot in DockSlot.allCases {
+                if let f = holder(for: slot).panel?.frame {
+                    settings.setFloatPoint(f.origin, for: slot)
+                }
+            }
+            if settings.dockPairPlacement != .freeFloating {
+                settings.dockPairPlacement = .freeFloating
+            }
+            settings.dockPositionLocked = true
+        } else {
+            settings.dockPositionLocked = false
+        }
+    }
+
     /// Auto-aligns both Docks neatly alongside the native macOS Dock (and re-enables auto-sync).
     func snapAndAlignToMacDock() {
         isUserInteracting = false
+        settings.dockPositionLocked = false
         settings.autoSyncMacDockSize = true
         if settings.dockPairPlacement == .freeFloating {
             settings.dockPairPlacement = .followMacDock
@@ -1341,7 +1412,7 @@ final class DockBarPanelController: NSObject {
 
     private func reposition(animated: Bool, forceSizeUpdate: Bool) {
         guard !isUserInteracting, !isHiddenForFullScreen else { return }
-        guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
+        guard let screen = currentTargetScreen() ?? NSScreen.main ?? NSScreen.screens.first else { return }
 
         let dockRect = restingDockRect(on: screen)
         refreshSlowDockMetrics(on: screen, dockRect: dockRect)

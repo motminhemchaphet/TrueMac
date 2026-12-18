@@ -186,6 +186,21 @@ enum DockPairPlacementMode: String, CaseIterable, Identifiable, Codable, Sendabl
     }
 }
 
+enum DockOrientationMode: String, CaseIterable, Identifiable, Codable, Sendable {
+    case auto = "auto"
+    case vertical = "vertical"
+    case horizontal = "horizontal"
+
+    var id: String { rawValue }
+    var displayName: String {
+        switch self {
+        case .auto: return "Tự động theo Dock macOS"
+        case .vertical: return "Luôn hiển thị Dọc (1 cột)"
+        case .horizontal: return "Luôn hiển thị Ngang (1 hàng)"
+        }
+    }
+}
+
 struct AutoEnglishApp: Identifiable, Codable, Hashable, Sendable {
     var id: String { bundleID }
     let bundleID: String
@@ -243,6 +258,8 @@ final class AppSettings: ObservableObject {
     // MARK: - Dual Dock Configuration (Left & Right Split + Swap + Per-Item Customization)
     @AppStorage("dock_dualModeEnabled") var dockDualModeEnabled: Bool = true
     @AppStorage("dock_pairPlacement") var dockPairPlacementRaw: String = DockPairPlacementMode.followMacDock.rawValue
+    @AppStorage("dock_orientationMode") var dockOrientationModeRaw: String = DockOrientationMode.auto.rawValue
+    @AppStorage("dock_positionLocked") var dockPositionLocked: Bool = false
     @AppStorage("dock_leftModulesJSON") var dockLeftModulesJSON: String = ""
     @AppStorage("dock_rightModulesJSON") var dockRightModulesJSON: String = ""
     @AppStorage("dock_rightFloatX") var dockRightFloatX: Double = -1
@@ -261,6 +278,11 @@ final class AppSettings: ObservableObject {
     var dockPairPlacement: DockPairPlacementMode {
         get { DockPairPlacementMode(rawValue: dockPairPlacementRaw) ?? .followMacDock }
         set { dockPairPlacementRaw = newValue.rawValue; objectWillChange.send() }
+    }
+
+    var dockOrientationMode: DockOrientationMode {
+        get { DockOrientationMode(rawValue: dockOrientationModeRaw) ?? .auto }
+        set { dockOrientationModeRaw = newValue.rawValue; objectWillChange.send() }
     }
 
     var leftDockModules: [DockModuleID] {
