@@ -26,6 +26,7 @@ private final class DraggableDockPanel: NSPanel, NSDraggingDestination {
     private enum InteractionMode {
         case none
         case potentialDrag
+        case potentialResize
         case dragging
         case resizing
         case doubleClickSwallow
@@ -37,7 +38,7 @@ private final class DraggableDockPanel: NSPanel, NSDraggingDestination {
     private var resizeStartScale: Double = 1.0
     private var isCursorResizing: Bool = false
     private let dragThreshold: CGFloat = 4.0
-    private let resizeEdgeWidth: CGFloat = 18.0
+    private let resizeEdgeWidth: CGFloat = 14.0
 
     override func sendEvent(_ event: NSEvent) {
         switch event.type {
@@ -65,9 +66,8 @@ private final class DraggableDockPanel: NSPanel, NSDraggingDestination {
             mouseDownWindowOrigin = self.frame.origin
 
             if locInWin.x >= self.frame.width - resizeEdgeWidth {
-                mode = .resizing
+                mode = .potentialResize
                 resizeStartScale = currentScaleProvider?() ?? 1.0
-                onResizeBegan?()
                 NSCursor.resizeLeftRight.set()
                 return // Consume so resize handle doesn't click adjacent widget
             } else {
@@ -82,6 +82,16 @@ private final class DraggableDockPanel: NSPanel, NSDraggingDestination {
 
             switch mode {
             case .doubleClickSwallow:
+                return
+            case .potentialResize:
+                if abs(dx) >= 3.0 {
+                    mode = .resizing
+                    onResizeBegan?()
+                    let rawScale = resizeStartScale + Double(dx) / 260.0
+                    let clamped = min(2.40, max(0.55, (rawScale * 100).rounded() / 100.0))
+                    onResizeScaleChanged?(clamped)
+                    NSCursor.resizeLeftRight.set()
+                }
                 return
             case .resizing:
                 let rawScale = resizeStartScale + Double(dx) / 260.0
@@ -647,19 +657,22 @@ final class DockBarPanelController: NSObject {
     }
 
     /// Measures the exact visual height of the native macOS Dock glass shelf on `screen` (immune to magnification).
+    /// On macOS bottom Dock, `visibleFrame.minY - frame.minY` is `tilesize + 20pt`, which includes ~4.5pt gap below
+    /// the Dock glass shelf and ~4.5pt gap above it -> actual visual glass pill height is `bottomBand - 9pt` (~`tilesize + 11pt`).
     private func measuredMacDockHeight(on screen: NSScreen) -> Double {
+        CFPreferencesAppSynchronize("com.apple.dock" as CFString)
+        let tile = (CFPreferencesCopyAppValue("tilesize" as CFString, "com.apple.dock" as CFString) as? NSNumber)?.doubleValue ?? 0
+
         let bottomBand = Double(max(0, screen.visibleFrame.minY - screen.frame.minY))
         if bottomBand >= 24.0 {
-            // macOS bottom Dock reserves tilesize + 20pt; glass pill sits ~3pt above bottom -> visual height ≈ bottomBand - 2pt
-            return min(124.0, max(30.0, (bottomBand - 2.0).rounded()))
-        }
-        // Fallback when macOS Dock is auto-hidden or on left/right edge: read fresh `tilesize` from com.apple.dock
-        CFPreferencesAppSynchronize("com.apple.dock" as CFString)
-        if let tileNum = CFPreferencesCopyAppValue("tilesize" as CFString, "com.apple.dock" as CFString) as? NSNumber {
-            let tile = tileNum.doubleValue
             if tile >= 14.0 {
-                return min(124.0, max(30.0, (tile + 18.0).rounded()))
+                return min(120.0, max(28.0, min(bottomBand - 8.5, tile + 11.0).rounded()))
             }
+            return min(120.0, max(28.0, (bottomBand - 9.0).rounded()))
+        }
+        // Fallback when macOS Dock is auto-hidden or on left/right edge: compute directly from `tilesize`
+        if tile >= 14.0 {
+            return min(120.0, max(28.0, (tile + 11.0).rounded()))
         }
         return Self.referenceDockBarHeight
     }
@@ -963,7 +976,7 @@ final class DockBarPanelController: NSObject {
         hosting.view.layoutSubtreeIfNeeded()
         let fitting = hosting.view.fittingSize
         let measuredW = max(120, ceil(fitting.width))
-        let measuredH = max(40, ceil(fitting.height))
+        let measuredH = max(28, ceil(fitting.height))
 
         let panelW = (forceSizeUpdate || abs(panel.frame.width - measuredW) > 2.0) ? measuredW : panel.frame.width
         let panelH = (forceSizeUpdate || abs(panel.frame.height - measuredH) > 2.0) ? measuredH : panel.frame.height
@@ -971,10 +984,13 @@ final class DockBarPanelController: NSObject {
         let shadowInset: CGFloat = 8.0
         let scrFrame = screen.frame
         let visFrame = screen.visibleFrame
-        // macOS bottom Dock glass shelf sits ~3pt above the bottom edge of the display.
-        // Anchoring visual glass bottom directly to `scrFrame.minY + 3.0` keeps True Mac dead-level
-        // with Apple's Dock glass regardless of icon magnification or running-dot offsets!
-        let defaultBaselineY: CGFloat = scrFrame.minY + 3.0 - shadowInset
+        let bottomBand = Double(max(0, visFrame.minY - scrFrame.minY))
+        let visualGlassHeight = Double(panelH - shadowInset * 2.0)
+        // Center True Mac vertically inside the Dock band (matching macOS Dock's ~4.5pt bottom & top margins)
+        let dockBottomMargin: CGFloat = bottomBand >= 24.0
+            ? CGFloat(max(3.5, min(6.0, ((bottomBand - visualGlassHeight) / 2.0))))
+            : 4.5
+        let defaultBaselineY: CGFloat = scrFrame.minY + dockBottomMargin - shadowInset
 
         var targetOrigin = CGPoint(x: scrFrame.maxX - panelW - 10 + shadowInset, y: defaultBaselineY)
 

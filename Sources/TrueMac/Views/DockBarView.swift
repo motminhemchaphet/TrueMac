@@ -73,7 +73,7 @@ struct DockBarView: View {
     }
 
     private var cornerRadius: CGFloat {
-        min(32, max(10, effectiveHeight * 0.34))
+        min(32, max(10, effectiveHeight * 0.31))
     }
 
     private var hasAnyHardwareMetric: Bool {
