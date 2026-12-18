@@ -8,6 +8,8 @@
     <string>True Mac</string>
     <key>CFBundleExecutable</key>
     <string>TrueMac</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>com.truemac.app</string>
     <key>CFBundleInfoDictionaryVersion</key>

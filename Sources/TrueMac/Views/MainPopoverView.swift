@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 enum TrueMacTab: String, CaseIterable, Identifiable {
     case overview = "Tổng quan"
@@ -48,13 +49,20 @@ struct MainPopoverView: View {
         VStack(spacing: 0) {
             // Top Header Bar
             HStack(spacing: 10) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(LinearGradient(colors: [.blue, .indigo], startPoint: .topLeading, endPoint: .bottomTrailing))
-                        .frame(width: 28, height: 28)
-                    Image(systemName: "macstudio.fill")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(.white)
+                if let appIcon = NSApp.applicationIconImage {
+                    Image(nsImage: appIcon)
+                        .resizable()
+                        .interpolation(.high)
+                        .frame(width: 32, height: 32)
+                } else {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 8)
+                            .fill(LinearGradient(colors: [.blue, .indigo], startPoint: .topLeading, endPoint: .bottomTrailing))
+                            .frame(width: 28, height: 28)
+                        Image(systemName: "macstudio.fill")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(.white)
+                    }
                 }
 
                 VStack(alignment: .leading, spacing: 1) {

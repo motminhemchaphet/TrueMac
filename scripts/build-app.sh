@@ -16,6 +16,9 @@ mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 cp "$BUILD_DIR/TrueMac" "$APP_DIR/Contents/MacOS/TrueMac"
 cp "$BUILD_DIR/truemac-smc-helper" "$APP_DIR/Contents/MacOS/truemac-smc-helper"
 cp "$ROOT_DIR/Resources/Info.plist" "$APP_DIR/Contents/Info.plist"
+if [ -f "$ROOT_DIR/Resources/AppIcon.icns" ]; then
+    cp "$ROOT_DIR/Resources/AppIcon.icns" "$APP_DIR/Contents/Resources/AppIcon.icns"
+fi
 if [ -f "$ROOT_DIR/Resources/donate-qr.jpg" ]; then
     cp "$ROOT_DIR/Resources/donate-qr.jpg" "$APP_DIR/Contents/Resources/donate-qr.jpg"
 fi
@@ -35,4 +38,5 @@ else
     codesign --force --deep --sign - "$APP_DIR"
 fi
 
+touch "$APP_DIR"
 echo "✅ Done! App bundle created at: $APP_DIR"
