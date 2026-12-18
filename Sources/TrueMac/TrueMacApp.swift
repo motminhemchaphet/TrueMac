@@ -64,8 +64,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         bindUpdates()
         restartTimers()
 
-        // Always show the Dock Bar at the bottom by default (no Menu Bar item)
+        // Show Dock Bar right away & Menu Bar status icon
         dockBarController.show()
+
+        // If user launched True Mac directly from Downloads or App Translocation, offer 1-click Move to /Applications
+        if offerMoveToApplicationsIfNeeded() {
+            return
+        }
 
         // Automatically prompt & guide user to grant required permissions on first launch / when missing
         checkInitialPermissions()
@@ -165,8 +170,57 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             _ = AXIsProcessTrustedWithOptions(opts)
 
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+                self?.dockBarController?.show()
                 self?.showPermissionOnboardingWindow()
             }
+        }
+    }
+
+    /// Detects if the app was launched from ~/Downloads or macOS App Translocation and offers a 1-click move to /Applications.
+    @discardableResult
+    private func offerMoveToApplicationsIfNeeded() -> Bool {
+        let bundleURL = Bundle.main.bundleURL.standardizedFileURL
+        let path = bundleURL.path
+        let downloadsPath = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads").path
+        let isTranslocated = path.contains("/AppTranslocation/")
+        let isInDownloads = path.hasPrefix(downloadsPath + "/")
+        guard isTranslocated || isInDownloads else { return false }
+
+        let targetURL = URL(fileURLWithPath: "/Applications/TrueMac.app")
+        let alert = NSAlert()
+        alert.alertStyle = .informational
+        alert.messageText = "Chuyển True Mac vào thư mục Applications?"
+        alert.informativeText = "Bạn đang mở True Mac trực tiếp từ thư mục Tải về hoặc vùng tạm macOS. Chuyển vào thư mục Applications giúp giữ ổn định quyền Trợ năng và tự động cập nhật mượt mà."
+        alert.addButton(withTitle: "Chuyển vào Applications & Mở lại")
+        alert.addButton(withTitle: "Để sau")
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return false }
+
+        let fm = FileManager.default
+        do {
+            // If running from AppTranslocation, try resolving ~/Downloads/TrueMac.app so we move cleanly instead of copying a translocated mount
+            var sourceURL = bundleURL
+            if isTranslocated {
+                let dlCandidate = URL(fileURLWithPath: downloadsPath).appendingPathComponent(bundleURL.lastPathComponent)
+                if fm.fileExists(atPath: dlCandidate.path) {
+                    sourceURL = dlCandidate
+                }
+            }
+
+            if fm.fileExists(atPath: targetURL.path) {
+                try fm.removeItem(at: targetURL)
+            }
+            try fm.copyItem(at: sourceURL, to: targetURL)
+
+            let openProc = Process()
+            openProc.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+            openProc.arguments = ["-n", targetURL.path]
+            try openProc.run()
+            NSApp.terminate(nil)
+            return true
+        } catch {
+            NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications"))
+            return false
         }
     }
 

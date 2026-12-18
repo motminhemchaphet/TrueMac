@@ -1387,7 +1387,7 @@ final class DockBarPanelController: NSObject {
 
             guard coversWidth && coversHeight && onTargetScreen else { continue }
 
-            if layer > 0 || desktopReservesBars || !axConfirmsStandardNonFullScreen {
+            if layer > 0 || desktopReservesBars || (AXIsProcessTrusted() && !axConfirmsStandardNonFullScreen) {
                 return true
             }
         }
