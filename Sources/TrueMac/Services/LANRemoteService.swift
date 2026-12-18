@@ -53,6 +53,7 @@ final class LANRemoteService: ObservableObject {
     @Published private(set) var lanLinkInfo: String = "Đang kiểm tra mạng LAN..."
 
     private let settings: AppSettings
+    let lanBenchmark = LANBenchmarkService()
     private let sharedState = RemoteServerSharedState()
     private let inputExecutor = RemoteInputExecutor()
     private let serverQueue = DispatchQueue(label: "com.truemac.lanremote.server", qos: .userInteractive)

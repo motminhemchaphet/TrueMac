@@ -588,7 +588,7 @@ final class AppSettings: ObservableObject {
     }
 
     // MARK: - QR Remote & LAN File Transfer
-    @AppStorage("remote_enabled") var remoteServerEnabled: Bool = true
+    @AppStorage("remote_enabled") var remoteServerEnabled: Bool = false
     @AppStorage("remote_port") var remoteServerPort: Int = 58210
     @AppStorage("remote_secret") var remotePairingSecret: String = ""
     @AppStorage("remote_pin") var remotePairingPIN: String = ""

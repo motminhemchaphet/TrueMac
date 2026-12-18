@@ -24,7 +24,9 @@ let package = Package(
                 .linkedFramework("ServiceManagement"),
                 .linkedFramework("Carbon"),
                 .linkedFramework("Network"),
-                .linkedFramework("CoreImage")
+                .linkedFramework("CoreImage"),
+                .linkedFramework("CoreWLAN"),
+                .linkedFramework("SystemConfiguration")
             ]
         ),
         .executableTarget(

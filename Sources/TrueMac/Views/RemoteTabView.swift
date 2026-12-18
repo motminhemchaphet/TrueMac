@@ -14,13 +14,26 @@ struct RemoteTabView: View {
     @ObservedObject var remote: LANRemoteService
     @ObservedObject var settings: AppSettings
     @ObservedObject var dropShelf: DropShelfService
+    @ObservedObject private var benchmark: LANBenchmarkService
 
     @State private var subTab: RemoteSubTab = .connect
+    @State private var speedMode: LANBenchMode = .routerOrHost
+    @State private var targetHostInput: String = ""
+    @State private var customHTTPTestURL: String = ""
+    @State private var selectedNASPath: String = ""
+    @State private var nasBenchSizeMB: Int = 64
     @State private var copiedNote: String = ""
     @State private var editingDeviceId: String?
     @State private var editingDeviceName: String = ""
     @State private var isDropTargeted = false
     @State private var axTrusted: Bool = AXIsProcessTrusted()
+
+    init(remote: LANRemoteService, settings: AppSettings, dropShelf: DropShelfService) {
+        self.remote = remote
+        self.settings = settings
+        self.dropShelf = dropShelf
+        self._benchmark = ObservedObject(wrappedValue: remote.lanBenchmark)
+    }
 
     var body: some View {
         ScrollView {
@@ -53,6 +66,15 @@ struct RemoteTabView: View {
             axTrusted = AXIsProcessTrusted()
             remote.refreshInterfaces()
             remote.scanReceiveFolder()
+            benchmark.refreshNetworkEnvironment()
+            if targetHostInput.isEmpty && !benchmark.routerIP.isEmpty {
+                targetHostInput = benchmark.routerIP
+            }
+        }
+        .onChange(of: benchmark.routerIP) { _, newIP in
+            if targetHostInput.isEmpty && !newIP.isEmpty {
+                targetHostInput = newIP
+            }
         }
     }
 
@@ -159,18 +181,35 @@ struct RemoteTabView: View {
             HStack(alignment: .top, spacing: 14) {
                 // QR Code card
                 VStack(spacing: 8) {
-                    if let qr = remote.qrImage {
-                        Image(nsImage: qr)
-                            .interpolation(.none)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 148, height: 148)
-                            .padding(8)
-                            .background(.white, in: RoundedRectangle(cornerRadius: 12))
-                    } else {
-                        RoundedRectangle(cornerRadius: 12)
-                            .fill(.quaternary)
-                            .frame(width: 164, height: 164)
+                    ZStack {
+                        if let qr = remote.qrImage {
+                            Image(nsImage: qr)
+                                .interpolation(.none)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 148, height: 148)
+                                .padding(8)
+                                .background(.white, in: RoundedRectangle(cornerRadius: 12))
+                                .opacity(remote.isRunning ? 1.0 : 0.25)
+                        } else {
+                            RoundedRectangle(cornerRadius: 12)
+                                .fill(.quaternary)
+                                .frame(width: 164, height: 164)
+                        }
+
+                        if !remote.isRunning {
+                            VStack(spacing: 6) {
+                                Text("Máy chủ đang tắt")
+                                    .font(.caption.weight(.bold))
+                                Button("Bật Remote") {
+                                    remote.toggleServer(true)
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .controlSize(.small)
+                            }
+                            .padding(10)
+                            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10))
+                        }
                     }
                     Text("PIN: \(formattedPIN(settings.remotePairingPIN))")
                         .font(.system(.caption, design: .monospaced).weight(.bold))
@@ -511,65 +550,57 @@ struct RemoteTabView: View {
         }
     }
 
-    // MARK: - Sub-Tab 3: LAN Speed Test
+    // MARK: - Sub-Tab 3: LAN Speed Test (Router / NAS / LAN Device / Phone)
 
     private var lanSpeedTestSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Label("Đo tốc độ mạng LAN (Điện thoại ↔ Mac)", systemImage: "speedometer")
-                        .font(.subheadline.weight(.semibold))
-                    Spacer()
-                    Text(remote.lanLinkInfo)
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.green)
-                }
-                Text("Bài test đo trực tiếp băng thông TCP/Wi-Fi thực tế giữa thiết bị di động đã ghép nối và máy Mac của bạn (không đi qua Internet).")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-
-                if let res = remote.lastSpeedTest {
-                    HStack(spacing: 10) {
-                        speedStatBox(
-                            title: "Download (Mac → ĐT)",
-                            value: String(format: "%.1f Mbps", res.downloadMbps),
-                            subtitle: String(format: "%.1f MB/s", res.downloadMbps / 8.0),
-                            color: .cyan
-                        )
-                        speedStatBox(
-                            title: "Upload (ĐT → Mac)",
-                            value: String(format: "%.1f Mbps", res.uploadMbps),
-                            subtitle: String(format: "%.1f MB/s", res.uploadMbps / 8.0),
-                            color: .green
-                        )
-                        speedStatBox(
-                            title: "Ping / Jitter",
-                            value: String(format: "%.1f ms", res.pingAvgMs),
-                            subtitle: String(format: "Jitter %.1f ms", res.jitterMs),
-                            color: .orange
-                        )
-                    }
-                    Text("Đo từ thiết bị: \(res.deviceName) • \(res.measuredAt.formatted(date: .abbreviated, time: .standard))")
+            // Physical Link Summary
+            HStack(spacing: 10) {
+                Image(systemName: "wifi.router.fill")
+                    .font(.title3)
+                    .foregroundStyle(Color.accentColor)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(benchmark.phyRateText)
+                        .font(.caption.weight(.bold))
+                    Text(!benchmark.phyDetailText.isEmpty ? benchmark.phyDetailText : remote.lanLinkInfo)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
-                } else {
-                    VStack(spacing: 6) {
-                        Image(systemName: "waveform.path.ecg")
-                            .font(.title2)
-                            .foregroundStyle(.secondary)
-                        Text("Chưa có kết quả đo LAN")
-                            .font(.caption.weight(.semibold))
-                        Text("Trên điện thoại đang kết nối, chuyển sang tab \"Đo LAN\" và nhấn \"Bắt đầu đo tốc độ LAN\" — kết quả Download / Upload / Ping / Jitter sẽ hiện ngay tại đây.")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 18)
+                }
+                Spacer()
+                if !benchmark.routerIP.isEmpty {
+                    Text("Router: \(benchmark.routerIP)")
+                        .font(.caption2.monospaced())
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(.quaternary, in: Capsule())
+                }
+                Button {
+                    benchmark.refreshNetworkEnvironment()
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.mini)
+                .help("Quét lại Router, NAS và thiết bị LAN")
+            }
+            .padding(10)
+            .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 10))
+
+            Picker("", selection: $speedMode) {
+                ForEach(LANBenchMode.allCases) { m in
+                    Text(m.rawValue).tag(m)
                 }
             }
-            .padding(12)
-            .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 12))
+            .pickerStyle(.segmented)
+
+            switch speedMode {
+            case .routerOrHost:
+                routerOrHostBenchmarkCard
+            case .nasVolume:
+                nasVolumeBenchmarkCard
+            case .mobile:
+                mobilePhoneBenchmarkCard
+            }
 
             // Active Network Interfaces Overview
             VStack(alignment: .leading, spacing: 6) {
@@ -593,7 +624,7 @@ struct RemoteTabView: View {
                             Text(iface.label)
                                 .font(.caption)
                             Spacer()
-                            Text("\(iface.ip):\(remote.activePort)")
+                            Text(remote.isRunning ? "\(iface.ip):\(remote.activePort)" : iface.ip)
                                 .font(.caption.monospacedDigit())
                                 .foregroundStyle(.secondary)
                         }
@@ -603,6 +634,281 @@ struct RemoteTabView: View {
             }
             .padding(12)
             .background(.quaternary.opacity(0.28), in: RoundedRectangle(cornerRadius: 12))
+        }
+    }
+
+    private var routerOrHostBenchmarkCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Đo độ trễ, Jitter, Mất gói & Cổng dịch vụ (Mac → Router / NAS / Thiết bị LAN)")
+                .font(.caption.weight(.semibold))
+
+            let hostTargets = benchmark.discoveredHosts.filter { !$0.host.isEmpty }
+            if !hostTargets.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(hostTargets) { item in
+                            Button(item.label) {
+                                targetHostInput = item.host
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.mini)
+                        }
+                    }
+                }
+            }
+
+            HStack(spacing: 8) {
+                TextField("IP Router / NAS / Thiết bị LAN (vd: 192.168.1.1)", text: $targetHostInput)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.caption.monospaced())
+                Button {
+                    let target = targetHostInput.trimmingCharacters(in: .whitespacesAndNewlines)
+                    benchmark.benchmarkRouterOrHost(
+                        host: target.isEmpty ? benchmark.routerIP : target,
+                        customHTTPURL: customHTTPTestURL
+                    )
+                } label: {
+                    Label(benchmark.isRunning ? "Đang đo..." : "Bắt đầu đo", systemImage: "play.fill")
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .disabled(benchmark.isRunning || (targetHostInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && benchmark.routerIP.isEmpty))
+            }
+
+            TextField("Tuỳ chọn HTTP Test URL trên NAS/Server (vd: http://192.168.1.50:8080/test.bin)", text: $customHTTPTestURL)
+                .textFieldStyle(.roundedBorder)
+                .font(.caption2.monospaced())
+
+            if benchmark.isRunning {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(benchmark.statusMessage)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    ProgressView(value: benchmark.progress)
+                }
+            }
+
+            if let err = benchmark.errorMessage {
+                Text(err)
+                    .font(.caption2)
+                    .foregroundStyle(.red)
+            }
+
+            if let res = benchmark.lastResult, res.uploadMbps == nil {
+                hostResultView(res)
+            }
+        }
+        .padding(12)
+        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private var nasVolumeBenchmarkCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Đo tốc độ Ghi / Đọc thực tế tới NAS hoặc Thư mục mạng SMB (tắt cache RAM)")
+                .font(.caption.weight(.semibold))
+
+            let nasVols = benchmark.discoveredHosts.filter { $0.kind == "nas" && $0.volumePath != nil }
+            HStack(spacing: 8) {
+                if !nasVols.isEmpty {
+                    Picker("NAS đã mount:", selection: $selectedNASPath) {
+                        Text("Chọn ổ mạng...").tag("")
+                        ForEach(nasVols) { v in
+                            Text(v.label).tag(v.volumePath ?? "")
+                        }
+                    }
+                    .controlSize(.small)
+                }
+                Button("Chọn thư mục NAS / SMB...") {
+                    pickNASFolderForBenchmark()
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+
+                Picker("Dung lượng test:", selection: $nasBenchSizeMB) {
+                    Text("32 MB").tag(32)
+                    Text("64 MB").tag(64)
+                    Text("128 MB").tag(128)
+                }
+                .controlSize(.small)
+                .frame(width: 150)
+            }
+
+            if !selectedNASPath.isEmpty {
+                HStack {
+                    Text("Đường dẫn: \(selectedNASPath)")
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Spacer()
+                    Button {
+                        let matchedHost = nasVols.first(where: { $0.volumePath == selectedNASPath })?.host ?? ""
+                        benchmark.benchmarkNASFolder(URL(fileURLWithPath: selectedNASPath), hostHint: matchedHost, sizeMB: nasBenchSizeMB)
+                    } label: {
+                        Label(benchmark.isRunning ? "Đang đo..." : "Đo tốc độ NAS", systemImage: "externaldrive.connected.to.line.below")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    .disabled(benchmark.isRunning)
+                }
+            } else if nasVols.isEmpty {
+                Text("Chưa thấy ổ NAS SMB/AFP nào đang mount trong Finder. Hãy bấm \"Chọn thư mục NAS / SMB...\" hoặc kết nối NAS trước (⌘K trong Finder).")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+
+            if benchmark.isRunning {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(benchmark.statusMessage)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    ProgressView(value: benchmark.progress)
+                }
+            }
+
+            if let err = benchmark.errorMessage {
+                Text(err)
+                    .font(.caption2)
+                    .foregroundStyle(.red)
+            }
+
+            if let res = benchmark.lastResult, res.uploadMbps != nil || res.downloadMbps != nil {
+                hostResultView(res)
+            }
+        }
+        .padding(12)
+        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func hostResultView(_ res: LANHostBenchmarkResult) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                if let dl = res.downloadMbps {
+                    speedStatBox(
+                        title: res.uploadMbps != nil ? "Đọc từ NAS (Read)" : "Tải HTTP",
+                        value: String(format: "%.1f Mbps", dl),
+                        subtitle: String(format: "%.1f MB/s", dl / 8.0),
+                        color: .cyan
+                    )
+                }
+                if let ul = res.uploadMbps {
+                    speedStatBox(
+                        title: "Ghi lên NAS (Write)",
+                        value: String(format: "%.1f Mbps", ul),
+                        subtitle: String(format: "%.1f MB/s", ul / 8.0),
+                        color: .green
+                    )
+                }
+                if res.pingAvgMs > 0 || res.packetLossPercent < 100 {
+                    speedStatBox(
+                        title: "Ping TB / Min-Max",
+                        value: String(format: "%.2f ms", res.pingAvgMs),
+                        subtitle: String(format: "%.1f - %.1f ms", res.pingMinMs, res.pingMaxMs),
+                        color: .orange
+                    )
+                    speedStatBox(
+                        title: "Jitter / Mất gói",
+                        value: String(format: "%.2f ms", res.jitterMs),
+                        subtitle: String(format: "Loss %.0f%%", res.packetLossPercent),
+                        color: res.packetLossPercent > 0 ? .red : .mint
+                    )
+                }
+            }
+
+            HStack(spacing: 10) {
+                if let tcp = res.tcpConnectMs {
+                    Text(String(format: "TCP RTT: %.2f ms", tcp))
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+                if !res.openServices.isEmpty {
+                    Text("Dịch vụ: \(res.openServices.joined(separator: ", "))")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer()
+                Text(res.measuredAt.formatted(date: .omitted, time: .standard))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var mobilePhoneBenchmarkCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label("Đo tốc độ mạng LAN (Điện thoại ↔ Mac)", systemImage: "iphone.and.arrow.forward")
+                    .font(.subheadline.weight(.semibold))
+                Spacer()
+                if !remote.isRunning {
+                    Button("Bật máy chủ Remote") {
+                        remote.toggleServer(true)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.mini)
+                } else {
+                    Text("Server đang bật")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.green)
+                }
+            }
+            Text("Bài test đo trực tiếp băng thông TCP/Wi-Fi thực tế giữa trình duyệt điện thoại và máy Mac.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            if let res = remote.lastSpeedTest {
+                HStack(spacing: 10) {
+                    speedStatBox(
+                        title: "Download (Mac → ĐT)",
+                        value: String(format: "%.1f Mbps", res.downloadMbps),
+                        subtitle: String(format: "%.1f MB/s", res.downloadMbps / 8.0),
+                        color: .cyan
+                    )
+                    speedStatBox(
+                        title: "Upload (ĐT → Mac)",
+                        value: String(format: "%.1f Mbps", res.uploadMbps),
+                        subtitle: String(format: "%.1f MB/s", res.uploadMbps / 8.0),
+                        color: .green
+                    )
+                    speedStatBox(
+                        title: "Ping / Jitter",
+                        value: String(format: "%.1f ms", res.pingAvgMs),
+                        subtitle: String(format: "Jitter %.1f ms", res.jitterMs),
+                        color: .orange
+                    )
+                }
+                Text("Đo từ thiết bị: \(res.deviceName) • \(res.measuredAt.formatted(date: .abbreviated, time: .standard))")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            } else {
+                VStack(spacing: 6) {
+                    Image(systemName: "waveform.path.ecg")
+                        .font(.title2)
+                        .foregroundStyle(.secondary)
+                    Text("Chưa có kết quả đo từ Điện thoại")
+                        .font(.caption.weight(.semibold))
+                    Text("Bật máy chủ Remote, kết nối điện thoại rồi mở tab \"Đo LAN\" và nhấn \"Bắt đầu đo tốc độ LAN\" — kết quả sẽ hiện ngay tại đây.")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+            }
+        }
+        .padding(12)
+        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func pickNASFolderForBenchmark() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Chọn thư mục NAS / SMB"
+        if panel.runModal() == .OK, let url = panel.url {
+            selectedNASPath = url.path
         }
     }
 
