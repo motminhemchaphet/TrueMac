@@ -1,22 +1,21 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="vi">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>True Mac — Ẩn Menu Bar thừa thãi, Tiện ích Pro ngay cạnh Dock macOS</title>
-  <meta name="description" content="True Mac (Miễn phí cho macOS 14+): Ẩn Menu Bar để mở rộng màn hình và đặt Dual Liquid Glass Dock ngay cạnh Dock macOS — đo CPU/GPU/RAM &amp; Top 20 tiến trình, Ngăn chứa tạm xem ảnh, Dọn SSD &amp; Gỡ App sạch sâu, Flexible HiDPI &amp; BlackOut, Quạt AppleSMC, Simple Telex, 63+ lệnh Terminal và QR Remote LAN." />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>True Mac — Vẫn là Dock macOS, nhưng làm được nhiều hơn.</title>
+  <meta name="description" content="True Mac (Miễn phí cho macOS 14+): Ẩn thanh Menu Bar thừa thãi và đặt Dual Liquid Glass Dock 4 tầng thích ứng ngay cạnh Dock macOS — giám sát CPU/GPU/RAM, Flexible HiDPI &amp; BlackOut, Quạt AppleSMC, Ngăn chứa tạm, Dọn SSD &amp; Gỡ App, Simple Telex, 63+ lệnh Terminal và QR Remote LAN." />
   <meta name="author" content="Nguyễn Thanh Lâm" />
-  <meta name="theme-color" content="#000000" />
+  <meta name="theme-color" content="#ffffff" />
   <link rel="canonical" href="https://truemac.pages.dev/" />
-  <link rel="image_src" href="https://truemac.pages.dev/assets/og-thumbnail.jpg" />
 
-  <!-- Open Graph / Facebook / Zalo / Messenger / Telegram / iMessage -->
+  <!-- Open Graph / Facebook / Zalo / Messenger / Telegram -->
   <meta property="og:site_name" content="True Mac" />
   <meta property="og:locale" content="vi_VN" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://truemac.pages.dev/" />
-  <meta property="og:title" content="True Mac — Ẩn Menu Bar, Tiện ích Pro ngay cạnh Dock macOS" />
-  <meta property="og:description" content="Miễn phí cho macOS 14+: Dual Liquid Glass Dock tự Dọc/Ngang, CPU/GPU/RAM, Ngăn chứa ảnh thu nhỏ, Gỡ App sạch sâu, HiDPI &amp; BlackOut, Quạt AppleSMC, Simple Telex, 63+ lệnh Terminal &amp; QR Remote." />
+  <meta property="og:title" content="True Mac — Vẫn là Dock macOS, nhưng làm được nhiều hơn." />
+  <meta property="og:description" content="Miễn phí cho macOS 14+ (Apple Silicon &amp; Intel): Dual Liquid Glass Dock tự Dọc/Ngang, 4 tầng thích ứng, CPU/GPU/RAM, HiDPI &amp; BlackOut, Quạt AppleSMC, Ngăn chứa tạm, Dọn SSD &amp; Gỡ App, Simple Telex, 63+ lệnh Terminal &amp; QR Remote." />
   <meta property="og:image" content="https://truemac.pages.dev/assets/og-thumbnail.jpg" />
   <meta property="og:image:secure_url" content="https://truemac.pages.dev/assets/og-thumbnail.jpg" />
   <meta property="og:image:type" content="image/jpeg" />
@@ -24,2659 +23,808 @@
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="True Mac — Dual Liquid Glass Dock &amp; 12+ công cụ tiện ích Pro cho macOS 14+" />
 
-  <!-- Twitter / X Large Preview Card -->
+  <!-- Twitter / X -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:url" content="https://truemac.pages.dev/" />
-  <meta name="twitter:title" content="True Mac — Ẩn Menu Bar, Tiện ích Pro ngay cạnh Dock macOS" />
-  <meta name="twitter:description" content="Dual Liquid Glass Dock tự scale 1:1, CPU/GPU/RAM, Ngăn chứa ảnh thu nhỏ, App Uninstaller, HiDPI/BlackOut, Quạt AppleSMC, Simple Telex, 63+ lệnh Terminal &amp; QR Remote." />
+  <meta name="twitter:title" content="True Mac — Vẫn là Dock macOS, nhưng làm được nhiều hơn." />
+  <meta name="twitter:description" content="Ẩn Menu Bar thừa thãi, bổ sung Dual Liquid Glass Dock 4 tầng thích ứng cùng 12+ công cụ Pro cho macOS 14+." />
   <meta name="twitter:image" content="https://truemac.pages.dev/assets/og-thumbnail.jpg" />
-  <meta name="twitter:image:alt" content="True Mac — Dual Liquid Glass Dock &amp; 12+ công cụ tiện ích Pro cho macOS 14+" />
 
-  <!-- Structured Data (Schema.org SoftwareApplication) -->
+  <!-- Structured Data -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "True Mac",
-    "operatingSystem": "macOS 14+",
+    "operatingSystem": "macOS 14+ (Apple Silicon & Intel)",
     "applicationCategory": "UtilitiesApplication",
     "softwareVersion": "1.0.0",
     "url": "https://truemac.pages.dev/",
     "downloadUrl": "https://github.com/motminhemchaphet/TrueMac/releases/download/v1.0.0/TrueMac-v1.0.0-macOS.dmg",
-    "image": "https://truemac.pages.dev/assets/og-thumbnail.jpg",
-    "screenshot": "https://truemac.pages.dev/assets/true-mac-overview.jpg",
-    "description": "Ứng dụng thuần Swift 6 cho macOS 14+: ẩn Menu Bar thừa thãi, bổ sung Dual Liquid Glass Dock hai bên Dock macOS với giám sát CPU/GPU/RAM, Ngăn chứa tạm xem ảnh, dọn SSD &amp; gỡ app sạch sâu, Flexible HiDPI &amp; BlackOut, quạt AppleSMC, bộ gõ Simple Telex, 63+ lệnh Terminal và QR Remote LAN.",
+    "image": "https://truemac.pages.dev/assets/app-icon.png",
+    "screenshot": "https://truemac.pages.dev/assets/og-thumbnail.jpg",
     "author": {
       "@type": "Person",
       "name": "Nguyễn Thanh Lâm",
       "url": "https://www.facebook.com/cpi.tl"
     },
-    "offers": {
-      "@type": "Offer",
-      "price": "0",
-      "priceCurrency": "USD"
-    }
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "VND" }
   }
   </script>
+
   <link rel="icon" type="image/png" href="assets/app-icon.png" />
   <link rel="apple-touch-icon" href="assets/app-icon.png" />
-  <style>
-    :root {
-      --bg: #000000;
-      --bg-alt: #07090f;
-      --glass-top: rgba(255, 255, 255, 0.075);
-      --glass-bot: rgba(255, 255, 255, 0.025);
-      --border: rgba(255, 255, 255, 0.11);
-      --border-hi: rgba(255, 255, 255, 0.26);
-      --text: #f5f5f7;
-      --text-soft: #a1a1a6;
-      --text-dim: #6e6e73;
-      --blue: #0a84ff;
-      --cyan: #5ac8fa;
-      --indigo: #5e5ce6;
-      --purple: #bf5af2;
-      --mint: #30d158;
-      --amber: #ffd60a;
-      --orange: #ff9f0a;
-      --pink: #ff375f;
-      --radius-xl: 30px;
-      --radius-lg: 22px;
-      --radius-md: 16px;
-      --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
-      --mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      --ease-apple: cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-    html {
-      scroll-behavior: smooth;
-      background: var(--bg);
-      color: var(--text);
-      font-family: var(--font);
-      -webkit-font-smoothing: antialiased;
-      -moz-osx-font-smoothing: grayscale;
-      max-width: 100%;
-      overflow-x: clip;
-    }
-
-    body {
-      position: relative;
-      min-height: 100vh;
-      max-width: 100%;
-      overflow-x: clip;
-      background:
-        radial-gradient(1200px 680px at 50% -140px, rgba(10, 132, 255, 0.16), transparent 65%),
-        radial-gradient(850px 580px at 14% 28%, rgba(94, 92, 230, 0.10), transparent 62%),
-        radial-gradient(820px 560px at 86% 60%, rgba(90, 200, 250, 0.08), transparent 62%),
-        var(--bg);
-      line-height: 1.58;
-    }
-
-    a { color: inherit; text-decoration: none; }
-
-    .container {
-      width: min(1140px, calc(100% - 40px));
-      margin: 0 auto;
-    }
-
-    /* ============================================================
-       Apple Liquid Cursor & Specular Spotlight Engine
-    ============================================================ */
-    .cursor-aura, .cursor-ring {
-      display: none;
-      position: fixed;
-      top: 0;
-      left: 0;
-      pointer-events: none;
-      z-index: 9999;
-      will-change: transform, width, height, opacity;
-    }
-
-    @media (hover: hover) and (pointer: fine) {
-      .cursor-aura {
-        display: block;
-        width: 440px;
-        height: 440px;
-        margin-left: -220px;
-        margin-top: -220px;
-        border-radius: 50%;
-        background: radial-gradient(circle, rgba(90, 200, 250, 0.085) 0%, rgba(10, 132, 255, 0.04) 36%, transparent 70%);
-        opacity: 0;
-        transition: opacity 0.35s ease;
-        z-index: 1;
-      }
-
-      .cursor-ring {
-        display: block;
-        width: 28px;
-        height: 28px;
-        margin-left: -14px;
-        margin-top: -14px;
-        border-radius: 50%;
-        border: 1.25px solid rgba(255, 255, 255, 0.34);
-        background: rgba(255, 255, 255, 0.03);
-        box-shadow: 0 0 20px rgba(90, 200, 250, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.25);
-        backdrop-filter: blur(1px);
-        opacity: 0;
-        transition:
-          width 0.24s var(--ease-apple),
-          height 0.24s var(--ease-apple),
-          margin 0.24s var(--ease-apple),
-          border-color 0.22s ease,
-          background 0.22s ease,
-          opacity 0.25s ease;
-      }
-
-      .cursor-ring.visible,
-      .cursor-aura.visible {
-        opacity: 1;
-      }
-
-      .cursor-ring.is-hover {
-        width: 46px;
-        height: 46px;
-        margin-left: -23px;
-        margin-top: -23px;
-        border-color: rgba(90, 200, 250, 0.65);
-        background: rgba(90, 200, 250, 0.07);
-      }
-
-      .cursor-ring.is-press {
-        width: 20px;
-        height: 20px;
-        margin-left: -10px;
-        margin-top: -10px;
-        border-color: rgba(255, 255, 255, 0.78);
-        background: rgba(255, 255, 255, 0.16);
-      }
-    }
-
-    /* Interactive Specular Apple Glass Surface */
-    .glass-fx {
-      position: relative;
-      overflow: hidden;
-      min-width: 0;
-      max-width: 100%;
-    }
-    .glass-fx::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      border-radius: inherit;
-      pointer-events: none;
-      opacity: var(--spot-alpha, 0);
-      background: radial-gradient(
-        420px circle at var(--mx, 50%) var(--my, 50%),
-        rgba(255, 255, 255, 0.11),
-        rgba(90, 200, 250, 0.04) 40%,
-        transparent 72%
-      );
-      transition: opacity 0.28s ease;
-      z-index: 1;
-    }
-    .glass-fx > * { position: relative; z-index: 2; }
-
-    /* Apple Scroll Reveal */
-    .reveal {
-      opacity: 0;
-      transform: translateY(22px) scale(0.985);
-      transition: opacity 0.7s var(--ease-apple), transform 0.75s var(--ease-apple);
-    }
-    .reveal.in-view {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .reveal { opacity: 1; transform: none; transition: none; }
-      .cursor-aura, .cursor-ring { display: none !important; }
-    }
-
-    /* ============================================================
-       Apple Floating Pill Navigation
-    ============================================================ */
-    .nav-wrap {
-      position: sticky;
-      top: 14px;
-      z-index: 60;
-      padding: 0 20px;
-    }
-    nav {
-      width: min(1100px, 100%);
-      margin: 0 auto;
-      height: 56px;
-      padding: 0 10px 0 18px;
-      border-radius: 999px;
-      background: rgba(18, 20, 28, 0.68);
-      backdrop-filter: blur(28px) saturate(190%);
-      -webkit-backdrop-filter: blur(28px) saturate(190%);
-      border: 1px solid rgba(255, 255, 255, 0.13);
-      box-shadow:
-        0 18px 46px rgba(0, 0, 0, 0.56),
-        inset 0 1px 0 rgba(255, 255, 255, 0.16);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-    }
-    .brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 700;
-      font-size: 16px;
-      letter-spacing: -0.025em;
-    }
-    .brand img {
-      width: 28px;
-      height: 28px;
-      border-radius: 8px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
-    }
-    .nav-links {
-      display: flex;
-      align-items: center;
-      gap: 24px;
-      font-size: 13.5px;
-      font-weight: 500;
-      color: var(--text-soft);
-    }
-    .nav-links a { transition: color 0.18s ease; }
-    .nav-links a:hover { color: #ffffff; }
-    .nav-actions { display: flex; align-items: center; gap: 8px; }
-    .gh-label { display: inline; }
-
-    .mobile-subnav { display: none; }
-
-    /* ============================================================
-       Apple Buttons (Glossy Pill + Subtle Specular Edge)
-    ============================================================ */
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      font-weight: 600;
-      font-size: 13.5px;
-      padding: 9px 18px;
-      border-radius: 999px;
-      border: 1px solid transparent;
-      cursor: pointer;
-      white-space: nowrap;
-      transition: transform 0.22s var(--ease-apple), box-shadow 0.24s ease, background 0.2s ease, border-color 0.2s ease;
-    }
-    .btn:hover { transform: translateY(-1.5px); }
-    .btn:active { transform: scale(0.98); }
-
-    .btn-primary {
-      color: #fff;
-      background: linear-gradient(180deg, #1b91ff 0%, #0071e3 100%);
-      box-shadow:
-        0 10px 28px rgba(0, 113, 227, 0.42),
-        inset 0 1px 0 rgba(255, 255, 255, 0.36);
-    }
-    .btn-primary:hover {
-      background: linear-gradient(180deg, #2d9cff 0%, #0a7ef0 100%);
-      box-shadow:
-        0 14px 36px rgba(10, 132, 255, 0.56),
-        inset 0 1px 0 rgba(255, 255, 255, 0.44);
-    }
-
-    .btn-glass {
-      color: var(--text);
-      background: rgba(255, 255, 255, 0.08);
-      border-color: rgba(255, 255, 255, 0.16);
-      backdrop-filter: blur(14px);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
-    }
-    .btn-glass:hover {
-      background: rgba(255, 255, 255, 0.13);
-      border-color: rgba(255, 255, 255, 0.28);
-    }
-    .btn-lg { padding: 13px 26px; font-size: 15px; font-weight: 650; }
-
-    /* ============================================================
-       Hero Showcase
-    ============================================================ */
-    .hero {
-      padding: 78px 0 42px;
-      text-align: center;
-      position: relative;
-      z-index: 2;
-    }
-
-    .hero-icon-wrap {
-      width: 76px;
-      height: 76px;
-      margin: 0 auto 22px;
-      border-radius: 20px;
-      padding: 3px;
-      background: linear-gradient(135deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0.04));
-      box-shadow: 0 20px 50px rgba(10, 132, 255, 0.25), 0 8px 24px rgba(0, 0, 0, 0.6);
-    }
-    .hero-icon-wrap img {
-      width: 100%;
-      height: 100%;
-      border-radius: 17px;
-      display: block;
-    }
-
-    .eyebrow {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 6px 15px;
-      border-radius: 999px;
-      font-size: 12.5px;
-      font-weight: 600;
-      color: #d2e9ff;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      backdrop-filter: blur(12px);
-      margin-bottom: 22px;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-    }
-    .eyebrow .dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--mint);
-      box-shadow: 0 0 12px var(--mint);
-    }
-
-    .hero h1 {
-      font-size: clamp(38px, 6.2vw, 72px);
-      font-weight: 760;
-      line-height: 1.05;
-      letter-spacing: -0.042em;
-      max-width: 920px;
-      margin: 0 auto 20px;
-    }
-    .apple-shine-text {
-      background: linear-gradient(125deg, #ffffff 12%, #a5d8ff 48%, #d8b4fe 85%);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-    }
-
-    .hero-sub {
-      font-size: clamp(16.5px, 2.05vw, 20.5px);
-      color: var(--text-soft);
-      max-width: 740px;
-      margin: 0 auto 30px;
-      font-weight: 400;
-      letter-spacing: -0.01em;
-    }
-    .hero-sub strong { color: var(--text); font-weight: 600; }
-
-    .hero-cta {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 12px;
-      margin-bottom: 24px;
-    }
-
-    .hero-meta {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 10px 22px;
-      font-size: 13px;
-      color: var(--text-soft);
-    }
-    .hero-meta span {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    /* ============================================================
-       Interactive Dual Liquid Glass Dock Simulator
-    ============================================================ */
-    .playground {
-      margin: 44px auto 0;
-      padding: 22px 24px 26px;
-      border-radius: var(--radius-xl);
-      background: linear-gradient(180deg, rgba(24, 28, 40, 0.72), rgba(10, 12, 18, 0.88));
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      box-shadow:
-        0 34px 90px rgba(0, 0, 0, 0.72),
-        inset 0 1px 0 rgba(255, 255, 255, 0.18);
-      backdrop-filter: blur(28px) saturate(160%);
-      transition: transform 0.25s var(--ease-apple);
-    }
-
-    .playground-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      margin-bottom: 20px;
-      padding-bottom: 16px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-      text-align: left;
-    }
-    .playground-title {
-      font-size: 14px;
-      font-weight: 650;
-      color: var(--text);
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-    }
-    .playground-title small { font-weight: 400; color: var(--text-soft); font-size: 12.5px; }
-
-    .playground-controls {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .pill-group {
-      display: inline-flex;
-      background: rgba(255, 255, 255, 0.055);
-      border: 1px solid rgba(255, 255, 255, 0.10);
-      border-radius: 999px;
-      padding: 3px;
-      gap: 2px;
-    }
-    .pill-btn {
-      border: 0;
-      background: transparent;
-      color: var(--text-soft);
-      font-size: 12px;
-      font-weight: 600;
-      padding: 5px 11px;
-      border-radius: 999px;
-      cursor: pointer;
-      transition: all 0.2s var(--ease-apple);
-    }
-    .pill-btn.active {
-      background: rgba(255, 255, 255, 0.18);
-      color: #fff;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
-    }
-
-    .size-control {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 12px;
-      color: var(--text-soft);
-      background: rgba(255, 255, 255, 0.055);
-      padding: 5px 12px;
-      border-radius: 999px;
-      border: 1px solid rgba(255, 255, 255, 0.10);
-    }
-    .size-control input[type="range"] { width: 86px; accent-color: var(--cyan); cursor: pointer; }
-    .size-control strong { font-family: var(--mono); color: var(--cyan); min-width: 36px; text-align: right; }
-
-    .dock-stage {
-      position: relative;
-      width: 100%;
-      height: 118px;
-      border-radius: 20px;
-      background:
-        radial-gradient(620px 180px at 30% 100%, rgba(10, 132, 255, 0.22), transparent 72%),
-        radial-gradient(520px 180px at 72% 100%, rgba(191, 90, 242, 0.20), transparent 72%),
-        linear-gradient(180deg, rgba(12, 16, 26, 0.78), rgba(18, 24, 38, 0.96));
-      border: 1px solid rgba(255, 255, 255, 0.09);
-      overflow: hidden;
-      transition: height 0.28s var(--ease-apple);
-    }
-
-    .dock-scaler {
-      position: absolute;
-      left: 50%;
-      top: 50%;
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      width: max-content;
-      transform: translate(-50%, -50%) scale(1);
-      transform-origin: center center;
-      transition: transform 0.2s var(--ease-apple);
-      padding: 6px;
-    }
-
-    .dock-scaler.is-vertical {
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .tm-bar {
-      height: 52px;
-      padding: 0 11px;
-      border-radius: 17px;
-      display: inline-flex;
-      align-items: center;
-      gap: 9px;
-      backdrop-filter: blur(24px) saturate(190%);
-      -webkit-backdrop-filter: blur(24px) saturate(190%);
-      box-shadow:
-        0 12px 30px rgba(0, 0, 0, 0.45),
-        inset 0 1px 0 rgba(255, 255, 255, 0.24);
-      transition: background 0.25s ease, border-color 0.25s ease, color 0.25s ease;
-      user-select: none;
-    }
-    .dock-scaler.is-vertical .tm-bar {
-      flex-direction: column;
-      height: auto;
-      width: 56px;
-      padding: 9px 6px;
-      gap: 7px;
-    }
-    .dock-scaler.is-vertical .tm-div {
-      width: 24px;
-      height: 1px;
-    }
-    .dock-scaler.is-vertical .tm-metric {
-      flex-direction: column;
-      gap: 2px;
-      padding: 3px;
-    }
-    .dock-scaler.is-vertical .tm-col {
-      align-items: center;
-      text-align: center;
-    }
-    .dock-scaler.is-vertical .tm-disp-top {
-      flex-direction: column;
-      gap: 1px;
-      font-size: 9.5px;
-    }
-    .dock-scaler.is-vertical .tm-clock {
-      text-align: center;
-      padding-left: 0;
-    }
-    .dock-scaler.is-vertical .mac-dock {
-      flex-direction: column;
-      height: auto;
-      padding: 8px 7px;
-    }
-
-    .tm-bar.theme-glass {
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(18, 24, 38, 0.56));
-      border: 1px solid rgba(255, 255, 255, 0.28);
-      color: #f8fafc;
-    }
-    .tm-bar.theme-obsidian {
-      background: linear-gradient(180deg, rgba(20, 22, 30, 0.90), rgba(8, 9, 13, 0.96));
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      color: #f8fafc;
-    }
-    .tm-bar.theme-light {
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.90), rgba(238, 242, 249, 0.82));
-      border: 1px solid rgba(255, 255, 255, 0.98);
-      color: #0f172a;
-      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.24);
-    }
-    .tm-bar.theme-neon {
-      background: linear-gradient(135deg, rgba(22, 28, 58, 0.88), rgba(40, 18, 58, 0.88));
-      border: 1.2px solid rgba(90, 200, 250, 0.72);
-      box-shadow: 0 10px 30px rgba(90, 200, 250, 0.25), 0 0 18px rgba(191, 90, 242, 0.25);
-      color: #f8fafc;
-    }
-    .tm-bar.theme-light .tm-sub { color: rgba(15, 23, 42, 0.55); }
-    .tm-bar.theme-light .tm-div { background: rgba(15, 23, 42, 0.14); }
-
-    .tm-metric { display: inline-flex; align-items: center; gap: 5px; padding: 3px 5px; border-radius: 9px; transition: background 0.15s; }
-    .tm-metric:hover { background: rgba(255, 255, 255, 0.12); }
-    .tm-ring { width: 19px; height: 19px; transform: rotate(-90deg); }
-    .tm-ring circle { fill: none; stroke-width: 3; stroke-linecap: round; }
-    .tm-ring .trk { stroke: rgba(148, 163, 184, 0.26); }
-    .tm-col { display: flex; flex-direction: column; line-height: 1.08; text-align: left; }
-    .tm-sub { font-size: 8.5px; font-weight: 700; color: rgba(255, 255, 255, 0.58); letter-spacing: 0.02em; }
-    .tm-val { font-size: 11.5px; font-weight: 750; font-family: var(--mono); min-width: 28px; }
-    .tm-div { width: 1px; height: 24px; background: rgba(255, 255, 255, 0.18); flex-shrink: 0; }
-    .tm-disp-top { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 700; font-family: var(--mono); }
-    .tm-hidpi {
-      font-size: 8px; font-weight: 800; padding: 1px 4px; border-radius: 4px;
-      background: rgba(90, 200, 250, 0.24); color: #5ac8fa;
-    }
-    .tm-bar.theme-light .tm-hidpi { color: #0071e3; background: rgba(0, 113, 227, 0.14); }
-    .tm-ime-btn {
-      border: 0; background: transparent; color: inherit; cursor: pointer;
-      display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 2px 4px; border-radius: 7px;
-    }
-    .tm-ime-btn:hover { background: rgba(255, 255, 255, 0.12); }
-    .tm-ime-pill {
-      font-size: 10.5px; font-weight: 800; color: #fff; padding: 2px 6px; border-radius: 6px;
-      background: linear-gradient(180deg, #ff453a, #d70015);
-      min-width: 26px; text-align: center;
-    }
-    .tm-ime-pill.en { background: linear-gradient(180deg, #0a84ff, #0066cc); }
-    .tm-badge-icon {
-      width: 28px; height: 28px; border-radius: 8px;
-      display: inline-flex; align-items: center; justify-content: center;
-      font-size: 12px; font-weight: 750;
-      background: rgba(255, 255, 255, 0.10);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      color: inherit;
-    }
-    .tm-bar.theme-light .tm-badge-icon {
-      background: rgba(15, 23, 42, 0.06);
-      border-color: rgba(15, 23, 42, 0.12);
-    }
-    .tm-clock { text-align: right; font-family: var(--mono); padding-left: 2px; }
-    .tm-clock strong { display: block; font-size: 13px; font-weight: 800; line-height: 1.05; }
-
-    .mac-dock {
-      height: 52px;
-      padding: 0 9px;
-      border-radius: 17px;
-      background: rgba(255, 255, 255, 0.14);
-      border: 1px solid rgba(255, 255, 255, 0.24);
-      backdrop-filter: blur(22px);
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.42);
-    }
-    .mac-icon {
-      width: 34px; height: 34px; border-radius: 9px;
-      display: flex; align-items: center; justify-content: center;
-      font-weight: 800; font-size: 11px; color: #fff;
-      font-family: var(--mono);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 3px 8px rgba(0, 0, 0, 0.35);
-      transition: transform 0.22s var(--ease-apple);
-    }
-    .mac-icon:hover { transform: translateY(-6px) scale(1.16); }
-
-    /* ============================================================
-       Highlights Metric Strip
-    ============================================================ */
-    .highlights-strip {
-      padding: 22px 0 10px;
-      position: relative;
-      z-index: 2;
-    }
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 14px;
-    }
-    .stat-pill {
-      padding: 18px 18px;
-      border-radius: 20px;
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.068), rgba(255, 255, 255, 0.02));
-      border: 1px solid var(--border);
-      text-align: left;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
-      transition: transform 0.25s var(--ease-apple), border-color 0.22s ease;
-    }
-    .stat-pill:hover {
-      transform: translateY(-2px);
-      border-color: rgba(255, 255, 255, 0.24);
-    }
-    .stat-pill .pillar-kicker {
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--cyan);
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .stat-pill strong {
-      display: block;
-      font-size: 16px;
-      font-weight: 720;
-      letter-spacing: -0.02em;
-      color: var(--text);
-      line-height: 1.25;
-    }
-    .stat-pill span { font-size: 12.8px; color: var(--text-soft); line-height: 1.5; }
-
-    /* ============================================================
-       Sections
-    ============================================================ */
-    section { padding: 76px 0; position: relative; z-index: 2; }
-    .section-head {
-      text-align: center;
-      max-width: 780px;
-      margin: 0 auto 44px;
-    }
-    .section-kicker {
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--cyan);
-      margin-bottom: 10px;
-    }
-    .section-head h2 {
-      font-size: clamp(28px, 4.4vw, 48px);
-      font-weight: 760;
-      letter-spacing: -0.035em;
-      line-height: 1.1;
-      margin-bottom: 14px;
-    }
-    .section-head p { font-size: 17px; color: var(--text-soft); }
-
-    /* Before / After Comparison */
-    .visual-card {
-      border-radius: var(--radius-xl);
-      overflow: hidden;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(14, 17, 25, 0.72);
-      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.62);
-      margin-bottom: 22px;
-    }
-    .visual-card img { width: 100%; display: block; transition: transform 0.55s var(--ease-apple); }
-    .visual-card:hover img { transform: scale(1.012); }
-    .visual-zoom-hint {
-      display: none;
-      text-align: center;
-      font-size: 12px;
-      color: var(--text-soft);
-      padding: 8px 12px 10px;
-      background: rgba(5, 8, 17, 0.6);
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
-    }
-
-    .compare-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 18px;
-      margin-bottom: 18px;
-    }
-    .compare-card {
-      padding: 26px 28px;
-      border-radius: var(--radius-lg);
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.02));
-      border: 1px solid var(--border);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
-    }
-    .compare-card.before { border-color: rgba(255, 55, 95, 0.30); background: linear-gradient(180deg, rgba(255, 55, 95, 0.075), rgba(14, 16, 24, 0.85)); }
-    .compare-card.after { border-color: rgba(48, 209, 88, 0.32); background: linear-gradient(180deg, rgba(48, 209, 88, 0.08), rgba(14, 16, 24, 0.85)); }
-
-    .badge {
-      display: inline-block;
-      font-size: 11px;
-      font-weight: 750;
-      letter-spacing: 0.07em;
-      text-transform: uppercase;
-      padding: 4px 10px;
-      border-radius: 999px;
-      margin-bottom: 12px;
-    }
-    .badge.red { background: rgba(255, 55, 95, 0.18); color: #ff8aa1; }
-    .badge.green { background: rgba(48, 209, 88, 0.18); color: #6ef296; }
-    .badge.blue { background: rgba(10, 132, 255, 0.18); color: #7ac1ff; }
-    .compare-card h3 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 10px; }
-    .compare-card ul { list-style: none; display: grid; gap: 9px; color: var(--text-soft); font-size: 14.5px; }
-    .compare-card li strong { color: var(--text); }
-
-    .tip-banner {
-      padding: 18px 22px;
-      border-radius: 18px;
-      background: linear-gradient(90deg, rgba(10, 132, 255, 0.12), rgba(94, 92, 230, 0.12));
-      border: 1px solid rgba(90, 200, 250, 0.28);
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      font-size: 14px;
-    }
-    .tip-banner code {
-      font-family: var(--mono);
-      font-size: 12.5px;
-      padding: 5px 11px;
-      border-radius: 9px;
-      background: rgba(0, 0, 0, 0.55);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      color: var(--cyan);
-    }
-
-    /* ============================================================
-       Apple Bento Showcase Grid (All 12 Modules)
-    ============================================================ */
-    .bento {
-      display: grid;
-      grid-template-columns: repeat(6, 1fr);
-      gap: 16px;
-    }
-    .card {
-      grid-column: span 2;
-      padding: 26px;
-      border-radius: var(--radius-lg);
-      background: linear-gradient(180deg, rgba(24, 27, 38, 0.78), rgba(12, 14, 21, 0.90));
-      border: 1px solid rgba(255, 255, 255, 0.11);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 14px 36px rgba(0, 0, 0, 0.35);
-      transition: transform 0.28s var(--ease-apple), border-color 0.24s ease, box-shadow 0.28s ease;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .card.span-3 { grid-column: span 3; }
-    .card:hover {
-      transform: translateY(-4px);
-      border-color: rgba(255, 255, 255, 0.24);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 24px 56px rgba(0, 0, 0, 0.52);
-    }
-
-    .card-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-    .card-icon {
-      width: 46px;
-      height: 46px;
-      border-radius: 14px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 21px;
-      background: rgba(90, 200, 250, 0.14);
-      border: 1px solid rgba(90, 200, 250, 0.32);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
-    }
-    .card.c-blue .card-icon { background: rgba(10, 132, 255, 0.15); border-color: rgba(10, 132, 255, 0.35); }
-    .card.c-purple .card-icon { background: rgba(191, 90, 242, 0.15); border-color: rgba(191, 90, 242, 0.35); }
-    .card.c-mint .card-icon { background: rgba(48, 209, 88, 0.15); border-color: rgba(48, 209, 88, 0.34); }
-    .card.c-amber .card-icon { background: rgba(255, 159, 10, 0.15); border-color: rgba(255, 159, 10, 0.34); }
-    .card.c-pink .card-icon { background: rgba(255, 55, 95, 0.15); border-color: rgba(255, 55, 95, 0.34); }
-    .card.c-indigo .card-icon { background: rgba(94, 92, 230, 0.16); border-color: rgba(94, 92, 230, 0.36); }
-
-    .card-kicker {
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--text-dim);
-      font-family: var(--mono);
-    }
-    .card h3 { font-size: 19px; font-weight: 720; letter-spacing: -0.022em; line-height: 1.25; }
-    .card p { font-size: 14.5px; color: var(--text-soft); line-height: 1.62; }
-    .card p strong { color: var(--text); font-weight: 600; }
-    .card-points {
-      list-style: none;
-      display: grid;
-      gap: 7px;
-      margin-top: 2px;
-      font-size: 13.5px;
-      color: #c7cbd6;
-    }
-    .card-points li {
-      position: relative;
-      display: block;
-      padding-left: 18px;
-      line-height: 1.56;
-    }
-    .card-points li strong { color: var(--text); font-weight: 600; }
-    .card-points li::before {
-      content: "✓";
-      position: absolute;
-      left: 0;
-      top: 0;
-      color: var(--cyan);
-      font-weight: 800;
-    }
-    .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 8px; }
-
-    /* ============================================================
-       Interactive App-UI Micro-Animations Inside Feature Cards
-    ============================================================ */
-    .feat-stage {
-      position: relative;
-      height: 122px;
-      margin: 4px 0 2px;
-      border-radius: 15px;
-      background:
-        radial-gradient(240px 100px at 50% 100%, rgba(10, 132, 255, 0.14), transparent 75%),
-        linear-gradient(180deg, rgba(8, 11, 19, 0.88), rgba(14, 18, 30, 0.94));
-      border: 1px solid rgba(255, 255, 255, 0.10);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-      overflow: hidden;
-      padding: 10px 12px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      user-select: none;
-    }
-
-    /* 1. Dual Dock Fade + Expand */
-    .anim-dual-wrap {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      width: 100%;
-    }
-    .mini-glass-dock {
-      height: 30px;
-      padding: 0 8px;
-      border-radius: 10px;
-      background: rgba(255, 255, 255, 0.11);
-      border: 1px solid rgba(90, 200, 250, 0.42);
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 9.5px;
-      font-family: var(--mono);
-      font-weight: 700;
-      color: #e6f4ff;
-      white-space: nowrap;
-      animation: dualFadeCycle 5.2s ease-in-out infinite;
-    }
-    .mini-mac-center {
-      height: 30px;
-      padding: 0 7px;
-      border-radius: 10px;
-      background: rgba(255, 255, 255, 0.16);
-      border: 1px solid rgba(255, 255, 255, 0.24);
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      animation: macExpandCycle 5.2s ease-in-out infinite;
-    }
-    .mini-mac-center i {
-      display: block;
-      width: 16px;
-      height: 16px;
-      border-radius: 4px;
-      font-style: normal;
-      transition: transform 0.3s;
-    }
-    .anim-dual-badge {
-      position: absolute;
-      top: 7px;
-      right: 8px;
-      font-size: 9px;
-      font-family: var(--mono);
-      padding: 2px 6px;
-      border-radius: 999px;
-      background: rgba(90, 200, 250, 0.14);
-      color: var(--cyan);
-      border: 1px solid rgba(90, 200, 250, 0.28);
-    }
-    @keyframes dualFadeCycle {
-      0%, 22%, 78%, 100% { opacity: 1; transform: scale(1); }
-      38%, 60% { opacity: 0.14; transform: scale(0.97); }
-    }
-    @keyframes macExpandCycle {
-      0%, 22%, 78%, 100% { transform: scaleX(1); }
-      38%, 60% { transform: scaleX(1.36); box-shadow: 0 0 18px rgba(90, 200, 250, 0.28); }
-    }
-
-    /* 2. Drop Shelf Thumbnail & Lightbox Preview */
-    .anim-shelf-card {
-      width: 100%;
-      max-width: 310px;
-      border-radius: 11px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      padding: 7px 9px;
-      position: relative;
-      overflow: hidden;
-    }
-    .anim-shelf-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 3px 0;
-    }
-    .anim-thumb {
-      width: 28px;
-      height: 28px;
-      border-radius: 6px;
-      background: linear-gradient(135deg, #0ea5e9, #a855f7 65%, #f43f5e);
-      border: 1px solid rgba(255, 255, 255, 0.35);
-      flex-shrink: 0;
-      position: relative;
-      overflow: hidden;
-    }
-    .anim-thumb::after {
-      content: "";
-      position: absolute;
-      width: 14px; height: 14px;
-      border-radius: 50%;
-      background: rgba(255, 230, 140, 0.85);
-      top: 4px; right: 3px;
-    }
-    .anim-shelf-meta { font-size: 10px; line-height: 1.25; flex: 1; min-width: 0; }
-    .anim-shelf-meta b { display: block; color: #fff; font-weight: 650; }
-    .anim-shelf-meta span { color: var(--cyan); font-family: var(--mono); font-size: 9px; }
-    .anim-eye-btn {
-      font-size: 10px;
-      padding: 3px 6px;
-      border-radius: 6px;
-      background: rgba(90, 200, 250, 0.22);
-      color: var(--cyan);
-    }
-    .anim-lightbox {
-      position: absolute;
-      inset: 4px;
-      border-radius: 9px;
-      background: rgba(10, 14, 24, 0.96);
-      border: 1px solid rgba(90, 200, 250, 0.50);
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 8px 10px;
-      animation: shelfLightbox 5s ease-in-out infinite;
-    }
-    .anim-lightbox-img {
-      width: 78px;
-      height: 54px;
-      border-radius: 7px;
-      background: linear-gradient(135deg, #0ea5e9, #8b5cf6 60%, #ec4899);
-      border: 1px solid rgba(255, 255, 255, 0.3);
-      position: relative;
-      flex-shrink: 0;
-    }
-    .anim-lightbox-img::after {
-      content: "";
-      position: absolute;
-      width: 18px; height: 18px; border-radius: 50%;
-      background: rgba(255, 235, 160, 0.9);
-      top: 8px; right: 10px;
-    }
-    @keyframes shelfLightbox {
-      0%, 28%, 92%, 100% { opacity: 0; transform: scale(0.90); pointer-events: none; }
-      38%, 80% { opacity: 1; transform: scale(1); }
-    }
-
-    /* 3. Telemetry Bars + Top Processes */
-    .anim-proc-list {
-      width: 100%;
-      display: grid;
-      gap: 6px;
-    }
-    .anim-proc-row {
-      display: grid;
-      grid-template-columns: 74px 1fr 38px;
-      align-items: center;
-      gap: 8px;
-      font-size: 10px;
-      font-family: var(--mono);
-    }
-    .anim-proc-row span:first-child { color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .anim-proc-track {
-      height: 7px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.08);
-      overflow: hidden;
-    }
-    .anim-proc-fill {
-      height: 100%;
-      border-radius: 999px;
-      transform-origin: left center;
-      animation: barPulse 3.4s ease-in-out infinite;
-    }
-    .anim-proc-row:nth-child(2) .anim-proc-fill { animation-delay: 0.45s; }
-    .anim-proc-row:nth-child(3) .anim-proc-fill { animation-delay: 0.9s; }
-    @keyframes barPulse {
-      0%, 100% { transform: scaleX(0.84); }
-      50% { transform: scaleX(1.04); }
-    }
-
-    /* 4. Display HiDPI + BlackOut */
-    .anim-disp-box {
-      width: 100%;
-      display: grid;
-      gap: 8px;
-    }
-    .anim-hidpi-slider {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 10px;
-      font-family: var(--mono);
-      color: var(--cyan);
-    }
-    .anim-slider-track {
-      flex: 1;
-      height: 5px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.14);
-      position: relative;
-    }
-    .anim-slider-knob {
-      width: 13px; height: 13px;
-      border-radius: 50%;
-      background: #fff;
-      box-shadow: 0 0 10px var(--cyan);
-      position: absolute;
-      top: -4px;
-      animation: slideKnob 4.4s ease-in-out infinite;
-    }
-    @keyframes slideKnob {
-      0%, 100% { left: 18%; }
-      50% { left: 74%; }
-    }
-    .anim-monitors {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 12px;
-    }
-    .anim-mon {
-      flex: 1;
-      height: 44px;
-      border-radius: 8px;
-      border: 1.5px solid rgba(90, 200, 250, 0.45);
-      background: linear-gradient(135deg, rgba(14, 165, 233, 0.25), rgba(94, 92, 230, 0.25));
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 10px;
-      font-weight: 700;
-      font-family: var(--mono);
-    }
-    .anim-mon.secondary {
-      animation: blackOutPulse 4.4s ease-in-out infinite;
-    }
-    @keyframes blackOutPulse {
-      0%, 35%, 100% { opacity: 1; border-color: rgba(48, 209, 88, 0.55); background: linear-gradient(135deg, rgba(48, 209, 88, 0.20), rgba(14, 165, 233, 0.20)); }
-      50%, 82% { opacity: 0.35; border-color: rgba(255, 255, 255, 0.16); background: rgba(5, 7, 12, 0.95); }
-    }
-
-    /* 5. AppleSMC Fan Spin + Curve */
-    .anim-fan-row {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-    .anim-fan-spinner {
-      width: 48px; height: 48px;
-      border-radius: 12px;
-      background: rgba(255, 159, 10, 0.12);
-      border: 1px solid rgba(255, 159, 10, 0.34);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-    }
-    .anim-fan-spinner svg {
-      width: 28px; height: 28px;
-      animation: fanSpin 1.4s linear infinite;
-    }
-    @keyframes fanSpin {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
-    }
-    .anim-curve-dot {
-      animation: curveDotMove 4s ease-in-out infinite;
-    }
-    @keyframes curveDotMove {
-      0%, 100% { transform: translate(0px, 0px); }
-      50% { transform: translate(82px, -30px); }
-    }
-
-    /* 6. SSD Cleaner & Benchmark Sweep */
-    .anim-ssd-wrap {
-      width: 100%;
-      display: grid;
-      gap: 7px;
-      font-family: var(--mono);
-      font-size: 10px;
-    }
-    .anim-ssd-meter {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-    .anim-ssd-bar {
-      flex: 1;
-      height: 8px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.08);
-      overflow: hidden;
-      position: relative;
-    }
-    .anim-ssd-fill {
-      height: 100%;
-      border-radius: 999px;
-      background: linear-gradient(90deg, #a855f7, #38bdf8);
-      animation: ssdSweep 3.2s ease-in-out infinite;
-    }
-    .anim-ssd-fill.write {
-      background: linear-gradient(90deg, #30d158, #38bdf8);
-      animation-delay: 0.4s;
-    }
-    @keyframes ssdSweep {
-      0%, 100% { width: 42%; }
-      50% { width: 92%; }
-    }
-
-    /* 7. Vietnamese Telex Word Morph */
-    .anim-telex-stage {
-      width: 100%;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .anim-telex-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 10.5px;
-    }
-    .anim-ime-badge {
-      padding: 2px 8px;
-      border-radius: 6px;
-      font-weight: 800;
-      font-size: 10px;
-      color: #fff;
-      background: #ef4444;
-      animation: imeFlip 5s steps(1, end) infinite;
-    }
-    @keyframes imeFlip {
-      0%, 66%, 100% { background: #ef4444; }
-      68%, 95% { background: #0a84ff; }
-    }
-    .anim-typing-box {
-      padding: 8px 11px;
-      border-radius: 10px;
-      background: rgba(0, 0, 0, 0.55);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      font-family: var(--mono);
-      font-size: 12px;
-      color: #f8fafc;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .anim-typing-word::after {
-      content: "cuar  →  của";
-      animation: telexWordCycle 6s infinite;
-    }
-    @keyframes telexWordCycle {
-      0%, 32% { content: "cuar  →  của"; color: #7dd3fc; }
-      33%, 65% { content: "gioiws  →  giới"; color: #6ee7b7; }
-      66%, 100% { content: "w + code  →  word (EN)"; color: #c4b5fd; }
-    }
-
-    /* 8. Dock Per-Window Minimize */
-    .anim-win-stage {
-      width: 100%;
-      height: 100%;
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .anim-win-pair {
-      display: flex;
-      gap: 10px;
-      width: 100%;
-      justify-content: center;
-      padding-top: 2px;
-    }
-    .anim-mini-win {
-      width: 96px;
-      height: 52px;
-      border-radius: 8px;
-      background: rgba(255, 255, 255, 0.10);
-      border: 1px solid rgba(255, 255, 255, 0.24);
-      padding: 5px;
-      font-size: 9px;
-      font-family: var(--mono);
-      color: #cbd5e1;
-    }
-    .anim-mini-win.w1 {
-      border-color: rgba(10, 132, 255, 0.55);
-      animation: winMinRestore 4.5s ease-in-out infinite;
-    }
-    @keyframes winMinRestore {
-      0%, 20%, 82%, 100% { transform: translateY(0) scale(1); opacity: 1; }
-      40%, 64% { transform: translateY(34px) scale(0.18); opacity: 0; }
-    }
-    .anim-dock-dot-btn {
-      width: 24px; height: 24px;
-      border-radius: 6px;
-      background: linear-gradient(135deg, #0a84ff, #5e5ce6);
-      display: flex; align-items: center; justify-content: center;
-      font-size: 11px; font-weight: 800; color: #fff;
-      animation: dockTap 4.5s ease-in-out infinite;
-    }
-    @keyframes dockTap {
-      0%, 20%, 70%, 100% { transform: scale(1); box-shadow: none; }
-      25%, 75% { transform: scale(0.86); box-shadow: 0 0 0 6px rgba(10, 132, 255, 0.28); }
-    }
-
-    /* 9. Terminal Command Hub */
-    .anim-term-card {
-      width: 100%;
-      display: grid;
-      gap: 6px;
-      font-family: var(--mono);
-      font-size: 10px;
-    }
-    .anim-term-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 5px 8px;
-      border-radius: 8px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.10);
-    }
-    .anim-term-run {
-      padding: 2px 7px;
-      border-radius: 5px;
-      background: #22c55e;
-      color: #052e16;
-      font-weight: 800;
-      animation: runBtnPulse 3.6s ease-in-out infinite;
-    }
-    @keyframes runBtnPulse {
-      0%, 75%, 100% { transform: scale(1); }
-      20% { transform: scale(0.92); background: #4ade80; }
-    }
-    .anim-term-out {
-      padding: 6px 8px;
-      border-radius: 7px;
-      background: rgba(0, 0, 0, 0.68);
-      color: #86efac;
-      white-space: nowrap;
-      overflow: hidden;
-      border-left: 2px solid #22c55e;
-    }
-    .anim-term-out span {
-      display: inline-block;
-      animation: termType 3.6s steps(36, end) infinite;
-    }
-    @keyframes termType {
-      0%, 15% { max-width: 0; }
-      60%, 95% { max-width: 100%; }
-      100% { max-width: 0; }
-    }
-
-    /* 10. QR Remote & LAN Speed */
-    .anim-remote-row {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-    .anim-qr-mini {
-      width: 54px; height: 54px;
-      border-radius: 8px;
-      background: #fff;
-      padding: 5px;
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 3px;
-      flex-shrink: 0;
-    }
-    .anim-qr-mini i { background: #0f172a; border-radius: 1.5px; display: block; font-style: normal; }
-    .anim-qr-mini i:nth-child(5), .anim-qr-mini i:nth-child(6) { background: #3b82f6; }
-    .anim-trackpad-mini {
-      flex: 1;
-      height: 62px;
-      border-radius: 10px;
-      background: rgba(94, 92, 230, 0.14);
-      border: 1px solid rgba(94, 92, 230, 0.35);
-      position: relative;
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-      padding: 6px 8px;
-      font-size: 9.5px;
-      font-family: var(--mono);
-      color: #c4b5fd;
-    }
-    .anim-finger-dot {
-      width: 11px; height: 11px;
-      border-radius: 50%;
-      background: #5ac8fa;
-      box-shadow: 0 0 12px #5ac8fa;
-      position: absolute;
-      top: 14px; left: 20%;
-      animation: trackpadGlide 3.8s ease-in-out infinite;
-    }
-    @keyframes trackpadGlide {
-      0%, 100% { transform: translate(0, 0); }
-      35% { transform: translate(75px, 14px); }
-      70% { transform: translate(35px, -4px); }
-    }
-    .anim-lan-packet {
-      font-size: 9.5px;
-      font-family: var(--mono);
-      color: #6ee7b7;
-      background: rgba(48, 209, 88, 0.16);
-      padding: 3px 7px;
-      border-radius: 6px;
-      border: 1px solid rgba(48, 209, 88, 0.32);
-      white-space: nowrap;
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .feat-stage * { animation: none !important; }
-    }
-    .tag {
-      font-size: 11px;
-      font-weight: 600;
-      font-family: var(--mono);
-      padding: 3.5px 9px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.055);
-      border: 1px solid rgba(255, 255, 255, 0.10);
-      color: #d1d5db;
-    }
-
-    /* ============================================================
-       Download Box
-    ============================================================ */
-    .download-box {
-      padding: 50px 36px;
-      border-radius: 32px;
-      background:
-        radial-gradient(640px 280px at 50% 0%, rgba(10, 132, 255, 0.22), transparent 70%),
-        linear-gradient(180deg, rgba(22, 26, 38, 0.88), rgba(10, 12, 18, 0.96));
-      border: 1px solid rgba(90, 200, 250, 0.28);
-      box-shadow: 0 32px 92px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.20);
-      text-align: center;
-    }
-    .download-box h2 {
-      font-size: clamp(28px, 4vw, 44px);
-      font-weight: 760;
-      letter-spacing: -0.035em;
-      margin-bottom: 12px;
-    }
-    .download-box p {
-      color: var(--text-soft);
-      font-size: 16px;
-      max-width: 630px;
-      margin: 0 auto 28px;
-    }
-    .code-box {
-      max-width: 640px;
-      margin: 26px auto 0;
-      text-align: left;
-      border-radius: 18px;
-      background: rgba(4, 6, 12, 0.88);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      overflow: hidden;
-    }
-    .code-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 10px 14px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-      font-size: 12px;
-      color: var(--text-soft);
-    }
-    .copy-btn {
-      background: rgba(255, 255, 255, 0.08);
-      color: #f5f5f7;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 8px;
-      padding: 4px 10px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background 0.18s ease;
-    }
-    .copy-btn:hover { background: rgba(255, 255, 255, 0.16); }
-    pre {
-      padding: 16px;
-      font-family: var(--mono);
-      font-size: 13px;
-      color: #8fd3ff;
-      overflow-x: auto;
-      line-height: 1.65;
-    }
-
-    /* ============================================================
-       About, Contact & Donate
-    ============================================================ */
-    .donate-grid {
-      display: grid;
-      grid-template-columns: 1.15fr 0.85fr;
-      gap: 20px;
-      align-items: stretch;
-    }
-    .about-card, .qr-card {
-      padding: 30px;
-      border-radius: 28px;
-      background: linear-gradient(180deg, rgba(24, 27, 38, 0.82), rgba(11, 13, 20, 0.94));
-      border: 1px solid rgba(255, 255, 255, 0.13);
-      box-shadow: 0 26px 68px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.14);
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 18px;
-    }
-    .qr-card {
-      border-color: rgba(255, 55, 95, 0.30);
-      background:
-        radial-gradient(420px 240px at 50% 0%, rgba(255, 55, 95, 0.13), transparent 70%),
-        linear-gradient(180deg, rgba(24, 20, 32, 0.88), rgba(11, 13, 20, 0.95));
-      align-items: center;
-      text-align: center;
-    }
-    .about-specs {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 11px;
-    }
-    .spec-tile {
-      padding: 14px 16px;
-      border-radius: 15px;
-      background: rgba(255, 255, 255, 0.045);
-      border: 1px solid rgba(255, 255, 255, 0.09);
-    }
-    .spec-tile small { display: block; font-size: 11.5px; color: var(--text-soft); margin-bottom: 3px; }
-    .spec-tile strong { font-size: 14.5px; color: var(--text); }
-    .contact-row { display: flex; flex-wrap: wrap; gap: 10px; }
-    .btn-fb {
-      color: #fff;
-      background: linear-gradient(180deg, #1877f2, #0d62d0);
-      box-shadow: 0 8px 24px rgba(24, 119, 242, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.25);
-    }
-    .qr-frame {
-      background: #fff;
-      padding: 10px;
-      border-radius: 18px;
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
-      max-width: 230px;
-      width: 100%;
-    }
-    .qr-frame img { width: 100%; display: block; border-radius: 10px; }
-    .bank-box {
-      width: 100%;
-      padding: 14px 16px;
-      border-radius: 15px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.10);
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      font-size: 13.5px;
-    }
-    .bank-stk {
-      font-family: var(--mono);
-      font-size: 16px;
-      font-weight: 800;
-      color: #ff8aa1;
-      letter-spacing: 0.03em;
-    }
-    .btn-donate {
-      color: #fff;
-      background: linear-gradient(180deg, #ff375f, #d91c43);
-      box-shadow: 0 8px 24px rgba(255, 55, 95, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.25);
-      width: 100%;
-    }
-
-    footer {
-      padding: 36px 0 54px;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
-      margin-top: 28px;
-      color: var(--text-soft);
-      font-size: 13.5px;
-      position: relative;
-      z-index: 2;
-    }
-    .footer-inner {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-    }
-    .footer-links { display: flex; flex-wrap: wrap; gap: 20px; }
-    .footer-links a:hover { color: #fff; }
-
-    /* ============================================================
-       Responsive Breakpoints
-    ============================================================ */
-    @media (max-width: 960px) {
-      .stats-grid { grid-template-columns: repeat(2, 1fr); }
-      .bento { grid-template-columns: repeat(2, 1fr); }
-      .card, .card.span-3 { grid-column: span 1; }
-      .compare-grid, .donate-grid { grid-template-columns: 1fr; }
-      .nav-links { display: none; }
-      .mobile-subnav {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-        scrollbar-width: none;
-        padding: 10px 4px 0;
-        margin: 0 auto;
-        width: min(1100px, 100%);
-      }
-      .mobile-subnav::-webkit-scrollbar { display: none; }
-      .mobile-subnav a {
-        flex-shrink: 0;
-        font-size: 12.5px;
-        font-weight: 600;
-        color: #d1d5db;
-        padding: 6px 13px;
-        border-radius: 999px;
-        background: rgba(20, 22, 32, 0.78);
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        backdrop-filter: blur(12px);
-      }
-    }
-
-    @media (max-width: 640px) {
-      .container { width: calc(100% - 28px); }
-      .nav-wrap { top: 10px; padding: 0 12px; }
-      nav { height: 52px; padding: 0 8px 0 14px; gap: 10px; }
-      .brand { font-size: 15px; gap: 8px; }
-      .brand img { width: 24px; height: 24px; }
-      .nav-actions .btn { padding: 7px 12px; font-size: 12.5px; }
-      .gh-label { display: none; }
-
-      .hero { padding: 34px 0 32px; }
-      .hero-icon-wrap { width: 64px; height: 64px; border-radius: 17px; margin-bottom: 16px; }
-      .eyebrow { font-size: 11px; padding: 5px 12px; margin-bottom: 16px; }
-      .hero h1 { font-size: clamp(29px, 8.2vw, 40px); margin-bottom: 14px; }
-      .hero-sub { font-size: 15px; margin-bottom: 22px; }
-      .hero-cta { flex-direction: column; gap: 10px; }
-      .hero-cta .btn-lg { width: 100%; padding: 13px 18px; font-size: 14.5px; }
-      .hero-meta { font-size: 12px; gap: 8px 14px; }
-
-      .playground { margin-top: 28px; padding: 16px 14px 18px; border-radius: 22px; }
-      .playground-bar { flex-direction: column; align-items: stretch; gap: 10px; margin-bottom: 14px; padding-bottom: 12px; }
-      .playground-controls { flex-direction: column; align-items: stretch; gap: 8px; }
-      .pill-group { display: flex; flex-wrap: wrap; justify-content: center; border-radius: 14px; }
-      .size-control { width: 100%; justify-content: space-between; border-radius: 14px; }
-      .mac-dock { display: none; }
-
-      .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
-      .stat-pill { padding: 14px 12px; border-radius: 16px; }
-
-      section { padding: 48px 0; }
-      .section-head { margin-bottom: 26px; }
-      .section-head h2 { font-size: clamp(24px, 7vw, 32px); }
-      .section-head p { font-size: 14.5px; }
-
-      .visual-card { border-radius: 18px; margin-bottom: 16px; }
-      .visual-zoom-hint { display: block; }
-      .compare-card { padding: 18px; border-radius: 18px; }
-      .tip-banner { padding: 14px 16px; font-size: 13px; border-radius: 16px; }
-      .tip-banner code { display: block; width: 100%; font-size: 11.5px; overflow-wrap: anywhere; }
-
-      .bento { grid-template-columns: 1fr; gap: 12px; }
-      .card { padding: 20px; border-radius: 18px; }
-
-      .download-box { padding: 28px 18px; border-radius: 22px; }
-      .about-card, .qr-card { padding: 20px; border-radius: 20px; }
-      .contact-row { flex-direction: column; }
-      .contact-row .btn { width: 100%; }
-
-      footer { padding: 26px 0 38px; text-align: center; font-size: 12.5px; }
-      .footer-inner { flex-direction: column; justify-content: center; gap: 12px; }
-      .footer-links { justify-content: center; gap: 12px 16px; }
-    }
-  </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Patrick+Hand&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/site.css?v=1" />
 </head>
 <body>
-  <!-- Smooth Apple Cursor Aura & Precision Ring -->
-  <div class="cursor-aura" id="cursorAura" aria-hidden="true"></div>
-  <div class="cursor-ring" id="cursorRing" aria-hidden="true"></div>
 
-  <!-- Floating Apple Liquid Glass Navbar -->
-  <div class="nav-wrap">
-    <nav>
-      <a href="#" class="brand">
-        <img src="assets/app-icon.png" alt="True Mac Logo" />
-        <span>True Mac</span>
+  <!-- Floating Glass Pill Navbar -->
+  <header class="nav-outer">
+    <nav class="nav" aria-label="Điều hướng chính">
+      <a class="brand" href="#">
+        <img src="assets/app-icon.png" alt="True Mac" width="30" height="30" />
+        <span><span class="brand-accent">True</span> Mac</span>
       </a>
       <div class="nav-links">
-        <a href="#why">Triết lý thiết kế</a>
-        <a href="#features">Hệ sinh thái tính năng</a>
-        <a href="#download">Tải xuống</a>
-        <a href="#donate">Thông tin &amp; Donate</a>
+        <a href="#dock-thong-minh">Tính năng</a>
+        <a href="#he-thong">Bộ công cụ</a>
+        <a href="#tat-ca">Tất cả tính năng</a>
+        <a href="#donate">Ủng hộ</a>
+        <a href="#hoi-dap">Hỏi đáp</a>
       </div>
-      <div class="nav-actions">
-        <a class="btn btn-glass" href="https://github.com/motminhemchaphet/TrueMac" target="_blank" rel="noopener" aria-label="GitHub Repository">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a10.96 10.96 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.07.78 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
-          <span class="gh-label">GitHub</span>
-        </a>
-        <a class="btn btn-primary" href="https://github.com/motminhemchaphet/TrueMac/releases/download/v1.0.0/TrueMac-v1.0.0-macOS.dmg">
-          Tải v1.0.0
+      <div class="nav-right">
+        <span class="nav-pill-tag">Open Source</span>
+        <a class="btn-dark" href="https://github.com/motminhemchaphet/TrueMac/releases/download/v1.0.0/TrueMac-v1.0.0-macOS.dmg">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Tải về
         </a>
       </div>
     </nav>
-    <div class="mobile-subnav" aria-label="Điều hướng nhanh">
-      <a href="#demo">Thử Dual Dock</a>
-      <a href="#why">Vì sao?</a>
-      <a href="#features">12 Tính năng Pro</a>
-      <a href="#download">Tải xuống</a>
-      <a href="#donate">❤️ Donate</a>
-    </div>
-  </div>
-
-  <!-- Hero Section -->
-  <header class="hero">
-    <div class="container">
-      <div class="hero-icon-wrap reveal">
-        <img src="assets/app-icon.png" alt="True Mac App Icon" />
-      </div>
-
-      <div class="eyebrow reveal">
-        <span class="dot"></span>
-        macOS 14+ • Apple Silicon &amp; Intel • Thuần Swift 6 • Miễn phí (MIT)
-      </div>
-
-      <h1 class="reveal">
-        Ẩn Menu Bar thừa thãi.<br />
-        <span class="apple-shine-text">Không gian Pro ngay cạnh Dock.</span>
-      </h1>
-
-      <p class="hero-sub reveal">
-        Giành lại dải không gian quý giá trên đỉnh màn hình bằng cách ẩn thanh Menu Bar, và biến vùng trống hai bên Dock thành
-        <strong>Dual Liquid Glass HUD</strong> chuẩn Apple — hội tụ trọn vẹn giám sát phần cứng, màn hình HiDPI &amp; BlackOut, điều khiển quạt, ngăn chứa ảnh tạm, bộ gõ Tiếng Việt và QR Remote.
-      </p>
-
-      <div class="hero-cta reveal">
-        <a class="btn btn-primary btn-lg" href="https://github.com/motminhemchaphet/TrueMac/releases/download/v1.0.0/TrueMac-v1.0.0-macOS.dmg">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          Tải True Mac v1.0.0 Universal (.dmg • 6.3 MB)
-        </a>
-        <a class="btn btn-glass btn-lg" href="#features">
-          Khám phá tất cả tính năng ↓
-        </a>
-      </div>
-
-      <div class="hero-meta reveal">
-        <span>✨ Chia đôi 2 Dock &amp; tự động Dọc/Ngang</span>
-        <span>🛡️ 100% Offline, không thu thập dữ liệu</span>
-        <span>🪄 Thích ứng 4 tầng &amp; Fade Out thông minh</span>
-      </div>
-
-      <!-- Interactive Dual Liquid Glass Dock Simulator -->
-      <div class="playground glass-fx reveal" id="demo">
-        <div class="playground-bar">
-          <div class="playground-title">
-            ✦ Trải nghiệm trực tiếp Dual Liquid Glass Dock
-            <small>— Rê chuột lên các thẻ, đổi chiều Ngang/Dọc, đổi chỗ Trái ↔ Phải hoặc kéo cỡ Dock 1:1</small>
-          </div>
-          <div class="playground-controls">
-            <div class="pill-group" role="group" aria-label="Chọn giao diện">
-              <button class="pill-btn active" data-theme="theme-glass">Liquid Glass</button>
-              <button class="pill-btn" data-theme="theme-obsidian">Obsidian</button>
-              <button class="pill-btn" data-theme="theme-light">Light</button>
-              <button class="pill-btn" data-theme="theme-neon">Neon</button>
-            </div>
-            <div class="pill-group" role="group" aria-label="Chế độ hiển thị">
-              <button class="pill-btn active" id="oriHorizBtn">Ngang</button>
-              <button class="pill-btn" id="oriVertBtn">Dọc 1 cột</button>
-              <button class="pill-btn" id="swapDemoBtn" title="Đổi chỗ 2 Dock Trái ↔ Phải">⇄ Đổi bên</button>
-            </div>
-            <label class="size-control">
-              Cỡ Dock
-              <input id="dockScaleSlider" type="range" min="0.72" max="1.20" step="0.02" value="1.00" />
-              <strong id="dockScaleVal">100%</strong>
-            </label>
-          </div>
-        </div>
-
-        <div class="dock-stage" id="dockStage">
-          <div class="dock-scaler" id="dockScaler">
-            <!-- Primary Dock (Hardware + Display) -->
-            <div class="tm-bar theme-glass" id="tmBarLeft">
-              <div class="tm-metric" title="Click xem Top 20 tiến trình CPU">
-                <svg class="tm-ring" viewBox="0 0 24 24">
-                  <circle class="trk" cx="12" cy="12" r="9" />
-                  <circle id="ringCpu" cx="12" cy="12" r="9" stroke="#5ac8fa" stroke-dasharray="56.55" stroke-dashoffset="44" />
-                </svg>
-                <div class="tm-col">
-                  <span class="tm-sub">CPU</span>
-                  <span class="tm-val" id="valCpu">21%</span>
-                </div>
-              </div>
-
-              <div class="tm-metric" title="Click xem Top 20 tiến trình GPU">
-                <svg class="tm-ring" viewBox="0 0 24 24">
-                  <circle class="trk" cx="12" cy="12" r="9" />
-                  <circle id="ringGpu" cx="12" cy="12" r="9" stroke="#bf5af2" stroke-dasharray="56.55" stroke-dashoffset="48" />
-                </svg>
-                <div class="tm-col">
-                  <span class="tm-sub">GPU</span>
-                  <span class="tm-val" id="valGpu">15%</span>
-                </div>
-              </div>
-
-              <div class="tm-metric" title="Click xem Top 20 tiến trình RAM">
-                <svg class="tm-ring" viewBox="0 0 24 24">
-                  <circle class="trk" cx="12" cy="12" r="9" />
-                  <circle id="ringRam" cx="12" cy="12" r="9" stroke="#30d158" stroke-dasharray="56.55" stroke-dashoffset="26" />
-                </svg>
-                <div class="tm-col">
-                  <span class="tm-sub">RAM</span>
-                  <span class="tm-val" id="valRam">54%</span>
-                </div>
-              </div>
-
-              <div class="tm-col" style="padding: 0 2px;">
-                <span class="tm-sub">SSD</span>
-                <span class="tm-val" style="color: #ffd60a;">165G</span>
-              </div>
-
-              <div class="tm-div"></div>
-
-              <div class="tm-col" style="gap: 1px;">
-                <div class="tm-disp-top">
-                  <span>1080p</span>
-                  <span class="tm-hidpi">HiDPI</span>
-                  <span>120Hz</span>
-                </div>
-                <span class="tm-sub">RGB 10-bit</span>
-              </div>
-            </div>
-
-            <!-- macOS Native Dock in Center -->
-            <div class="mac-dock" id="macDockCenter" aria-label="Thanh Dock macOS minh họa">
-              <div class="mac-icon" style="background: linear-gradient(135deg,#38bdf8,#2563eb);">F</div>
-              <div class="mac-icon" style="background: linear-gradient(135deg,#22d3ee,#0284c7);">S</div>
-              <div class="mac-icon" style="background: linear-gradient(135deg,#4ade80,#16a34a);">M</div>
-              <div class="mac-icon" style="background: linear-gradient(135deg,#5e5ce6,#3b82f6);">&lt;/&gt;</div>
-              <div class="mac-icon" style="background: linear-gradient(135deg,#334155,#0f172a);">&gt;_</div>
-              <div class="mac-icon" style="background: linear-gradient(135deg,#94a3b8,#475569);">⚙</div>
-            </div>
-
-            <!-- Secondary Dock (Fan, VI/EN, Drop Shelf, Terminal, QR Remote, Clock) -->
-            <div class="tm-bar theme-glass" id="tmBarRight">
-              <div class="tm-col" style="padding: 0 2px;">
-                <span class="tm-sub">42°C</span>
-                <span class="tm-val" style="color: #5ac8fa;">2.1k</span>
-              </div>
-
-              <button class="tm-ime-btn" id="imeToggle" title="Click để chuyển nhanh VI ↔ EN">
-                <span class="tm-ime-pill" id="imePill">VI</span>
-                <span class="tm-sub" id="imeSub">Telex</span>
-              </button>
-
-              <span class="tm-badge-icon" title="Ngăn chứa tạm (Drop Shelf &amp; Ảnh thu nhỏ)">📥</span>
-              <span class="tm-badge-icon" title="Terminal Command Hub (63+ lệnh)">&gt;_</span>
-              <span class="tm-badge-icon" title="QR Remote &amp; LAN File Share">📱</span>
-
-              <div class="tm-div"></div>
-
-              <div class="tm-clock">
-                <strong id="liveTime">09:41</strong>
-                <span class="tm-sub" id="liveDate">18/12</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
   </header>
 
-  <!-- Core Pillars Strip (Major Features Summary) -->
-  <div class="highlights-strip">
-    <div class="container">
-      <div class="stats-grid reveal">
-        <a href="#features" class="stat-pill glass-fx">
-          <div class="pillar-kicker">🪟 Không gian Dock</div>
-          <strong>Dual Liquid Glass Dock</strong>
-          <span>Chia đôi 2 thanh kính cạnh Dock macOS, tự xoay Dọc/Ngang, Scale 1:1 &amp; Fade Out thông minh.</span>
-        </a>
-        <a href="#features" class="stat-pill glass-fx">
-          <div class="pillar-kicker">🖥️ Phần cứng &amp; Hiển thị</div>
-          <strong>Telemetry, HiDPI &amp; Quạt</strong>
-          <span>Đo CPU/GPU/RAM + Top tiến trình, kéo nét HiDPI, tắt màn hình BlackOut &amp; Auto Fan Curve.</span>
-        </a>
-        <a href="#features" class="stat-pill glass-fx">
-          <div class="pillar-kicker">📥 Tệp &amp; Hệ thống</div>
-          <strong>Ngăn chứa, SSD &amp; Terminal</strong>
-          <span>Kéo thả xem ảnh thu nhỏ, gỡ App sạch sâu, dọn/đo tốc độ NVMe &amp; 63+ lệnh Terminal nhanh.</span>
-        </a>
-        <a href="#features" class="stat-pill glass-fx">
-          <div class="pillar-kicker">🇻🇳 Gõ &amp; Kết nối</div>
-          <strong>Simple Telex &amp; QR Remote</strong>
-          <span>Bộ gõ Tiếng Việt chống mất chữ, thu nhỏ từng cửa sổ Dock &amp; điều khiển Mac từ điện thoại.</span>
-        </a>
-      </div>
-    </div>
-  </div>
-
-  <!-- Design Philosophy / Before vs After -->
-  <section id="why">
-    <div class="container">
-      <div class="section-head reveal">
-        <div class="section-kicker">Triết lý thiết kế Apple-First</div>
-        <h2>Trả lại không gian. Giữ lại toàn bộ sức mạnh.</h2>
-        <p>Thanh Menu Bar trên macOS luôn chiếm trọn mép trên màn hình dù phần lớn diện tích bị bỏ không, trong khi hai bên thanh Dock lại thừa rất nhiều chỗ. True Mac lấp đầy khoảng trống ấy một cách tinh tế.</p>
+  <main>
+    <!-- Hero -->
+    <section class="hero wrap">
+      <div class="hero-badge">
+        <img src="assets/app-icon.png" alt="True Mac icon" width="28" height="28" />
+        <span><em>True</em> Mac</span>
       </div>
 
-      <div class="visual-card glass-fx reveal">
-        <a href="assets/true-mac-overview.jpg" target="_blank" rel="noopener">
-          <img src="assets/true-mac-overview.jpg" alt="So sánh màn hình macOS trước và sau khi ẩn Menu Bar và dùng True Mac" loading="lazy" />
-        </a>
-        <div class="visual-zoom-hint">🔍 Nhấn vào hình để phóng to xem ảnh 4K chi tiết</div>
-      </div>
+      <h1>
+        Vẫn là Dock macOS,
+        <span class="line-blue">nhưng làm được <span class="swipe">nhiều hơn.</span></span>
+      </h1>
 
-      <div class="compare-grid reveal">
-        <div class="compare-card before glass-fx">
-          <span class="badge red">Trước • macOS mặc định</span>
-          <h3>Lãng phí diện tích, công cụ rời rạc</h3>
-          <ul>
-            <li>• <strong>Menu Bar chiếm dụng dải trên cùng</strong> thu hẹp chiều cao cửa sổ làm việc và xem nội dung.</li>
-            <li>• <strong>Hai bên thanh Dock trống trải</strong> hoàn toàn trên cả MacBook lẫn màn hình rời 2K/4K/Ultrawide.</li>
-            <li>• Phải cài 5–7 app khác nhau cho giám sát máy, đổi HiDPI, quạt, bộ gõ Tiếng Việt, ngăn kéo file, dọn app và remote.</li>
-          </ul>
+      <p class="hero-lead">
+        Ẩn thanh Menu Bar thừa thãi để mở rộng tối đa màn hình làm việc, và đặt 2 thanh
+        <strong>Liquid Glass Dock</strong> siêu nhẹ ngay hai bên Dock macOS — hội tụ hơn 12 công cụ Pro:
+        CPU/GPU/RAM, HiDPI &amp; BlackOut, Quạt AppleSMC, Ngăn chứa tạm, Dọn SSD, Simple Telex, 63+ lệnh Terminal và QR Remote.
+      </p>
+
+      <div class="hero-cta-wrap">
+        <div class="hand-note" aria-hidden="true">
+          <span>Miễn phí 100%</span>
+          <svg viewBox="0 0 54 34" fill="none">
+            <path d="M4 8C19 4 35 10 47 26" stroke="#2f7bff" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M39 26L48 27L47 18" stroke="#2f7bff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
         </div>
-        <div class="compare-card after glass-fx">
-          <span class="badge green">Sau • Auto-Hide Menu Bar + True Mac</span>
-          <h3>Thoáng đãng tối đa, thông tin ngay tầm mắt</h3>
-          <ul>
-            <li>• Bật <strong>Auto-Hide Menu Bar</strong> giúp ứng dụng tràn viền, mở rộng không gian hiển thị thực tế.</li>
-            <li>• <strong>2 thanh Liquid Glass của True Mac</strong> chia đều hai bên (hoặc trên/dưới khi Dock dọc), tự Fade Out mượt mà nếu Dock mở rộng chạm tới.</li>
-            <li>• Gom gọn <strong>hơn 12 công cụ thiết thực nhất</strong> vào một ứng dụng Swift thuần nhẹ nhàng, phản hồi tức thì.</li>
-          </ul>
-        </div>
+
+        <a class="btn-dark btn-lg" href="https://github.com/motminhemchaphet/TrueMac/releases/download/v1.0.0/TrueMac-v1.0.0-macOS.dmg">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Tải cho Mac
+        </a>
+
+        <button class="btn-light" type="button" id="open-video-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+          Xem video giới thiệu
+        </button>
       </div>
 
-      <div class="tip-banner glass-fx reveal">
-        <div>
-          <strong>Mẹo thiết lập chuẩn (10 giây):</strong> Bật tự động ẩn thanh Menu Bar trên macOS để đạt diện tích hiển thị rộng nhất.
-        </div>
-        <code>System Settings → Control Center → Automatically hide and show the menu bar → Always</code>
+      <div class="hero-meta">
+        macOS 14+ <span>·</span> Apple Silicon &amp; Intel <span>·</span> Phiên bản 1.0.0 <span>·</span> 6.3 MB Universal (.dmg)
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- Complete Features Bento Grid -->
-  <section id="features">
-    <div class="container">
-      <div class="section-head reveal">
-        <div class="section-kicker">Tất cả trong một ứng dụng duy nhất</div>
-        <h2>Toàn bộ tính năng khiến chiếc Mac của bạn đáng giá hơn mỗi ngày</h2>
-        <p>Thiết kế riêng cho macOS 14+ với AppKit, CoreGraphics, IOKit &amp; AppleSMC — vừa mượt như tính năng gốc của Apple, vừa giải quyết đúng những điểm bất tiện hàng ngày.</p>
-      </div>
+    <!-- Scroll-Driven Sticky MacBook Pro Hardware Showcase -->
+    <section class="showcase-sec" id="showcase">
+      <div class="wrap">
+        <div class="showcase-track" id="showcase-track">
+          <div class="showcase-sticky">
+            <div class="macbook" aria-label="Mô phỏng giao diện True Mac trên MacBook Pro">
+              <div class="mb-lid">
+                <div class="mb-screen">
+                  <div class="mb-notch"><div class="mb-cam"></div></div>
 
-      <div class="bento">
-        <!-- 1. Dual Dock Split & Auto Orientation / Fade -->
-        <article class="card span-3 glass-fx reveal">
-          <div class="card-top">
-            <div class="card-icon">🪟</div>
-            <span class="card-kicker">Dual Liquid Glass Dock</span>
-          </div>
-          <h3>Chia đôi 2 Dock, Tự xoay Dọc/Ngang &amp; Thích ứng 4 tầng thông minh</h3>
-          <div class="feat-stage" aria-hidden="true">
-            <span class="anim-dual-badge">4-Tier Adaptive • 1:1 Scale</span>
-            <div class="anim-dual-wrap">
-              <div class="mini-glass-dock">CPU 18% • HiDPI</div>
-              <div class="mini-mac-center">
-                <i style="background:#38bdf8;"></i>
-                <i style="background:#34d399;"></i>
-                <i style="background:#5e5ce6;"></i>
-                <i style="background:#f43f5e;"></i>
-              </div>
-              <div class="mini-glass-dock">VI • 📥 • 09:41</div>
-            </div>
-          </div>
-          <p>Hai thanh kính mờ thông minh nằm gọn hai bên thanh Dock macOS với <strong>4 giao diện Glass</strong> tùy chọn. Tùy biến từng biểu tượng thuộc bên Trái, Phải hay Ẩn và <strong>⇄ đổi chỗ hai bên</strong> chỉ bằng 1 chạm.</p>
-          <ul class="card-points">
-            <li><strong>Thích ứng 4 tầng cho cả Dock Ngang &amp; Dọc:</strong> tự thu gọn tuần tự <em>Full → Compact → Priority +N → Mini-Capsule</em> vừa khít khoảng trống cạnh Dock, và tự <strong>Fade Out ẩn gọn</strong> khi hết chỗ hoặc khi Dock phóng to chạm tới.</li>
-            <li>Tự động cập nhật <strong>dạng 1 cột dọc</strong> gọn đẹp khi bạn đặt Dock macOS ở cạnh Trái hoặc Phải, giữ nguyên hướng dọc cả khi kéo di chuyển.</li>
-            <li>Hỗ trợ <strong>Scale 1:1</strong> theo cỡ Dock macOS, tự ẩn khi vào app Full-Screen, icon trên Menu Bar điều khiển nhanh và tùy chọn <strong>Giữ cố định vị trí</strong> chống kéo lệch.</li>
-          </ul>
-          <div class="tags">
-            <span class="tag">4-Tier Adaptive</span>
-            <span class="tag">Vertical 1-Column</span>
-            <span class="tag">Smart Fade Out</span>
-            <span class="tag">Position Lock</span>
-          </div>
-        </article>
+                  <!-- Scene 0: Dual Liquid Glass Dock -->
+                  <div class="mb-scene active">
+                    <div class="mb-hint-top">✨ Menu Bar đã tự ẩn — Trả lại 100% chiều cao màn hình làm việc</div>
+                    <div class="mb-dock-row">
+                      <div class="mb-glass-bar">
+                        <div class="mb-metric"><i class="mb-ring" style="--rc:#5ac8fa"></i><div><small>CPU</small><b>18%</b></div></div>
+                        <div class="mb-metric"><i class="mb-ring" style="--rc:#bf5af2"></i><div><small>GPU</small><b>22%</b></div></div>
+                        <div class="mb-metric"><i class="mb-ring" style="--rc:#30d158"></i><div><small>RAM</small><b>54%</b></div></div>
+                        <div class="mb-metric"><div><small>SSD</small><b style="color:#ff9f0a">148G</b></div></div>
+                        <i class="mb-div"></i>
+                        <div class="mb-metric"><div><b>2560×1080 <span class="mb-hi-badge">HiDPI</span> 120Hz</b><small>RGB 10-bit · AK380</small></div></div>
+                      </div>
+                      <div class="mb-native-dock">
+                        <span class="mb-app-dot" style="background:linear-gradient(135deg,#38bdf8,#2563eb)">☺</span>
+                        <span class="mb-app-dot" style="background:linear-gradient(135deg,#22c55e,#16a34a)">◎</span>
+                        <span class="mb-app-dot" style="background:linear-gradient(135deg,#6366f1,#4f46e5)">⌘</span>
+                        <span class="mb-app-dot" style="background:linear-gradient(135deg,#f43f5e,#e11d48)">▶</span>
+                      </div>
+                      <div class="mb-glass-bar">
+                        <span class="mb-vi-pill">VI</span>
+                        <span class="mb-icon-sq" style="background:linear-gradient(135deg,#0ea5e9,#2563eb)">📥</span>
+                        <span class="mb-icon-sq" style="background:rgba(31,174,85,0.28);color:#4ade80">&gt;_</span>
+                        <span class="mb-icon-sq" style="background:rgba(18,195,244,0.25);color:#67e8f9">📱</span>
+                        <i class="mb-div"></i>
+                        <div class="mb-metric"><div><b>15:11</b><small>T3, 22/12</small></div></div>
+                      </div>
+                    </div>
+                  </div>
 
-        <!-- 2. Drop Shelf with Image Thumbnail & Preview -->
-        <article class="card span-3 c-blue glass-fx reveal">
-          <div class="card-top">
-            <div class="card-icon">📥</div>
-            <span class="card-kicker">Drop Shelf • Dropover-Style</span>
-          </div>
-          <h3>Ngăn chứa tạm thông minh — Hiển thị &amp; Xem ảnh thu nhỏ</h3>
-          <div class="feat-stage" aria-hidden="true">
-            <div class="anim-shelf-card">
-              <div class="anim-shelf-row">
-                <div class="anim-thumb"></div>
-                <div class="anim-shelf-meta">
-                  <b>banner-tahoe.png</b>
-                  <span>1920×1080 • 1.8 MB</span>
-                </div>
-                <div class="anim-eye-btn">👁 Xem</div>
-              </div>
-              <div class="anim-shelf-row" style="opacity:0.65;">
-                <div style="width:28px;height:22px;border-radius:5px;background:rgba(255,255,255,0.14);display:flex;align-items:center;justify-content:center;font-size:10px;">📄</div>
-                <div class="anim-shelf-meta"><b>Hợp đồng.pdf • 420 KB</b></div>
-              </div>
-              <div class="anim-lightbox">
-                <div class="anim-lightbox-img"></div>
-                <div class="anim-shelf-meta">
-                  <b>banner-tahoe.png</b>
-                  <span>1920×1080 • Copy / Preview</span>
-                </div>
-              </div>
-            </div>
-          </div>
-          <p>Gom file, thư mục hoặc hình ảnh từ nhiều nơi vào chung một chỗ. Khi đang kéo file từ Finder, chỉ cần <strong>lắc nhẹ chuột hoặc chạm cạnh màn hình</strong> là ngăn chứa tự bật ra đón bạn thả file, rồi tự thu gọn lại.</p>
-          <ul class="card-points">
-            <li><strong>Ảnh thu nhỏ (Thumbnail) sắc nét:</strong> file hình tự động hiện ảnh xem trước kèm kích thước pixel (W×H) và dung lượng ngay trong danh sách.</li>
-            <li><strong>Xem ảnh cỡ lớn tích hợp:</strong> bấm nút con mắt hoặc double-click để xem chi tiết, duyệt ảnh trước/sau, copy ảnh trực tiếp hay mở Preview.</li>
-            <li><strong>Thao tác 1 chạm:</strong> kéo cả ngăn vào Zalo, Chrome, Mail, AirDrop; hỗ trợ Copy (⌘V), Chép tới, Di chuyển hoặc đưa vào Thùng rác.</li>
-          </ul>
-          <div class="tags">
-            <span class="tag">Image Thumbnails</span>
-            <span class="tag">Built-in Lightbox</span>
-            <span class="tag">Auto-Reveal Drag</span>
-          </div>
-        </article>
+                  <!-- Scene 1: Top 20 CPU / GPU / RAM -->
+                  <div class="mb-scene">
+                    <div class="mb-popover">
+                      <div class="mb-pop-head"><span>Tiến trình đang dùng GPU cao nhất</span><span class="mb-pop-tag">Apple M4 · 22%</span></div>
+                      <div class="mb-proc-row"><span>WindowServer</span><div class="mb-bar-bg"><div class="mb-bar-fill" style="width:74%;background:#bf5af2"></div></div><b style="text-align:right;color:#e879f9">23.4%</b></div>
+                      <div class="mb-proc-row"><span>True Mac</span><div class="mb-bar-bg"><div class="mb-bar-fill" style="width:28%;background:#5ac8fa"></div></div><b style="text-align:right">4.2%</b></div>
+                      <div class="mb-proc-row"><span>Google Chrome Helper</span><div class="mb-bar-bg"><div class="mb-bar-fill" style="width:19%;background:#30d158"></div></div><b style="text-align:right">2.8%</b></div>
+                      <div class="mb-proc-row" style="border:none"><span>Visual Studio Code</span><div class="mb-bar-bg"><div class="mb-bar-fill" style="width:12%;background:#2f7bff"></div></div><b style="text-align:right">1.5%</b></div>
+                    </div>
+                    <div class="mb-dock-row">
+                      <div class="mb-glass-bar" style="border-color:rgba(191,90,242,0.75)">
+                        <div class="mb-metric"><i class="mb-ring" style="--rc:#5ac8fa"></i><div><small>CPU</small><b>18%</b></div></div>
+                        <div class="mb-metric"><i class="mb-ring" style="--rc:#bf5af2"></i><div><small>GPU</small><b style="color:#e879f9">22%</b></div></div>
+                        <div class="mb-metric"><i class="mb-ring" style="--rc:#30d158"></i><div><small>RAM</small><b>54%</b></div></div>
+                        <div class="mb-metric"><div><small>SSD</small><b style="color:#ff9f0a">148G</b></div></div>
+                      </div>
+                      <div class="mb-native-dock">
+                        <span class="mb-app-dot" style="background:linear-gradient(135deg,#38bdf8,#2563eb)">☺</span>
+                        <span class="mb-app-dot" style="background:linear-gradient(135deg,#22c55e,#16a34a)">◎</span>
+                        <span class="mb-app-dot" style="background:linear-gradient(135deg,#6366f1,#4f46e5)">⌘</span>
+                      </div>
+                      <div class="mb-glass-bar">
+                        <span class="mb-vi-pill">VI</span>
+                        <span class="mb-icon-sq" style="background:linear-gradient(135deg,#0ea5e9,#2563eb)">📥</span>
+                        <span class="mb-icon-sq" style="background:rgba(31,174,85,0.28);color:#4ade80">&gt;_</span>
+                        <div class="mb-metric"><div><b>15:11</b></div></div>
+                      </div>
+                    </div>
+                  </div>
 
-        <!-- 3. Real-Time Hardware Telemetry + Top 20 Processes -->
-        <article class="card c-mint glass-fx reveal">
-          <div class="card-top">
-            <div class="card-icon">📊</div>
-            <span class="card-kicker">Telemetry</span>
-          </div>
-          <h3>%CPU, %GPU tổng nhân, RAM &amp; Top 20 tiến trình</h3>
-          <div class="feat-stage" aria-hidden="true">
-            <div class="anim-proc-list">
-              <div class="anim-proc-row">
-                <span>Xcode</span>
-                <div class="anim-proc-track"><div class="anim-proc-fill" style="width:78%;background:#5ac8fa;"></div></div>
-                <span style="color:#5ac8fa;">32%</span>
-              </div>
-              <div class="anim-proc-row">
-                <span>Chrome</span>
-                <div class="anim-proc-track"><div class="anim-proc-fill" style="width:54%;background:#bf5af2;"></div></div>
-                <span style="color:#bf5af2;">19%</span>
-              </div>
-              <div class="anim-proc-row">
-                <span>WindowSrv</span>
-                <div class="anim-proc-track"><div class="anim-proc-fill" style="width:36%;background:#30d158;"></div></div>
-                <span style="color:#30d158;">11%</span>
-              </div>
-            </div>
-          </div>
-          <p>Đo chính xác phần trăm <strong>tổng tất cả các nhân</strong> CPU &amp; GPU thay vì số ảo một nhân, kèm dung lượng RAM và SSD còn trống với số cố định không giật UI.</p>
-          <p>Bấm trực tiếp vào bất kỳ chỉ số <strong>CPU / GPU / RAM</strong> nào để soi ngay <strong>Top 20 tiến trình</strong> đang ngốn nhiều tài nguyên nhất.</p>
-          <div class="tags">
-            <span class="tag">All-Core %</span>
-            <span class="tag">Top 20 Processes</span>
-          </div>
-        </article>
+                  <!-- Scene 2: Flexible HiDPI & True BlackOut -->
+                  <div class="mb-scene">
+                    <div class="mb-popover">
+                      <div class="mb-pop-head"><span>Display Pro · Flexible HiDPI</span><span class="mb-pop-tag" style="background:rgba(18,195,244,0.25);color:#67e8f9">+177 cỡ Retina</span></div>
+                      <div style="font-size:0.88cqw;color:rgba(255,255,255,0.72);display:flex;justify-content:space-between"><span>Kích thước chữ / UI</span><b style="color:#67e8f9">2560×1080 HiDPI · 120Hz</b></div>
+                      <div class="mb-slider-track"><div class="mb-slider-fill"></div><div class="mb-slider-thumb"></div></div>
+                      <div style="display:flex;align-items:center;justify-content:space-between;padding:0.75cqw;border-radius:0.8cqw;background:rgba(255,255,255,0.06);font-size:0.9cqw">
+                        <span><b>True BlackOut</b> · Ngắt tín hiệu màn phụ (⌃⌥⌘B)</span>
+                        <span class="mb-chip on">Tắt màn phụ</span>
+                      </div>
+                      <div class="mb-pill-row">
+                        <span class="mb-chip on">120 Hz</span>
+                        <span class="mb-chip">100 Hz</span>
+                        <span class="mb-chip">75 Hz</span>
+                        <span class="mb-chip">RGB 10-bit</span>
+                      </div>
+                    </div>
+                    <div class="mb-dock-row">
+                      <div class="mb-glass-bar" style="border-color:rgba(18,195,244,0.75)">
+                        <div class="mb-metric"><div><b>2560×1080 <span class="mb-hi-badge">HiDPI</span> 120Hz</b><small>RGB 10-bit · Flexible HiDPI ON</small></div></div>
+                      </div>
+                      <div class="mb-native-dock">
+                        <span class="mb-app-dot" style="background:linear-gradient(135deg,#38bdf8,#2563eb)">☺</span>
+                        <span class="mb-app-dot" style="background:linear-gradient(135deg,#6366f1,#4f46e5)">⌘</span>
+                      </div>
+                      <div class="mb-glass-bar"><span class="mb-vi-pill">VI</span><div class="mb-metric"><div><b>15:11</b></div></div></div>
+                    </div>
+                  </div>
 
-        <!-- 4. Display Inspector, Flexible HiDPI & BlackOut -->
-        <article class="card c-indigo glass-fx reveal">
-          <div class="card-top">
-            <div class="card-icon">🖥️</div>
-            <span class="card-kicker">Display Pro</span>
-          </div>
-          <h3>Flexible HiDPI, Tần số quét &amp; True BlackOut</h3>
-          <div class="feat-stage" aria-hidden="true">
-            <div class="anim-disp-box">
-              <div class="anim-hidpi-slider">
-                <span>HiDPI</span>
-                <div class="anim-slider-track"><div class="anim-slider-knob"></div></div>
-                <span>120Hz</span>
-              </div>
-              <div class="anim-monitors">
-                <div class="anim-mon">Main • Retina</div>
-                <div class="anim-mon secondary">2nd • BlackOut</div>
-              </div>
-            </div>
-          </div>
-          <p>Hiển thị đầy đủ độ phân giải, <strong>HiDPI</strong>, tần số quét (Hz), hệ màu (<strong>RGB / YCbCr</strong>), bit màu &amp; Color Profile ngay trên thanh Dock.</p>
-          <p>Tích hợp thanh kéo <strong>Flexible HiDPI</strong> nét như Retina cho màn 2K/4K và <strong>True BlackOut</strong> (1 click / <code>⌃⌥⌘B</code>) ngắt tín hiệu màn hình phụ thật sự.</p>
-          <div class="tags">
-            <span class="tag">Flexible HiDPI</span>
-            <span class="tag">BlackOut</span>
-            <span class="tag">120Hz / 10-bit</span>
-          </div>
-        </article>
+                  <!-- Scene 3: Drop Shelf -->
+                  <div class="mb-scene">
+                    <div class="mb-popover center">
+                      <div class="mb-pop-head"><span>📥 Ngăn chứa tạm (Drop Shelf)</span><span class="mb-pop-tag">3 mục · 18.4 MB</span></div>
+                      <div class="mb-purple-drag">✋ Kéo cả ngăn (3 mục) thả sang Zalo, Chrome, Mail, AirDrop…</div>
+                      <div class="mb-file-row"><span>🖼️ IMG_Retina_Cover.png <small style="opacity:.6">3840×2160</small></span><span style="color:#67e8f9">Xem ảnh</span></div>
+                      <div class="mb-file-row"><span>📄 BaoCao_Q4.pdf</span><span style="opacity:.65">2.4 MB</span></div>
+                      <div class="mb-file-row" style="margin:0"><span>📁 Design_Assets</span><span style="opacity:.65">Thư mục</span></div>
+                    </div>
+                    <div class="mb-dock-row">
+                      <div class="mb-glass-bar"><div class="mb-metric"><i class="mb-ring" style="--rc:#5ac8fa"></i><div><small>CPU</small><b>14%</b></div></div><div class="mb-metric"><i class="mb-ring" style="--rc:#30d158"></i><div><small>RAM</small><b>51%</b></div></div></div>
+                      <div class="mb-native-dock"><span class="mb-app-dot" style="background:linear-gradient(135deg,#38bdf8,#2563eb)">☺</span><span class="mb-app-dot" style="background:linear-gradient(135deg,#22c55e,#16a34a)">◎</span></div>
+                      <div class="mb-glass-bar" style="border-color:rgba(123,92,255,0.8)">
+                        <span class="mb-vi-pill">VI</span>
+                        <span class="mb-icon-sq" style="background:linear-gradient(135deg,#2f7bff,#7b5cff)">3 tệp</span>
+                        <div class="mb-metric"><div><b>15:11</b></div></div>
+                      </div>
+                    </div>
+                  </div>
 
-        <!-- 5. AppleSMC Thermal & Auto Fan Curve -->
-        <article class="card c-amber glass-fx reveal">
-          <div class="card-top">
-            <div class="card-icon">🌀</div>
-            <span class="card-kicker">AppleSMC</span>
-          </div>
-          <h3>Kiểm soát Nhiệt độ &amp; Điều khiển Quạt tự động</h3>
-          <div class="feat-stage" aria-hidden="true">
-            <div class="anim-fan-row">
-              <div class="anim-fan-spinner">
-                <svg viewBox="0 0 24 24" fill="#fbbf24"><path d="M12 12c0-3 2.5-5.5 5-5.5 2 0 3.5 1.5 3.5 3.5 0 2-1.8 3.2-4 2.8-.6-.1-1.2 0-1.6.4-.4.4-.5 1-.4 1.6.4 2.2-.8 4-2.8 4-2 0-3.5-1.5-3.5-3.5 0-2.5 2.5-5 5.5-5zm0 0c0 3-2.5 5.5-5 5.5-2 0-3.5-1.5-3.5-3.5 0-2 1.8-3.2 4-2.8.6.1 1.2 0 1.6-.4.4-.4.5-1 .4-1.6-.4-2.2.8-4 2.8-4 2 0 3.5 1.5 3.5 3.5 0 2.5-2.5 5-5.5 5z"/></svg>
-              </div>
-              <svg viewBox="0 0 140 60" style="flex:1;height:66px;overflow:visible;">
-                <path d="M8 50 Q 52 46, 118 14" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="2.5" stroke-linecap="round"/>
-                <path d="M8 50 Q 52 46, 118 14" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="140" stroke-dashoffset="35"/>
-                <circle class="anim-curve-dot" cx="22" cy="47" r="5" fill="#fbbf24"/>
-                <text x="8" y="16" fill="#94a3b8" font-size="9" font-family="monospace">SMC • 3,400 RPM</text>
-              </svg>
-            </div>
-          </div>
-          <p>Đọc trực tiếp cảm biến CPU/GPU và tốc độ quạt RPM từ <strong>AppleSMC</strong>. Cho phép thiết lập mốc nhiệt độ quạt bắt đầu tăng tốc và mốc đạt tối đa.</p>
-          <p>Hỗ trợ chế độ <strong>macOS Auto</strong>, <strong>Auto Curve</strong> tùy chỉnh và chỉnh <strong>RPM thủ công</strong> cho cả Mac Apple Silicon &amp; Intel.</p>
-          <div class="tags">
-            <span class="tag">Auto Fan Curve</span>
-            <span class="tag">Manual RPM</span>
-          </div>
-        </article>
+                  <!-- Scene 4: Terminal & QR Remote -->
+                  <div class="mb-scene">
+                    <div class="mb-popover right">
+                      <div class="mb-pop-head"><span>⌨️ 63+ Lệnh Terminal &amp; 📱 QR Remote</span><span class="mb-pop-tag" style="background:rgba(31,174,85,0.28);color:#4ade80">LAN Ready</span></div>
+                      <div class="mb-cmd-row"><span><b>Cập nhật Homebrew</b> · <code style="opacity:.65">brew update &amp;&amp; upgrade</code></span><span class="mb-run-btn">▶ Chạy</span></div>
+                      <div class="mb-cmd-row"><span><b>Xoá DNS Cache macOS</b> · <code style="opacity:.65">dscacheutil -flushcache</code></span><span class="mb-run-btn">▶ Chạy</span></div>
+                      <div class="mb-cmd-row" style="margin:0"><span><b>📱 QR Remote</b> · Chuột/Phím/Media &amp; Gửi file Wi-Fi</span><span class="mb-chip on">Bật QR</span></div>
+                    </div>
+                    <div class="mb-dock-row">
+                      <div class="mb-glass-bar"><div class="mb-metric"><i class="mb-ring" style="--rc:#5ac8fa"></i><div><small>CPU</small><b>16%</b></div></div><div class="mb-metric"><i class="mb-ring" style="--rc:#bf5af2"></i><div><small>GPU</small><b>12%</b></div></div></div>
+                      <div class="mb-native-dock"><span class="mb-app-dot" style="background:linear-gradient(135deg,#38bdf8,#2563eb)">☺</span><span class="mb-app-dot" style="background:linear-gradient(135deg,#6366f1,#4f46e5)">⌘</span></div>
+                      <div class="mb-glass-bar" style="border-color:rgba(31,174,85,0.8)">
+                        <span class="mb-icon-sq" style="background:rgba(31,174,85,0.3);color:#4ade80">&gt;_</span>
+                        <span class="mb-icon-sq" style="background:rgba(18,195,244,0.28);color:#67e8f9">📱</span>
+                        <div class="mb-metric"><div><b>15:11</b></div></div>
+                      </div>
+                    </div>
+                  </div>
 
-        <!-- 6. SSD Cleaner, Duplicate Finder, Uninstaller & Benchmark -->
-        <article class="card c-purple glass-fx reveal">
-          <div class="card-top">
-            <div class="card-icon">💾</div>
-            <span class="card-kicker">Storage Suite</span>
-          </div>
-          <h3>Dọn rác, File trùng, Gỡ App sạch sâu &amp; Đo SSD</h3>
-          <div class="feat-stage" aria-hidden="true">
-            <div class="anim-ssd-wrap">
-              <div class="anim-ssd-meter">
-                <span style="color:#c084fc;">READ</span>
-                <div class="anim-ssd-bar"><div class="anim-ssd-fill"></div></div>
-                <span>5.4 GB/s</span>
-              </div>
-              <div class="anim-ssd-meter">
-                <span style="color:#30d158;">WRITE</span>
-                <div class="anim-ssd-bar"><div class="anim-ssd-fill write"></div></div>
-                <span>4.9 GB/s</span>
-              </div>
-              <div style="font-size:9.5px;color:#94a3b8;">✓ Uninstaller • SHA-256 Dedup • Cache</div>
-            </div>
-          </div>
-          <p>Quét rác hệ thống/cache chỉ trong vài giây, tìm <strong>file lớn</strong> và lọc <strong>file trùng lặp chuẩn SHA-256</strong> an toàn.</p>
-          <p>Tích hợp <strong>App Uninstaller</strong> quét sạch mọi file tàn dư (Caches, Preferences, Containers, LaunchAgents) cùng <strong>đo tốc độ NVMe</strong> chuẩn <code>F_NOCACHE</code>.</p>
-          <div class="tags">
-            <span class="tag">App Uninstaller</span>
-            <span class="tag">SHA-256 Dedup</span>
-            <span class="tag">SSD Speed Test</span>
-          </div>
-        </article>
-
-        <!-- 7. Vietnamese Input Simple Telex -->
-        <article class="card c-pink glass-fx reveal">
-          <div class="card-top">
-            <div class="card-icon">🇻🇳</div>
-            <span class="card-kicker">Input Engine</span>
-          </div>
-          <h3>Bộ gõ Tiếng Việt Simple Telex chống lỗi</h3>
-          <div class="feat-stage" aria-hidden="true">
-            <div class="anim-telex-stage">
-              <div class="anim-telex-top">
-                <span style="color:#94a3b8;">Atomic Unicode Engine</span>
-                <span class="anim-ime-badge">VI / EN</span>
-              </div>
-              <div class="anim-typing-box">
-                <span class="anim-typing-word"></span>
-                <span style="color:var(--cyan);">|</span>
-              </div>
-            </div>
-          </div>
-          <p>Chuẩn <strong>Simple Telex</strong>: gõ chữ <code>w</code> đứng một mình luôn ra <code>w</code> (không ra <code>ư</code>). Kiến trúc <strong>Atomic Unicode</strong> xử lý chuẩn xác khi gõ nhanh gối phím.</p>
-          <p>Không mất/lặp chữ trên <strong>Chrome, Facebook Web, VS Code</strong>; tự động chuyển về <strong>Tiếng Anh</strong> khi mở game hay app lập trình tự chọn.</p>
-          <div class="tags">
-            <span class="tag">Simple Telex</span>
-            <span class="tag">Auto-EN App</span>
-          </div>
-        </article>
-
-        <!-- 8. Windows-style Dock Window Cycle -->
-        <article class="card c-blue glass-fx reveal">
-          <div class="card-top">
-            <div class="card-icon">🖱️</div>
-            <span class="card-kicker">Window Switcher</span>
-          </div>
-          <h3>Nhấn icon Dock thu nhỏ / mở từng cửa sổ</h3>
-          <div class="feat-stage" aria-hidden="true">
-            <div class="anim-win-stage">
-              <div class="anim-win-pair">
-                <div class="anim-mini-win w1">Win #1<br><span style="color:#5ac8fa;">Minimize ↕</span></div>
-                <div class="anim-mini-win">Win #2<br><span style="color:#6ee7b7;">Vẫn mở</span></div>
-              </div>
-              <div class="anim-dock-dot-btn">F</div>
-            </div>
-          </div>
-          <p>Mang trải nghiệm quen thuộc từ Windows sang macOS: bấm vào icon ứng dụng đang mở trên Dock để thu nhỏ, bấm lần nữa để khôi phục.</p>
-          <p>Đặc biệt xử lý <strong>từng cửa sổ riêng lẻ theo mỗi lần nhấn</strong> thay vì gộp hoặc ẩn đồng loạt toàn bộ cửa sổ của ứng dụng.</p>
-          <div class="tags">
-            <span class="tag">Per-Window Toggle</span>
-            <span class="tag">Dock Click</span>
-          </div>
-        </article>
-
-        <!-- 9. Terminal Command Hub (63+ Commands) -->
-        <article class="card span-3 glass-fx reveal">
-          <div class="card-top">
-            <div class="card-icon">⌨️</div>
-            <span class="card-kicker">Terminal Power Hub</span>
-          </div>
-          <h3>Kho 63+ lệnh Terminal macOS hữu ích — Chạy chỉ với 1 click</h3>
-          <div class="feat-stage" aria-hidden="true">
-            <div class="anim-term-card">
-              <div class="anim-term-row">
-                <span>⚡ Xóa DNS Cache / networkQuality</span>
-                <div style="display:flex;gap:5px;align-items:center;">
-                  <span style="padding:2px 6px;border-radius:5px;border:1px solid rgba(255,255,255,0.2);font-size:9px;">&gt;_ Terminal.app</span>
-                  <span class="anim-term-run">▶ Chạy</span>
                 </div>
               </div>
-              <div class="anim-term-out"><span>✅ Downlink: 248 Mbps • DNS Flushed cleanly!</span></div>
+              <div class="mb-base"><div class="mb-scoop"></div></div>
+            </div>
+
+            <!-- 5-Pill Showcase Tablist -->
+            <div class="showcase-tabs" role="tablist" aria-label="Chọn cảnh trình diễn True Mac">
+              <button class="sc-tab active" type="button" role="tab" aria-selected="true">Dual Liquid Glass Dock</button>
+              <button class="sc-tab" type="button" role="tab" aria-selected="false">Top 20 CPU · GPU · RAM</button>
+              <button class="sc-tab" type="button" role="tab" aria-selected="false">HiDPI &amp; BlackOut</button>
+              <button class="sc-tab" type="button" role="tab" aria-selected="false">Ngăn chứa tạm</button>
+              <button class="sc-tab" type="button" role="tab" aria-selected="false">Terminal &amp; QR Remote</button>
             </div>
           </div>
-          <p>Lưu sẵn các câu lệnh thường dùng của riêng bạn hoặc dùng ngay <strong>63+ lệnh dựng sẵn</strong> chia nhóm khoa học: <em>Hệ thống, Dọn dẹp, Dev, Mạng, macOS</em>.</p>
-          <ul class="card-points">
-            <li>Kiểm tra chu kỳ Pin, sức khỏe SSD SMART, dọn Time Machine snapshots, đo tốc độ mạng <code>networkQuality</code>, giải phóng Port, bật/tắt file ẩn Finder...</li>
-            <li>Xem output trực tiếp trong True Mac hoặc bật <strong>Chạy bằng Terminal.app của macOS</strong> (hỗ trợ cả iTerm2, Warp, Ghostty).</li>
-          </ul>
-          <div class="tags">
-            <span class="tag">63+ Presets</span>
-            <span class="tag">Terminal.app</span>
-            <span class="tag">Inline Log</span>
-          </div>
-        </article>
+        </div>
+      </div>
+    </section>
 
-        <!-- 10. QR Remote, LAN File Share & LAN Speed Test -->
-        <article class="card span-3 c-indigo glass-fx reveal">
-          <div class="card-top">
-            <div class="card-icon">📱</div>
-            <span class="card-kicker">QR Remote &amp; LAN Hub</span>
+    <!-- Horizontal Carousel: Smart Dock Capabilities (MFinder #cua-so style) -->
+    <section class="sec" id="dock-thong-minh">
+      <div class="wrap">
+        <div class="rail-head reveal">
+          <div class="sec-head">
+            <div class="eyebrow">DUAL LIQUID GLASS DOCK</div>
+            <h2>Một số công cụ có trong True Mac</h2>
+            <p class="sec-sub">Hòa làm một khối liền mạch với thanh Dock gốc của macOS — tự thích ứng theo không gian còn trống ở cả cạnh Dưới, Trái và Phải.</p>
           </div>
-          <h3>Điều khiển Mac bằng QR, Gửi file LAN &amp; Đo tốc độ Wi-Fi</h3>
-          <div class="feat-stage" aria-hidden="true">
-            <div class="anim-remote-row">
-              <div class="anim-qr-mini"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-              <div class="anim-trackpad-mini">
-                <div class="anim-finger-dot"></div>
-                <span>Trackpad • Phím • Media</span>
-                <span>Trusted ✓</span>
+          <div class="rail-arrows">
+            <button class="arrow-btn" id="rail-prev" type="button" aria-label="Trước">←</button>
+            <button class="arrow-btn" id="rail-next" type="button" aria-label="Sau">→</button>
+          </div>
+        </div>
+
+        <div class="rail reveal" id="feature-rail">
+          <!-- Card 1: 4-Tier Adaptive -->
+          <article class="rail-card">
+            <div class="rail-visual">
+              <div class="tier-stack">
+                <div class="tier-row" style="width:94%"><span>CPU 18% · GPU 22% · RAM 54% · SSD 148G · 2560×1080 HiDPI</span><span class="t-tag">Tier 1 Full</span></div>
+                <div class="tier-row" style="width:74%"><span>CPU · GPU · RAM · SSD · 1080p</span><span class="t-tag">Tier 2 Compact</span></div>
+                <div class="tier-row" style="width:52%"><span>CPU · GPU · <b style="color:#67e8f9">+3</b></span><span class="t-tag">Tier 3 +N</span></div>
+                <div class="tier-row" style="width:36%"><span>••• 5</span><span class="t-tag">Tier 4 Mini</span></div>
               </div>
-              <div class="anim-lan-packet">LAN 92 MB/s ⇄</div>
+            </div>
+            <h3>Responsive 4-Tier Adaptive Dock</h3>
+            <p>Khi thanh Dock macOS có nhiều app chiếm chỗ, True Mac tự động thu gọn mượt mà qua 4 tầng (<strong>Full → Compact → Priority +N → Mini-Capsule</strong>) cho cả Dock Ngang lẫn Dọc, và tự ẩn gọn khi hết chỗ — tuyệt đối không che icon Dock.</p>
+          </article>
+
+          <!-- Card 2: Vertical 1-Column -->
+          <article class="rail-card">
+            <div class="rail-visual" style="flex-direction:row;gap:28px">
+              <div style="display:flex;flex-direction:column;gap:8px;padding:12px 10px;border-radius:16px;background:#10141e;color:#fff;font-size:11px;font-weight:700;align-items:center;box-shadow:0 10px 24px rgba(11,13,18,.18)">
+                <span style="color:#5ac8fa">CPU 18%</span>
+                <span style="color:#c084fc">GPU 22%</span>
+                <span style="color:#4ade80">RAM 54%</span>
+                <span style="color:#fb923c">148G</span>
+                <span style="color:#67e8f9">1080p</span>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;color:var(--ink-2);max-width:260px">
+                <strong style="font-size:15px">1 cột dọc chuẩn Dock Trái / Phải</strong>
+                <span style="color:var(--muted)">Tự động chuyển sang bố cục dọc ngay phía trên và dưới Dock macOS, giữ nguyên hướng dọc kể cả khi kéo di chuyển.</span>
+              </div>
+            </div>
+            <h3>Tự xoay Dọc 1 cột &amp; Đổi chỗ Trái ↔ Phải</h3>
+            <p>Hỗ trợ trọn vẹn mọi vị trí thanh Dock macOS (Dưới, Trái, Phải). Tùy biến từng biểu tượng thuộc bên Trái, bên Phải hay Ẩn và đảo chỗ hai bên chỉ bằng 1 chạm.</p>
+          </article>
+
+          <!-- Card 3: 1:1 Scale & Smart Fade Out -->
+          <article class="rail-card">
+            <div class="rail-visual">
+              <div style="display:flex;align-items:center;gap:10px;width:100%;justify-content:center">
+                <div style="padding:12px 14px;border-radius:14px;background:#10141e;color:#fff;font-size:12px;font-weight:700;opacity:0.32;transition:opacity .3s">CPU · GPU · RAM</div>
+                <div style="padding:12px 18px;border-radius:14px;background:#2f7bff;color:#fff;font-size:12.5px;font-weight:800;box-shadow:0 10px 26px rgba(47,123,255,.35)">macOS Dock đang phóng to ↔</div>
+                <div style="padding:12px 14px;border-radius:14px;background:#10141e;color:#fff;font-size:12px;font-weight:700;opacity:0.32">VI · 📥 · 15:11</div>
+              </div>
+              <span style="font-size:12.5px;color:var(--muted);font-weight:600">Tự động Fade Out khi Dock mở rộng chạm tới và Fade In trở lại</span>
+            </div>
+            <h3>Scale 1:1, Smart Fade Out &amp; Giữ cố định</h3>
+            <p>Chiều cao và bo góc tự khớp 1:1 mỗi khi bạn kéo cỡ Dock macOS. Hỗ trợ tự ẩn khi vào app Full-Screen, <strong>Giữ cố định vị trí hiện tại</strong> và icon Menu Bar bật/tắt nhanh.</p>
+          </article>
+
+          <!-- Card 4: Dock Click Minimize -->
+          <article class="rail-card">
+            <div class="rail-visual">
+              <div style="display:flex;align-items:center;gap:14px">
+                <div style="padding:16px 20px;border-radius:16px;background:var(--soft);border:1px solid var(--line);text-align:center">
+                  <div style="font-size:26px;margin-bottom:4px">🖱️</div>
+                  <div style="font-size:12px;font-weight:800">Click 1 → Thu nhỏ</div>
+                </div>
+                <span style="font-size:20px;color:var(--blue);font-weight:800">⇄</span>
+                <div style="padding:16px 20px;border-radius:16px;background:var(--soft);border:1px solid var(--line);text-align:center">
+                  <div style="font-size:26px;margin-bottom:4px">🪟</div>
+                  <div style="font-size:12px;font-weight:800">Click 2 → Mở lại từng cửa sổ</div>
+                </div>
+              </div>
+            </div>
+            <h3>Click icon Dock thu nhỏ từng cửa sổ</h3>
+            <p>Bấm vào icon ứng dụng đang mở trên thanh Dock macOS để thu nhỏ hoặc hiện lại <strong>từng cửa sổ riêng lẻ</strong> giống thói quen tiện lợi trên Windows mà không làm ẩn đồng loạt cả app.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive 4-Tab Demo (MFinder #chup style) -->
+    <section class="sec soft" id="he-thong">
+      <div class="wrap">
+        <div class="sec-head center reveal">
+          <div class="eyebrow">BỘ CÔNG CỤ HỆ THỐNG</div>
+          <h2>Mọi tiện ích macOS đắt giá, gọn trong một app</h2>
+          <p class="sec-sub">Thay thế cùng lúc iStat Menus, BetterDisplay, Lunar, AppCleaner, Dropover và bộ gõ bên thứ ba — viết thuần Swift 6, nhẹ chỉ 6.3 MB.</p>
+        </div>
+
+        <div class="tab-demo-pills reveal" role="tablist">
+          <button class="demo-pill active" type="button">Giám sát phần cứng</button>
+          <button class="demo-pill" type="button">Dọn SSD &amp; Gỡ App</button>
+          <button class="demo-pill" type="button">HiDPI &amp; BlackOut</button>
+          <button class="demo-pill" type="button">Bộ gõ Simple Telex</button>
+        </div>
+
+        <div class="demo-window reveal">
+          <div class="win-bar">
+            <div class="win-dots"><i style="background:#ff5f56"></i><i style="background:#ffbd2e"></i><i style="background:#27c93f"></i></div>
+            <span class="win-title">True Mac — Control Center</span>
+            <span style="font-size:12px;color:var(--faint);font-weight:600">macOS 14+ Native</span>
+          </div>
+
+          <!-- Pane 0: Hardware -->
+          <div class="demo-pane active">
+            <div class="demo-copy">
+              <h3>%CPU, %GPU tổng nhân &amp; Top 20 tiến trình</h3>
+              <p>Đo chính xác phần trăm tổng toàn bộ nhân CPU &amp; GPU (Apple Silicon M1–M4 và Mac Intel), dung lượng RAM thực tế và SSD còn trống chuẩn APFS.</p>
+              <ul class="check-list">
+                <li>Click trực tiếp vào CPU, GPU hoặc RAM trên Dock để mở ngay Top 20 tiến trình đang chạy.</li>
+                <li>Lọc nhanh theo tên app / PID và dừng ứng dụng treo bằng <strong>Quit / Force Quit</strong>.</li>
+                <li>Cố định độ rộng chữ số (<code>monospacedDigit</code>) chống rung giật giao diện tuyệt đối.</li>
+              </ul>
+            </div>
+            <div class="mock-box">
+              <div style="display:flex;justify-content:space-between;margin-bottom:14px;font-size:13px;font-weight:700"><span>Top tiến trình hệ thống</span><span style="color:#5ac8fa">Apple Silicon &amp; Intel</span></div>
+              <div style="display:flex;flex-direction:column;gap:10px;font-size:13px">
+                <div style="display:flex;justify-content:space-between"><span>WindowServer</span><b style="color:#e879f9">23.4% GPU</b></div>
+                <div style="height:6px;border-radius:99px;background:rgba(255,255,255,.1)"><div style="width:74%;height:100%;border-radius:99px;background:linear-gradient(90deg,#7b5cff,#e879f9)"></div></div>
+                <div style="display:flex;justify-content:space-between"><span>Google Chrome (14 tabs)</span><b style="color:#4ade80">4.2 GB RAM</b></div>
+                <div style="height:6px;border-radius:99px;background:rgba(255,255,255,.1)"><div style="width:58%;height:100%;border-radius:99px;background:linear-gradient(90deg,#1fae55,#4ade80)"></div></div>
+                <div style="display:flex;justify-content:space-between"><span>Xcode / Swift Compiler</span><b style="color:#5ac8fa">38.6% CPU</b></div>
+                <div style="height:6px;border-radius:99px;background:rgba(255,255,255,.1)"><div style="width:42%;height:100%;border-radius:99px;background:linear-gradient(90deg,#2f7bff,#12c3f4)"></div></div>
+              </div>
             </div>
           </div>
-          <p>Quét mã QR bằng điện thoại để mở trình điều khiển qua trình duyệt (không cần cài app phụ). Máy chủ mặc định tắt và chỉ bật khi bạn bấm dùng, kèm <strong>ghi nhớ thiết bị tin cậy</strong> cho các lần sau.</p>
-          <ul class="card-points">
-            <li><strong>Trackpad không dây mượt, Bàn phím &amp; Media Remote:</strong> rê chuột, cuộn trang, gõ văn bản, chỉnh âm lượng/Play-Pause từ xa qua WebSocket.</li>
-            <li><strong>Gửi / Nhận file nhanh qua mạng LAN</strong> giữa điện thoại &amp; Mac + <strong>Đo tốc độ LAN</strong> trực tiếp tới Điện thoại, Router hoặc ổ NAS nội bộ.</li>
-          </ul>
-          <div class="tags">
-            <span class="tag">QR Trackpad</span>
-            <span class="tag">Trusted Devices</span>
-            <span class="tag">LAN File Share</span>
-            <span class="tag">LAN Speed Test</span>
+
+          <!-- Pane 1: SSD Cleaner & App Uninstaller -->
+          <div class="demo-pane">
+            <div class="demo-copy">
+              <h3>Dọn rác SSD, Gỡ App sạch sâu &amp; Đo tốc độ</h3>
+              <p>Bấm vào biểu tượng SSD trên thanh Dock để giải phóng hàng chục GB rác hệ thống, gỡ bỏ hoàn toàn file tàn dư ứng dụng và kiểm tra tốc độ ổ cứng.</p>
+              <ul class="check-list">
+                <li><strong>App Uninstaller (thay AppCleaner):</strong> quét sạch <code>Application Support</code>, <code>Preferences</code>, <code>Containers</code>, <code>Caches</code>, <code>LaunchAgents</code>.</li>
+                <li>Tìm nhanh <strong>file dung lượng lớn</strong> và <strong>file trùng lặp</strong> chính xác bằng hash nội dung.</li>
+                <li>Tích hợp <strong>SSD Speed Benchmark</strong> đo tốc độ đọc/ghi tuần tự (MB/s) ngay trong app.</li>
+              </ul>
+            </div>
+            <div class="mock-box">
+              <div style="display:flex;justify-content:space-between;margin-bottom:14px;font-size:13px;font-weight:700"><span>💾 Quản lý SSD &amp; Gỡ App</span><span style="color:#ff9f0a">Còn trống 148.2 GB</span></div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">
+                <div style="padding:12px;border-radius:12px;background:rgba(255,255,255,.06)"><small style="color:#9aa1ad;display:block">Tốc độ Đọc</small><strong style="font-size:20px;color:#4ade80">3,180 MB/s</strong></div>
+                <div style="padding:12px;border-radius:12px;background:rgba(255,255,255,.06)"><small style="color:#9aa1ad;display:block">Tốc độ Ghi</small><strong style="font-size:20px;color:#5ac8fa">2,840 MB/s</strong></div>
+              </div>
+              <div style="padding:11px 13px;border-radius:12px;background:rgba(255,122,26,.16);border:1px solid rgba(255,122,26,.35);font-size:12.5px">
+                🧹 Tìm thấy <b>6.84 GB</b> Caches, Logs &amp; file rác có thể dọn an toàn vào Thùng rác.
+              </div>
+            </div>
           </div>
-        </article>
+
+          <!-- Pane 2: Display Pro -->
+          <div class="demo-pane">
+            <div class="demo-copy">
+              <h3>Flexible HiDPI nét như Retina &amp; True BlackOut</h3>
+              <p>Hiển thị trực tiếp độ phân giải, tần số quét (Hz), hệ màu RGB/YCbCr, 8/10-bit và Color Profile ICC ngay trên thanh Dock — chỉnh mọi thứ trong 1 chạm.</p>
+              <ul class="check-list">
+                <li><strong>Flexible HiDPI:</strong> mở khóa thanh kéo kích thước chữ/UI sắc nét chuẩn Retina trên màn 2K (1440p), Ultrawide &amp; 4K.</li>
+                <li><strong>True BlackOut:</strong> tắt hẳn màn hình phụ bằng 1 click hoặc <code>⌃⌥⌘B</code> — ngắt tín hiệu thật (0% tải GPU), bật lại ngay với <code>⌃⌥⌘0</code>.</li>
+                <li>Chuyển nhanh tần số quét (60/120/144/165Hz) và Color Profile chuẩn ColorSync.</li>
+              </ul>
+            </div>
+            <div class="mock-box">
+              <div style="display:flex;justify-content:space-between;margin-bottom:12px;font-size:13px;font-weight:700"><span>🖥️ AK380 Ultrawide</span><span style="color:#67e8f9">HiDPI 120Hz · 10-bit</span></div>
+              <div style="height:8px;border-radius:99px;background:rgba(255,255,255,.12);margin:14px 0 18px;position:relative">
+                <div style="width:68%;height:100%;border-radius:99px;background:linear-gradient(90deg,#2f7bff,#12c3f4)"></div>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:12px;border-radius:12px;background:rgba(255,255,255,.06);font-size:12.5px">
+                <div><b>True BlackOut</b><div style="color:#9aa1ad;font-size:11.5px">Ngắt tín hiệu màn phụ không tốn GPU</div></div>
+                <span style="padding:6px 12px;border-radius:99px;background:#2f7bff;font-weight:700">⌃⌥⌘B</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Pane 3: Simple Telex -->
+          <div class="demo-pane">
+            <div class="demo-copy">
+              <h3>Bộ gõ Tiếng Việt Simple Telex mượt khi gõ nhanh</h3>
+              <p>Xử lý trên luồng ưu tiên cao riêng biệt với cơ chế bơm chuỗi Unicode nguyên tử — khắc phục triệt để lỗi rớt chữ, lặp chữ trên Chrome, Facebook Chat và VS Code.</p>
+              <ul class="check-list">
+                <li><strong>Chuẩn Simple Telex:</strong> gõ <code>w</code> đứng một mình luôn ra <code>w</code>, chỉ ghép dấu khi đứng sau nguyên âm (<code>aw→ă</code>, <code>ow→ơ</code>, <code>uw→ư</code>).</li>
+                <li>Tự nhận diện thanh địa chỉ trình duyệt (Omnibox) tránh lỗi <code>dđ</code>, tự khôi phục từ tiếng Anh/code.</li>
+                <li>Tự động chuyển sang Tiếng Anh theo ứng dụng tùy chọn; đổi nhanh <strong>VI ↔ EN</strong> bằng <code>⌥Z</code> hoặc click trên Dock.</li>
+              </ul>
+            </div>
+            <div class="mock-box" style="text-align:center">
+              <div style="display:inline-flex;gap:8px;align-items:center;margin-bottom:16px">
+                <span style="padding:6px 16px;border-radius:10px;background:linear-gradient(135deg,#ff453a,#ff2d55);font-weight:800;font-size:16px">VI</span>
+                <span style="font-size:13px;color:#9aa1ad">Simple Telex · Rollover-proof</span>
+              </div>
+              <div style="padding:16px;border-radius:14px;background:rgba(255,255,255,.06);font-size:15px;font-weight:700;line-height:1.8">
+                "gõ tiếng việt mượt mà ở mọi nơi"<br/>
+                <span style="font-size:12px;color:#67e8f9;font-weight:600">Chrome ✓ · Facebook Chat ✓ · VS Code ✓ · Zalo ✓</span>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- Download & Build CTA -->
-  <section id="download">
-    <div class="container">
-      <div class="download-box glass-fx reveal">
-        <h2>Nâng cấp trải nghiệm macOS của bạn ngay hôm nay.</h2>
-        <p>Tải bản phát hành Universal Binary đóng gói sẵn (6.1 MB — chạy gốc cả Apple Silicon &amp; Mac Intel) từ GitHub Releases hoặc tự biên dịch từ mã nguồn mở mà không cần Xcode.app.</p>
-
-        <div class="hero-cta" style="margin-bottom: 10px;">
-          <a class="btn btn-primary btn-lg" href="https://github.com/motminhemchaphet/TrueMac/releases/download/v1.0.0/TrueMac-v1.0.0-macOS.dmg">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            Tải TrueMac-v1.0.0-macOS.dmg
-          </a>
-          <a class="btn btn-glass btn-lg" href="https://github.com/motminhemchaphet/TrueMac" target="_blank" rel="noopener">
-            Mở kho mã nguồn trên GitHub →
-          </a>
+    <!-- 3-Card Bento: Drop Shelf + QR Remote + LAN Transfer (MFinder #file style) -->
+    <section class="sec" id="tien-ich">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <div class="eyebrow">FILE &amp; KẾT NỐI KHÔNG DÂY</div>
+          <h2>Kéo thả tệp gọn gàng, điều khiển Mac từ điện thoại</h2>
+          <p class="sec-sub">Tích hợp sẵn Ngăn chứa tạm kiểu Dropover/Yoink và máy chủ QR Remote LAN nội bộ hoàn toàn không qua đám mây.</p>
         </div>
 
-        <div class="code-box">
-          <div class="code-head">
-            <span>Hoặc tự build từ mã nguồn (macOS 14+ • Swift Command Line Tools)</span>
-            <button class="copy-btn" id="copyCmd">Sao chép</button>
-          </div>
-          <pre id="buildSnippet">git clone https://github.com/motminhemchaphet/TrueMac.git
-cd TrueMac
-./scripts/build-app.sh
-open dist/TrueMac.app</pre>
+        <div class="bento-3 reveal">
+          <article class="b-card">
+            <div class="b-icon" style="background:rgba(47,123,255,0.12);color:var(--blue)">📥</div>
+            <h3>Ngăn chứa tạm (Drop Shelf)</h3>
+            <p>Đang kéo file từ Finder chỉ cần <strong>lắc nhẹ chuột</strong> là Ngăn chứa tạm tự bật ra đón file. File ảnh hiện <strong>ảnh thu nhỏ sắc nét</strong> kèm trình xem cỡ lớn tích hợp — kéo cả ngăn thả sang Zalo, Chrome, Mail, AirDrop trong 1 lần.</p>
+            <div class="b-mini-ui">
+              <div style="font-weight:800;color:var(--blue);margin-bottom:6px">✋ Kéo cả ngăn (3 tệp)</div>
+              <div style="color:var(--muted)">🖼️ Cover_4K.png · 📄 Brief.pdf · 📁 Assets</div>
+            </div>
+          </article>
+
+          <article class="b-card">
+            <div class="b-icon" style="background:rgba(18,195,244,0.14);color:#0891b2">📱</div>
+            <h3>QR Remote Chuột · Phím · Media</h3>
+            <p>Quét mã QR bằng camera điện thoại để biến điện thoại thành bàn di chuột, bàn phím và điều khiển âm lượng/phát nhạc ngay trên trình duyệt — <strong>ghi nhớ thiết bị</strong> để lần sau không cần quét lại, mặc định tắt khi không dùng.</p>
+            <div class="b-mini-ui">
+              <div style="font-weight:800;color:var(--ink);margin-bottom:4px">🔒 Mặc định TẮT · Chỉ chạy LAN</div>
+              <div style="color:var(--muted)">Trackpad đa điểm · Nhập chữ · Play/Pause · Vol</div>
+            </div>
+          </article>
+
+          <article class="b-card">
+            <div class="b-icon" style="background:rgba(31,174,85,0.12);color:var(--green)">⚡</div>
+            <h3>Gửi File LAN &amp; Đo tốc độ mạng</h3>
+            <p>Gửi và nhận ảnh, video, tài liệu hai chiều giữa điện thoại và máy Mac qua Wi-Fi không giảm chất lượng, kèm công cụ <strong>đo tốc độ mạng LAN</strong> trực tiếp từ Mac tới Router, NAS hoặc điện thoại.</p>
+            <div class="b-mini-ui">
+              <div style="display:flex;justify-content:space-between;font-weight:800"><span>Mac ↔ Router / NAS</span><span style="color:var(--green)">942 Mbps</span></div>
+              <div style="color:var(--muted);margin-top:3px">100% nội bộ • Không giới hạn dung lượng</div>
+            </div>
+          </article>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- About Author & Donate -->
-  <section id="donate">
-    <div class="container">
-      <div class="section-head reveal">
-        <div class="section-kicker">Thông tin • Liên hệ • Ủng hộ</div>
-        <h2>Phát triển tại Việt Nam, miễn phí cho cộng đồng Mac</h2>
-        <p>True Mac hoàn toàn miễn phí, mã nguồn mở MIT, có sẵn trình tự kiểm tra cập nhật từ GitHub Releases ngay bên trong ứng dụng.</p>
+    <!-- Full-Bleed Dark Contrast Section: AppleSMC Fan + Terminal 63+ + Menu Bar Control (MFinder #menu-bar style) -->
+    <section class="sec dark" id="quat-nhiet">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <div class="eyebrow">APPLESMC &amp; POWER TOOLS</div>
+          <h2>Kiểm soát nhiệt độ, quạt &amp; 63+ lệnh Terminal</h2>
+          <p class="sec-sub">Đọc cảm biến AppleSMC trực tiếp, tùy biến đường cong quạt thông minh có cơ chế bảo vệ quá nhiệt và chạy nhanh hàng chục lệnh Terminal chỉ với 1 click.</p>
+        </div>
+
+        <div class="dark-grid reveal">
+          <div class="dark-panel">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <h3>Điều khiển Quạt &amp; Nhiệt độ AppleSMC</h3>
+              <span style="padding:4px 10px;border-radius:999px;background:rgba(18,195,244,0.18);color:#67e8f9;font-size:12px;font-weight:700">Auto Curve</span>
+            </div>
+            <div class="stat-strip">
+              <div class="stat-tile"><span>Nhiệt độ CPU</span><strong style="color:#5ac8fa">48°C</strong></div>
+              <div class="stat-tile"><span>Nhiệt độ GPU</span><strong style="color:#c084fc">44°C</strong></div>
+              <div class="stat-tile"><span>Tốc độ Quạt</span><strong style="color:#4ade80">1,850 RPM</strong></div>
+            </div>
+            <svg class="fan-svg" viewBox="0 0 520 150" fill="none" aria-label="Biểu đồ đường cong quạt tự động">
+              <defs>
+                <linearGradient id="fanFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#12c3f4" stop-opacity="0.35"/>
+                  <stop offset="100%" stop-color="#12c3f4" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+              <line x1="20" y1="125" x2="500" y2="125" stroke="rgba(255,255,255,0.08)"/>
+              <line x1="20" y1="75" x2="500" y2="75" stroke="rgba(255,255,255,0.06)" stroke-dasharray="4 4"/>
+              <path d="M24 118 L150 112 C230 105, 290 66, 370 36 L496 22 L496 125 L24 125 Z" fill="url(#fanFill)"/>
+              <path d="M24 118 L150 112 C230 105, 290 66, 370 36 L496 22" stroke="#12c3f4" stroke-width="3.2" stroke-linecap="round"/>
+              <circle cx="150" cy="112" r="5.5" fill="#fff" stroke="#12c3f4" stroke-width="2.5"/>
+              <circle cx="370" cy="36" r="5.5" fill="#fff" stroke="#12c3f4" stroke-width="2.5"/>
+              <text x="30" y="142" fill="#8b93a3" font-size="11" font-family="sans-serif">40°C (Im lặng)</text>
+              <text x="220" y="142" fill="#8b93a3" font-size="11" font-family="sans-serif">65°C (Tăng tốc)</text>
+              <text x="415" y="142" fill="#8b93a3" font-size="11" font-family="sans-serif">85°C (100%)</text>
+            </svg>
+            <p>Hỗ trợ chế độ macOS Auto, đường cong Auto Curve theo nhiệt CPU/GPU hoặc chỉnh RPM thủ công với helper cài/gỡ 1 chạm có thermal failsafe tự trả quạt về Auto khi quá nhiệt.</p>
+          </div>
+
+          <div class="dark-panel">
+            <h3>Kho 63+ lệnh Terminal dựng sẵn</h3>
+            <p>Lưu mọi câu lệnh quản trị macOS, dọn cache, mạng, Dev thường dùng và bấm chạy ngay bằng Terminal macOS chỉ với 1 click hoặc qua menu chuột phải trên Dock.</p>
+            <div style="display:flex;flex-direction:column;gap:10px;margin-top:4px;font-family:var(--mono);font-size:12px">
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:11px 14px;border-radius:12px;background:rgba(255,255,255,.05)">
+                <span>brew update &amp;&amp; brew upgrade</span>
+                <span style="padding:4px 10px;border-radius:8px;background:#1fae55;color:#fff;font-family:var(--font);font-weight:700">▶ Chạy</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:11px 14px;border-radius:12px;background:rgba(255,255,255,.05)">
+                <span>sudo dscacheutil -flushcache</span>
+                <span style="padding:4px 10px;border-radius:8px;background:#1fae55;color:#fff;font-family:var(--font);font-weight:700">▶ Chạy</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:11px 14px;border-radius:12px;background:rgba(255,255,255,.05)">
+                <span>python3 -m http.server 8000</span>
+                <span style="padding:4px 10px;border-radius:8px;background:#1fae55;color:#fff;font-family:var(--font);font-weight:700">▶ Chạy</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:11px 14px;border-radius:12px;background:rgba(255,255,255,.05)">
+                <span>sudo mdutil -E / (Spotlight)</span>
+                <span style="padding:4px 10px;border-radius:8px;background:#1fae55;color:#fff;font-family:var(--font);font-weight:700">▶ Chạy</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="dark-subcards reveal">
+          <div class="dark-panel">
+            <h3>Icon Menu Bar điều khiển &amp; thoát nhanh</h3>
+            <p>Dù bạn ẩn Menu Bar tự động, rê chuột lên cạnh trên vẫn luôn có icon True Mac để mở bảng điều khiển, đổi chỗ 2 Dock, bật/tắt khóa vị trí hoặc thoát app ngay lập tức.</p>
+          </div>
+          <div class="dark-panel">
+            <h3>Tự kiểm tra cập nhật từ GitHub Releases</h3>
+            <p>Tích hợp nút kiểm tra phiên bản mới trực tiếp trong app (chỉ kiểm tra khi bạn chủ động bấm), không chạy ngầm thu thập dữ liệu hay tự tải file ngoài ý muốn.</p>
+          </div>
+        </div>
       </div>
+    </section>
 
-      <div class="donate-grid">
-        <div class="about-card glass-fx reveal">
+    <!-- Simple Telex Tactile Keycaps + App Compatibility Marquee -->
+    <section class="sec" id="bo-go">
+      <div class="wrap">
+        <div class="sec-head center reveal">
+          <div class="eyebrow">BỘ GÕ TIẾNG VIỆT SIMPLE TELEX</div>
+          <h2>Gõ nhanh không rớt chữ, mượt trên mọi ứng dụng</h2>
+          <p class="sec-sub">Thiết kế riêng cho macOS hiện đại — giữ phím <code>w</code> đứng riêng luôn ra <code>w</code>, tự nhận diện Omnibox trình duyệt và tự chuyển Tiếng Anh cho app code/game.</p>
+        </div>
+
+        <div class="keycaps-stage reveal" aria-label="Phím tắt và tổ hợp gõ Simple Telex">
+          <span class="keycap">⌥</span>
+          <span class="key-sep">+</span>
+          <span class="keycap k2">Z</span>
+          <span class="key-sep">→</span>
+          <span class="keycap result">VI / EN</span>
+          <span style="width:22px"></span>
+          <span class="keycap">a</span>
+          <span class="keycap k2">a</span>
+          <span class="key-sep">→</span>
+          <span class="keycap result">â</span>
+          <span style="width:16px"></span>
+          <span class="keycap">d</span>
+          <span class="keycap k3">d</span>
+          <span class="key-sep">→</span>
+          <span class="keycap result">đ</span>
+        </div>
+
+        <div class="marquee reveal" aria-hidden="true">
+          <div class="marquee-track">
+            <span class="mq-pill">Google Chrome</span>
+            <span class="mq-pill">Facebook Chat</span>
+            <span class="mq-pill">VS Code</span>
+            <span class="mq-pill">Safari</span>
+            <span class="mq-pill">Zalo Desktop</span>
+            <span class="mq-pill">Telegram</span>
+            <span class="mq-pill">Notion</span>
+            <span class="mq-pill">Slack</span>
+            <span class="mq-pill">Xcode</span>
+            <span class="mq-pill">Terminal</span>
+            <span class="mq-pill">Apple Silicon M1–M4</span>
+            <span class="mq-pill">Mac Intel x86_64</span>
+            <span class="mq-pill">Google Chrome</span>
+            <span class="mq-pill">Facebook Chat</span>
+            <span class="mq-pill">VS Code</span>
+            <span class="mq-pill">Safari</span>
+            <span class="mq-pill">Zalo Desktop</span>
+            <span class="mq-pill">Telegram</span>
+            <span class="mq-pill">Notion</span>
+            <span class="mq-pill">Slack</span>
+            <span class="mq-pill">Xcode</span>
+            <span class="mq-pill">Terminal</span>
+            <span class="mq-pill">Apple Silicon M1–M4</span>
+            <span class="mq-pill">Mac Intel x86_64</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- All Features Filterable & Searchable Directory (MFinder #tat-ca style) -->
+    <section class="sec soft" id="tat-ca">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <div class="eyebrow">TẤT CẢ TÍNH NĂNG</div>
+          <h2>32+ tính năng tích hợp trong True Mac</h2>
+          <p class="sec-sub">Lọc nhanh theo nhóm hoặc nhập từ khóa tiếng Việt không dấu để xem chi tiết từng công cụ.</p>
+        </div>
+
+        <div class="dir-controls reveal">
+          <div class="cat-pills" role="tablist">
+            <button class="cat-pill active" data-cat="all" type="button">Tất cả (32)</button>
+            <button class="cat-pill" data-cat="dock" type="button">Dock &amp; Giao diện</button>
+            <button class="cat-pill" data-cat="hw" type="button">Phần cứng &amp; Quạt</button>
+            <button class="cat-pill" data-cat="display" type="button">Màn hình</button>
+            <button class="cat-pill" data-cat="ssd" type="button">SSD &amp; File</button>
+            <button class="cat-pill" data-cat="ime" type="button">Bộ gõ Tiếng Việt</button>
+            <button class="cat-pill" data-cat="net" type="button">Terminal &amp; LAN</button>
+          </div>
+          <label class="dir-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.65" y2="16.65"/></svg>
+            <input id="dir-search" type="search" placeholder="Tìm tính năng… (vd: hidpi, quat, telex)" autocomplete="off" />
+          </label>
+        </div>
+
+        <div class="dir-grid reveal" id="dir-grid"></div>
+        <div class="dir-empty" id="dir-empty">Không tìm thấy tính năng phù hợp. Hãy thử từ khóa khác nhé.</div>
+      </div>
+    </section>
+
+    <!-- FAQ Accordion (MFinder #hoi-dap style) -->
+    <section class="sec" id="hoi-dap">
+      <div class="wrap">
+        <div class="sec-head center reveal">
+          <div class="eyebrow">HỎI ĐÁP NHANH</div>
+          <h2>Câu hỏi thường gặp</h2>
+        </div>
+
+        <div class="faq-list reveal">
+          <details class="faq-item" open>
+            <summary>Máy Mac của tôi có dùng được True Mac không?</summary>
+            <div class="faq-body">True Mac là bản <strong>Universal Binary (arm64 + x86_64)</strong> chạy gốc siêu mượt trên cả <strong>Apple Silicon (M1, M2, M3, M4)</strong> lẫn <strong>Mac Intel</strong>, yêu cầu <strong>macOS 14 Sonoma</strong> trở lên.</div>
+          </details>
+          <details class="faq-item">
+            <summary>True Mac có miễn phí thật không? Có giới hạn ngày dùng thử hay quảng cáo không?</summary>
+            <div class="faq-body"><strong>Miễn phí 100% trọn đời và mã nguồn mở (MIT)</strong> trên GitHub. Không thu phí, không khóa tính năng, không quảng cáo và không cần đăng nhập tài khoản.</div>
+          </details>
+          <details class="faq-item">
+            <summary>True Mac có làm hỏng hay thay đổi thanh Dock gốc của macOS không?</summary>
+            <div class="faq-body">Hoàn toàn không. True Mac không chèn mã (inject) vào tiến trình <code>Dock</code> của Apple mà chỉ hiển thị 2 cửa sổ kính mờ độc lập nằm gọn ở vùng trống bên cạnh. Khi thanh Dock macOS phóng to chạm tới hoặc hết chỗ, True Mac tự thu gọn 4 tầng và tự ẩn mượt mà.</div>
+          </details>
+          <details class="faq-item">
+            <summary>Vì sao True Mac cần quyền Accessibility (Trợ năng)?</summary>
+            <div class="faq-body">Quyền <strong>Accessibility</strong> được macOS yêu cầu để: (1) đo chính xác vị trí thanh Dock macOS giúp canh thẳng hàng 1:1, (2) kích hoạt bộ gõ Tiếng Việt Simple Telex mượt mà trên mọi ứng dụng, và (3) hỗ trợ click icon Dock để Minimize/Show từng cửa sổ. Bạn có thể bật hoặc tắt từng tính năng tùy ý trong Cài đặt.</div>
+          </details>
+          <details class="faq-item">
+            <summary>Dữ liệu và thao tác gõ phím của tôi có bị gửi ra ngoài không?</summary>
+            <div class="faq-body"><strong>Tuyệt đối không.</strong> True Mac hoạt động <strong>100% offline trên máy</strong>, không gắn analytics, không theo dõi thao tác phím. Máy chủ QR Remote mặc định luôn <strong>TẮT</strong> và khi bật chỉ chạy trong mạng Wi-Fi nội bộ nhà bạn. Toàn bộ mã nguồn đều công khai trên GitHub để bạn kiểm chứng.</div>
+          </details>
+          <details class="faq-item">
+            <summary>Tôi nên thiết lập Menu Bar thế nào để đẹp và rộng màn hình nhất?</summary>
+            <div class="faq-body">Vào <strong>System Settings → Control Center → Automatically hide and show the menu bar → Always</strong>. Thanh Menu Bar phía trên sẽ tự ẩn gọn (rê chuột lên vẫn hiện ra bình thường), còn mọi thông số và công cụ quan trọng nhất đều hiển thị sẵn ngay cạnh Dock cùng True Mac.</div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- Author & Donate Section -->
+    <section class="sec soft" id="donate">
+      <div class="wrap">
+        <div class="donate-card reveal">
           <div>
-            <span class="badge blue">Thông tin ứng dụng</span>
-            <h3 style="font-size: 26px; font-weight: 760; letter-spacing: -0.025em; margin-bottom: 10px;">True Mac v1.0.0</h3>
-            <p style="color: var(--text-soft); font-size: 15px; margin-bottom: 20px;">
-              Giải pháp thay thế Menu Bar chiếm chỗ bằng Dual Liquid Glass Dock tinh tế cạnh Dock macOS, tích hợp trọn bộ công cụ phần cứng, hiển thị, gõ Tiếng Việt, Ngăn chứa tạm, Terminal Hub và QR Remote.
+            <div class="eyebrow">TÁC GIẢ &amp; ỦNG HỘ DỰ ÁN</div>
+            <h2 style="font-size:clamp(26px,3vw,36px);margin-bottom:12px">Được phát triển bởi Nguyễn Thanh Lâm</h2>
+            <p class="sec-sub" style="font-size:15.5px">
+              True Mac luôn miễn phí và mở mã nguồn cho cộng đồng người dùng macOS Việt Nam.
+              Nếu ứng dụng giúp góc làm việc trên Mac của bạn gọn đẹp và tiện lợi hơn mỗi ngày, bạn có thể tặng tác giả một ly cà phê hoặc để lại 1 sao ⭐ trên GitHub!
             </p>
-            <div class="about-specs">
-              <div class="spec-tile">
-                <small>Tác giả</small>
-                <strong>Nguyễn Thanh Lâm</strong>
-              </div>
-              <div class="spec-tile">
-                <small>Phiên bản / Hệ điều hành</small>
-                <strong>v1.0.0 • macOS 14+</strong>
-              </div>
-              <div class="spec-tile">
-                <small>Kiến trúc hỗ trợ</small>
-                <strong>Apple Silicon &amp; Intel</strong>
-              </div>
-              <div class="spec-tile">
-                <small>Giấy phép &amp; Cập nhật</small>
-                <strong>MIT • Auto-Check GitHub</strong>
-              </div>
+            <div class="author-links">
+              <a class="btn-dark" href="https://www.facebook.com/cpi.tl" target="_blank" rel="noopener">Facebook tác giả</a>
+              <a class="btn-light" style="height:42px;padding:0 18px;font-size:14px" href="https://github.com/motminhemchaphet/TrueMac" target="_blank" rel="noopener">⭐ Xem mã nguồn GitHub</a>
             </div>
           </div>
-
-          <div>
-            <div style="font-size: 13px; font-weight: 650; color: #d1d5db; margin-bottom: 10px;">Góp ý tính năng mới hoặc báo lỗi trực tiếp cho tác giả:</div>
-            <div class="contact-row">
-              <a class="btn btn-fb" href="https://www.facebook.com/cpi.tl" target="_blank" rel="noopener">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M22 12a10 10 0 1 0-11.56 9.88v-6.99H7.9V12h2.54V9.8c0-2.5 1.49-3.89 3.77-3.89 1.09 0 2.23.2 2.23.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56V12h2.78l-.44 2.89h-2.34v6.99A10 10 0 0 0 22 12Z"/></svg>
-                Facebook: fb.com/cpi.tl
-              </a>
-              <a class="btn btn-glass" href="https://github.com/motminhemchaphet/TrueMac/issues" target="_blank" rel="noopener">
-                GitHub Issues
-              </a>
-            </div>
-          </div>
-        </div>
-
-        <div class="qr-card glass-fx reveal">
-          <div>
-            <span class="badge red">❤️ Ủng hộ tác giả</span>
-            <h3 style="font-size: 21px; font-weight: 760; margin-bottom: 4px;">Quét VietQR mời cà phê</h3>
-            <p style="font-size: 13.5px; color: var(--text-soft);">Mọi sự động viên giúp True Mac tiếp tục được nâng cấp miễn phí!</p>
-          </div>
-
-          <div class="qr-frame">
-            <img src="assets/donate-qr.jpg" alt="Mã QR Techcombank Donate NGUYEN THANH LAM 1903 5456 2920 10" loading="lazy" />
-          </div>
-
-          <div class="bank-box">
-            <div><span style="color:var(--text-soft);">Ngân hàng:</span> <strong>Techcombank</strong> (VietQR / Napas 247)</div>
-            <div><span style="color:var(--text-soft);">Chủ tài khoản:</span> <strong>NGUYEN THANH LAM</strong></div>
-            <div class="bank-stk">1903 5456 2920 10</div>
-            <button class="btn btn-donate" id="copyStkBtn" style="margin-top: 6px; padding: 10px 14px;">
-              Sao chép số tài khoản
-            </button>
+          <div class="donate-qr">
+            <img src="assets/donate-qr.jpg" alt="Mã QR VietQR ủng hộ tác giả Nguyễn Thanh Lâm" width="230" loading="lazy" />
+            <small>Techcombank · NGUYEN THANH LAM</small>
           </div>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <footer>
-    <div class="container footer-inner">
-      <div>© 2026 <strong>True Mac</strong> by Nguyễn Thanh Lâm — Mã nguồn mở MIT • Thiết kế dành cho macOS 14.0+</div>
-      <div class="footer-links">
-        <a href="https://www.facebook.com/cpi.tl" target="_blank" rel="noopener">Facebook</a>
-        <a href="https://github.com/motminhemchaphet/TrueMac" target="_blank" rel="noopener">GitHub</a>
-        <a href="https://github.com/motminhemchaphet/TrueMac/releases" target="_blank" rel="noopener">Releases</a>
-        <a href="#donate">Donate</a>
-        <a href="https://github.com/motminhemchaphet/TrueMac/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
+    <!-- Final CTA -->
+    <section class="final wrap reveal">
+      <img class="final-icon" src="assets/app-icon.png" alt="True Mac" width="92" height="92" />
+      <h2>Tải True Mac về <span class="swipe">dùng ngay.</span></h2>
+      <p>Chỉ 6.3 MB — kéo vào thư mục Applications là dùng ngay, hoàn toàn miễn phí.</p>
+      <a class="btn-dark btn-lg" href="https://github.com/motminhemchaphet/TrueMac/releases/download/v1.0.0/TrueMac-v1.0.0-macOS.dmg">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Tải True Mac cho Mac (.dmg)
+      </a>
+      <div class="final-meta">True Mac 1.0.0 · macOS 14+ · Apple Silicon &amp; Intel · Universal Binary · MIT License</div>
+    </section>
+  </main>
+
+  <!-- 4-Column Footer -->
+  <footer class="foot">
+    <div class="wrap">
+      <div class="foot-grid">
+        <div>
+          <a class="brand" href="#" style="margin-bottom:10px">
+            <img src="assets/app-icon.png" alt="True Mac" width="28" height="28" />
+            <span><span class="brand-accent">True</span> Mac</span>
+          </a>
+          <p style="font-size:13.5px;color:var(--muted);max-width:300px;line-height:1.6">
+            Ẩn Menu Bar thừa thãi, tận dụng thông minh vùng trống hai bên thanh Dock macOS với hơn 12 công cụ Pro thuần Swift 6.
+          </p>
+        </div>
+        <div>
+          <h5>Khám phá</h5>
+          <ul>
+            <li><a href="#showcase">Trình diễn MacBook</a></li>
+            <li><a href="#dock-thong-minh">Dual Liquid Glass Dock</a></li>
+            <li><a href="#he-thong">Bộ công cụ hệ thống</a></li>
+            <li><a href="#tat-ca">Tất cả 32+ tính năng</a></li>
+          </ul>
+        </div>
+        <div>
+          <h5>Tiện ích nổi bật</h5>
+          <ul>
+            <li><a href="#he-thong">Flexible HiDPI &amp; BlackOut</a></li>
+            <li><a href="#quat-nhiet">Quạt &amp; Nhiệt AppleSMC</a></li>
+            <li><a href="#tien-ich">Drop Shelf &amp; QR Remote</a></li>
+            <li><a href="#bo-go">Bộ gõ Simple Telex</a></li>
+          </ul>
+        </div>
+        <div>
+          <h5>Tải &amp; Liên kết</h5>
+          <ul>
+            <li><a href="https://github.com/motminhemchaphet/TrueMac/releases/download/v1.0.0/TrueMac-v1.0.0-macOS.dmg">Tải bản .dmg (Universal)</a></li>
+            <li><a href="https://github.com/motminhemchaphet/TrueMac" target="_blank" rel="noopener">GitHub Repository</a></li>
+            <li><a href="https://www.facebook.com/cpi.tl" target="_blank" rel="noopener">Facebook tác giả</a></li>
+            <li><a href="#hoi-dap">Hỏi đáp (FAQ)</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="foot-bottom">
+        <span>© 2026 True Mac · Phát triển bởi Nguyễn Thanh Lâm.</span>
+        <span>100% Offline · Miễn phí &amp; Mã nguồn mở (MIT)</span>
       </div>
     </div>
   </footer>
 
-  <script>
-    // 1. Apple Cursor Aura, Spring Ring & Specular Glass Spotlight
-    (() => {
-      const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (!finePointer || reducedMotion) return;
+  <!-- Native Video Lightbox Dialog (No download button, clean Apple/MFinder style) -->
+  <dialog id="video-dialog" class="video-dialog" aria-label="Video giới thiệu True Mac">
+    <button class="vd-close" id="close-video-btn" type="button" aria-label="Đóng video">×</button>
+    <video id="modal-video" class="vd-player" controls controlsList="nodownload" playsinline preload="metadata" poster="assets/video-poster.jpg">
+      <source src="assets/true-mac-promo.mp4" type="video/mp4" />
+    </video>
+  </dialog>
 
-      const aura = document.getElementById('cursorAura');
-      const ring = document.getElementById('cursorRing');
-      let targetX = window.innerWidth / 2;
-      let targetY = window.innerHeight / 2;
-      let ringX = targetX;
-      let ringY = targetY;
-      let auraX = targetX;
-      let auraY = targetY;
-      let isVisible = false;
-
-      window.addEventListener('mousemove', (e) => {
-        targetX = e.clientX;
-        targetY = e.clientY;
-        if (!isVisible) {
-          isVisible = true;
-          aura.classList.add('visible');
-          ring.classList.add('visible');
-        }
-      }, { passive: true });
-
-      document.addEventListener('mouseleave', () => {
-        isVisible = false;
-        aura.classList.remove('visible');
-        ring.classList.remove('visible');
-      });
-
-      window.addEventListener('mousedown', () => ring.classList.add('is-press'));
-      window.addEventListener('mouseup', () => ring.classList.remove('is-press'));
-
-      const hoverSelector = 'a, button, input, .tm-metric, .mac-icon, .glass-fx';
-      document.addEventListener('mouseover', (e) => {
-        if (e.target.closest(hoverSelector)) {
-          ring.classList.add('is-hover');
-        }
-      }, { passive: true });
-      document.addEventListener('mouseout', (e) => {
-        if (e.target.closest(hoverSelector)) {
-          ring.classList.remove('is-hover');
-        }
-      }, { passive: true });
-
-      function animateCursor() {
-        ringX += (targetX - ringX) * 0.24;
-        ringY += (targetY - ringY) * 0.24;
-        auraX += (targetX - auraX) * 0.12;
-        auraY += (targetY - auraY) * 0.12;
-        ring.style.transform = `translate3d(${ringX.toFixed(1)}px, ${ringY.toFixed(1)}px, 0)`;
-        aura.style.transform = `translate3d(${auraX.toFixed(1)}px, ${auraY.toFixed(1)}px, 0)`;
-        requestAnimationFrame(animateCursor);
-      }
-      requestAnimationFrame(animateCursor);
-
-      // Per-card specular glass highlight tracking
-      document.querySelectorAll('.glass-fx').forEach((el) => {
-        el.addEventListener('mousemove', (e) => {
-          const rect = el.getBoundingClientRect();
-          const x = e.clientX - rect.left;
-          const y = e.clientY - rect.top;
-          el.style.setProperty('--mx', `${x}px`);
-          el.style.setProperty('--my', `${y}px`);
-          el.style.setProperty('--spot-alpha', '1');
-        }, { passive: true });
-        el.addEventListener('mouseleave', () => {
-          el.style.setProperty('--spot-alpha', '0');
-        });
-      });
-
-      // Subtle interactive Apple-card parallax tilt on Hero Playground
-      const demoCard = document.getElementById('demo');
-      if (demoCard) {
-        demoCard.addEventListener('mousemove', (e) => {
-          const r = demoCard.getBoundingClientRect();
-          const nx = (e.clientX - r.left) / r.width - 0.5;
-          const ny = (e.clientY - r.top) / r.height - 0.5;
-          demoCard.style.transform = `perspective(1200px) rotateX(${(-ny * 2.2).toFixed(2)}deg) rotateY(${(nx * 2.2).toFixed(2)}deg)`;
-        }, { passive: true });
-        demoCard.addEventListener('mouseleave', () => {
-          demoCard.style.transform = '';
-        });
-      }
-    })();
-
-    // 2. Scroll Reveal Observer
-    (() => {
-      const els = document.querySelectorAll('.reveal');
-      if (!('IntersectionObserver' in window)) {
-        els.forEach(el => el.classList.add('in-view'));
-        return;
-      }
-      const io = new IntersectionObserver((entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('in-view');
-            io.unobserve(entry.target);
-          }
-        });
-      }, { threshold: 0.08, rootMargin: '0px 0px -30px 0px' });
-      els.forEach(el => io.observe(el));
-    })();
-
-    // 3. Interactive Dual Dock Bar Simulator (Theme + Vertical/Horizontal + Swap + Scale 1:1)
-    const tmBarLeft = document.getElementById('tmBarLeft');
-    const tmBarRight = document.getElementById('tmBarRight');
-    const dockScaler = document.getElementById('dockScaler');
-    const dockStage = document.getElementById('dockStage');
-    const macDock = document.getElementById('macDockCenter');
-    const scaleSlider = document.getElementById('dockScaleSlider');
-    const scaleVal = document.getElementById('dockScaleVal');
-    const oriHorizBtn = document.getElementById('oriHorizBtn');
-    const oriVertBtn = document.getElementById('oriVertBtn');
-    const swapDemoBtn = document.getElementById('swapDemoBtn');
-    let isVerticalDemo = false;
-    let isSwappedDemo = false;
-
-    document.querySelectorAll('.pill-btn[data-theme]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.pill-btn[data-theme]').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        tmBarLeft.className = 'tm-bar ' + btn.dataset.theme;
-        tmBarRight.className = 'tm-bar ' + btn.dataset.theme;
-      });
-    });
-
-    function applyDockLayout() {
-      const userScale = parseFloat(scaleSlider.value);
-      scaleVal.textContent = Math.round(userScale * 100) + '%';
-      dockScaler.classList.toggle('is-vertical', isVerticalDemo);
-
-      const macVisible = macDock && getComputedStyle(macDock).display !== 'none';
-      if (isVerticalDemo) {
-        const naturalH = tmBarLeft.scrollHeight + tmBarRight.scrollHeight + (macVisible ? macDock.scrollHeight + 16 : 8) + 16;
-        const targetStageH = 440;
-        const fitRatio = Math.min(1, (targetStageH - 24) / Math.max(1, naturalH));
-        const finalScale = fitRatio * userScale;
-        dockScaler.style.transform = `translate(-50%, -50%) scale(${finalScale.toFixed(3)})`;
-        dockStage.style.height = targetStageH + 'px';
-      } else {
-        const naturalW = tmBarLeft.scrollWidth + tmBarRight.scrollWidth + (macVisible ? macDock.scrollWidth + 20 : 10) + 16;
-        const availW = Math.max(220, dockStage.clientWidth - 20);
-        const fitRatio = Math.min(1, availW / Math.max(1, naturalW));
-        const finalScale = fitRatio * userScale;
-        dockScaler.style.transform = `translate(-50%, -50%) scale(${finalScale.toFixed(3)})`;
-        dockStage.style.height = Math.max(82, Math.round(62 * finalScale + 34)) + 'px';
-      }
-    }
-
-    oriHorizBtn.addEventListener('click', () => {
-      isVerticalDemo = false;
-      oriHorizBtn.classList.add('active');
-      oriVertBtn.classList.remove('active');
-      requestAnimationFrame(applyDockLayout);
-    });
-    oriVertBtn.addEventListener('click', () => {
-      isVerticalDemo = true;
-      oriVertBtn.classList.add('active');
-      oriHorizBtn.classList.remove('active');
-      requestAnimationFrame(applyDockLayout);
-    });
-    swapDemoBtn.addEventListener('click', () => {
-      isSwappedDemo = !isSwappedDemo;
-      swapDemoBtn.classList.toggle('active', isSwappedDemo);
-      dockScaler.innerHTML = '';
-      if (isSwappedDemo) {
-        dockScaler.append(tmBarRight, macDock, tmBarLeft);
-      } else {
-        dockScaler.append(tmBarLeft, macDock, tmBarRight);
-      }
-      requestAnimationFrame(applyDockLayout);
-    });
-
-    scaleSlider.addEventListener('input', applyDockLayout);
-    window.addEventListener('resize', applyDockLayout);
-    window.addEventListener('load', applyDockLayout);
-    requestAnimationFrame(applyDockLayout);
-
-    // 4. Interactive VI / EN Toggle
-    let isVI = true;
-    const imeToggle = document.getElementById('imeToggle');
-    const imePill = document.getElementById('imePill');
-    const imeSub = document.getElementById('imeSub');
-    imeToggle.addEventListener('click', () => {
-      isVI = !isVI;
-      imePill.textContent = isVI ? 'VI' : 'EN';
-      imePill.classList.toggle('en', !isVI);
-      imeSub.textContent = isVI ? 'Telex' : 'Eng';
-    });
-
-    // 5. Smooth Live Telemetry & Clock
-    const C = 56.55;
-    function setRing(el, pct) {
-      el.style.strokeDashoffset = (C * (1 - pct / 100)).toFixed(2);
-    }
-    function updateDemoStats() {
-      const now = new Date();
-      const hh = String(now.getHours()).padStart(2, '0');
-      const mm = String(now.getMinutes()).padStart(2, '0');
-      document.getElementById('liveTime').textContent = `${hh}:${mm}`;
-      const dd = String(now.getDate()).padStart(2, '0');
-      const mo = String(now.getMonth() + 1).padStart(2, '0');
-      document.getElementById('liveDate').textContent = `${dd}/${mo}`;
-
-      const t = Date.now() / 1000;
-      const cpu = Math.round(18 + 10 * Math.sin(t * 0.7) + 4 * Math.cos(t * 1.9));
-      const gpu = Math.round(13 + 8 * Math.cos(t * 0.55) + 3 * Math.sin(t * 1.3));
-      const ram = Math.round(52 + 3 * Math.sin(t * 0.3));
-      document.getElementById('valCpu').textContent = cpu + '%';
-      document.getElementById('valGpu').textContent = gpu + '%';
-      document.getElementById('valRam').textContent = ram + '%';
-      setRing(document.getElementById('ringCpu'), cpu);
-      setRing(document.getElementById('ringGpu'), gpu);
-      setRing(document.getElementById('ringRam'), ram);
-    }
-    updateDemoStats();
-    setInterval(updateDemoStats, 1400);
-
-    // 6. Copy Actions
-    const copyBtn = document.getElementById('copyCmd');
-    copyBtn.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(document.getElementById('buildSnippet').textContent);
-        copyBtn.textContent = 'Đã sao chép ✓';
-        setTimeout(() => { copyBtn.textContent = 'Sao chép'; }, 1800);
-      } catch (_) {}
-    });
-
-    const copyStkBtn = document.getElementById('copyStkBtn');
-    copyStkBtn.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText('19035456292010');
-        copyStkBtn.textContent = 'Đã sao chép STK: 19035456292010 ✓';
-        setTimeout(() => { copyStkBtn.textContent = 'Sao chép số tài khoản'; }, 2200);
-      } catch (_) {}
-    });
-  </script>
+  <script src="assets/site.js?v=1" defer></script>
 </body>
 </html>
