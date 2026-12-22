@@ -10,7 +10,7 @@
 [![Apple Silicon & Intel](https://img.shields.io/badge/Arch-Apple%20Silicon%20%26%20Intel-0A84FF)](https://github.com/motminhemchaphet/TrueMac/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-22C55E)](LICENSE)
 
-> 🌐 **Trang giới thiệu & Video Demo 1080p60:** [https://truemac.pages.dev](https://truemac.pages.dev)
+> 🌐 **Trang giới thiệu & Tải bản cài đặt (.dmg Universal):** [https://truemac.pages.dev](https://truemac.pages.dev)
 
 <br/>
 
@@ -80,8 +80,8 @@ Trên màn hình macOS hiện đại (đặc biệt là màn hình rộng 16:9, 
 ## Cài đặt nhanh
 
 ### Cách 1: Tải bản Release dựng sẵn (Khuyên dùng)
-1. Tải file **`TrueMac-v1.0.0-macOS.zip`** tại trang **[Releases](https://github.com/motminhemchaphet/TrueMac/releases)**.
-2. Giải nén và kéo **`TrueMac.app`** vào thư mục `/Applications`.
+1. Tải file **`TrueMac-v1.0.0-macOS.dmg`** (hoặc `.zip`) tại trang **[Releases](https://github.com/motminhemchaphet/TrueMac/releases)**.
+2. Mở file `.dmg` và kéo **`TrueMac.app`** vào thư mục **`Applications`**.
 3. Mở **True Mac**, làm theo hướng dẫn cấp quyền **Accessibility (Trợ năng)** ngay ở lần chạy đầu tiên.
 4. Bật **Auto-Hide Menu Bar** trong *System Settings → Control Center* để tận hưởng không gian màn hình rộng rãi tối đa!
 

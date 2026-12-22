@@ -343,14 +343,20 @@ function setStatus(ok, text) {
   document.getElementById('statusTxt').textContent = text;
 }
 
+let reconnectTimer = null;
 function connectWS(manualPin) {
-  if (ws) { try { ws.close(); } catch(_){} }
+  if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+  if (ws) {
+    try { ws.onopen = null; ws.onmessage = null; ws.onclose = null; ws.onerror = null; ws.close(); } catch(_){}
+  }
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  ws = new WebSocket(proto + '//' + location.host + '/ws');
+  const sock = new WebSocket(proto + '//' + location.host + '/ws');
+  ws = sock;
   setStatus(null, 'Đang kết nối...');
 
-  ws.onopen = () => {
-    ws.send(JSON.stringify({
+  sock.onopen = () => {
+    if (sock !== ws) return;
+    sock.send(JSON.stringify({
       type: 'auth',
       pair: pairSecret,
       pin: manualPin || '',
@@ -360,13 +366,18 @@ function connectWS(manualPin) {
     }));
   };
 
-  ws.onmessage = (ev) => {
+  sock.onmessage = (ev) => {
+    if (sock !== ws) return;
     try {
       const msg = JSON.parse(ev.data);
       if (msg.type === 'auth_ok') {
         if (msg.token) {
           authToken = msg.token;
-          localStorage.setItem(LS_TOKEN, authToken);
+          if (msg.remembered === true) {
+            localStorage.setItem(LS_TOKEN, authToken);
+          } else {
+            localStorage.removeItem(LS_TOKEN);
+          }
         }
         if (pairSecret) {
           pairSecret = '';
@@ -389,9 +400,12 @@ function connectWS(manualPin) {
     } catch(_){}
   };
 
-  ws.onclose = () => {
+  sock.onclose = () => {
+    if (sock !== ws) return;
+    if (document.getElementById('authModal').classList.contains('show')) return;
     setStatus(false, 'Mất kết nối — Đang thử lại...');
-    setTimeout(() => {
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
       if (!document.getElementById('authModal').classList.contains('show')) {
         connectWS();
       }
@@ -514,6 +528,15 @@ tp.addEventListener('touchend', (e) => {
   }
 }, { passive: false });
 
+tp.addEventListener('touchcancel', (e) => {
+  for (const t of e.changedTouches) lastPts.delete(t.identifier);
+  if (e.touches.length === 0) {
+    lastPts.clear();
+    maxFingers = 0;
+    tMovedDist = 999;
+  }
+}, { passive: false });
+
 function clickBtn(button, action) { sendWS({ type: 'click', button, action }); }
 function toggleDragLock() {
   dragLock = !dragLock;
@@ -552,9 +575,10 @@ async function uploadSelectedFiles(fileList) {
   const bar = document.getElementById('uploadBar');
   box.style.display = 'block';
 
+  let okCount = 0, failCount = 0;
   for (let i = 0; i < files.length; i++) {
     const f = files[i];
-    await new Promise((resolve) => {
+    const ok = await new Promise((resolve) => {
       const xhr = new XMLHttpRequest();
       const t0 = performance.now();
       xhr.open('POST', '/api/upload?name=' + encodeURIComponent(f.name) + '&token=' + encodeURIComponent(authToken));
@@ -568,13 +592,16 @@ async function uploadSelectedFiles(fileList) {
           spd.textContent = mbps.toFixed(1) + ' MB/s';
         }
       };
-      xhr.onload = () => resolve();
-      xhr.onerror = () => resolve();
+      xhr.onload = () => resolve(xhr.status >= 200 && xhr.status < 300);
+      xhr.onerror = () => resolve(false);
       xhr.send(f);
     });
+    if (ok) okCount++; else failCount++;
   }
-  lbl.textContent = `Đã gửi xong ${files.length} file lên Mac!`;
-  bar.style.width = '100%';
+  lbl.textContent = failCount === 0
+    ? `Đã gửi xong ${okCount} file lên Mac!`
+    : `Đã gửi ${okCount}/${files.length} file (${failCount} file lỗi).`;
+  bar.style.width = failCount === 0 ? '100%' : '0%';
   document.getElementById('filePicker').value = '';
 }
 
@@ -621,7 +648,8 @@ async function runLanSpeedTest() {
     const rtts = [];
     for (let i = 0; i < 15; i++) {
       const t0 = performance.now();
-      await fetch('/api/ping?token=' + encodeURIComponent(authToken) + '&n=' + i, { cache: 'no-store' });
+      const pingRes = await fetch('/api/ping?token=' + encodeURIComponent(authToken) + '&n=' + i, { cache: 'no-store' });
+      if (!pingRes.ok) throw new Error('HTTP ' + pingRes.status);
       rtts.push(performance.now() - t0);
       bar.style.width = Math.round(((i + 1) / 15) * 20) + '%';
     }
@@ -637,6 +665,7 @@ async function runLanSpeedTest() {
     const dlTotal = 32 * 1024 * 1024;
     const dlT0 = performance.now();
     const dlRes = await fetch('/api/speedtest/download?bytes=' + dlTotal + '&token=' + encodeURIComponent(authToken), { cache: 'no-store' });
+    if (!dlRes.ok || !dlRes.body) throw new Error('Download HTTP ' + dlRes.status);
     const reader = dlRes.body.getReader();
     let dlRead = 0;
     while (true) {
@@ -668,7 +697,7 @@ async function runLanSpeedTest() {
           bar.style.width = Math.round(60 + (ev.loaded / ulChunkSize) * 40) + '%';
         }
       };
-      xhr.onload = () => resolve();
+      xhr.onload = () => (xhr.status >= 200 && xhr.status < 300) ? resolve() : reject(new Error('Upload HTTP ' + xhr.status));
       xhr.onerror = () => reject(new Error('Upload error'));
       xhr.send(ulBuf);
     });

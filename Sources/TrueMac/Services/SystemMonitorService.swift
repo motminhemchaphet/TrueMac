@@ -44,11 +44,28 @@ final class SystemMonitorService: ObservableObject {
     @Published private(set) var ramHistory: [Double] = Array(repeating: 0, count: 40)
 
     private var previousCoreTicks: [(user: UInt32, system: UInt32, idle: UInt32, nice: UInt32)] = []
-    private var timer: Timer?
+    nonisolated(unsafe) private var timer: Timer?
+    private let hostPort: mach_port_t
+    private let kernelPageSize: Double
 
     init() {
+        let hp = mach_host_self()
+        self.hostPort = hp
+        var ps: vm_size_t = 0
+        if host_page_size(hp, &ps) == KERN_SUCCESS, ps > 0 {
+            self.kernelPageSize = Double(ps)
+        } else {
+            self.kernelPageSize = Double(sysconf(_SC_PAGESIZE))
+        }
         loadStaticHardwareInfo()
         sample()
+    }
+
+    deinit {
+        timer?.invalidate()
+        if hostPort != MACH_PORT_NULL {
+            mach_port_deallocate(mach_task_self_, hostPort)
+        }
     }
 
     func start(interval: TimeInterval) {
@@ -103,7 +120,7 @@ final class SystemMonitorService: ObservableObject {
         var numCpuInfo: mach_msg_type_number_t = 0
 
         let kr = host_processor_info(
-            mach_host_self(),
+            hostPort,
             PROCESSOR_CPU_LOAD_INFO,
             &cpuCount,
             &cpuInfo,
@@ -228,12 +245,8 @@ final class SystemMonitorService: ObservableObject {
             return 0
         }
         defer { IOObjectRelease(iterator) }
-        var service = IOIteratorNext(iterator)
-        while service != 0 {
-            defer {
-                IOObjectRelease(service)
-                service = IOIteratorNext(iterator)
-            }
+        while case let service = IOIteratorNext(iterator), service != 0 {
+            defer { IOObjectRelease(service) }
             if let count = IORegistryEntryCreateCFProperty(service, "gpu-core-count" as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? NSNumber {
                 return count.intValue
             }
@@ -247,14 +260,17 @@ final class SystemMonitorService: ObservableObject {
         var count = mach_msg_type_number_t(MemoryLayout<vm_statistics64>.size / MemoryLayout<integer_t>.size)
         let kr = withUnsafeMutablePointer(to: &vmStats) {
             $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
-                host_statistics64(mach_host_self(), HOST_VM_INFO64, $0, &count)
+                host_statistics64(hostPort, HOST_VM_INFO64, $0, &count)
             }
         }
         guard kr == KERN_SUCCESS else { return }
 
-        let pageSize = Double(sysconf(_SC_PAGESIZE))
+        let pageSize = kernelPageSize
         let totalBytes = Double(ProcessInfo.processInfo.physicalMemory)
-        let appMemory = Double(vmStats.internal_page_count &- vmStats.purgeable_count) * pageSize
+        let internalPages = vmStats.internal_page_count > vmStats.purgeable_count
+            ? Double(vmStats.internal_page_count - vmStats.purgeable_count)
+            : 0
+        let appMemory = internalPages * pageSize
         let wired = Double(vmStats.wire_count) * pageSize
         let compressed = Double(vmStats.compressor_page_count) * pageSize
         let usedBytes = max(0, appMemory + wired + compressed)

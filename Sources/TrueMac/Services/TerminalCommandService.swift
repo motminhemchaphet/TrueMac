@@ -80,6 +80,7 @@ final class TerminalCommandService: ObservableObject {
     @Published var inlineCommandTitle: String = ""
     @Published var inlineOutput: String = ""
     @Published var inlineExitCode: Int32? = nil
+    private var activeInlineProcess: Process? = nil
 
     private let storageKey = "truemac_saved_terminal_commands_v1"
     private let seededKey = "truemac_saved_terminal_commands_seeded_v1"
@@ -145,7 +146,13 @@ final class TerminalCommandService: ObservableObject {
         NSApp.activate(ignoringOtherApps: true)
         guard panel.runModal() == .OK, let url = panel.url else { return nil }
         let home = FileManager.default.homeDirectoryForCurrentUser.path
-        return url.path.replacingOccurrences(of: home, with: "~")
+        let path = url.path
+        if path == home {
+            return "~"
+        } else if path.hasPrefix(home + "/") {
+            return "~" + path.dropFirst(home.count)
+        }
+        return path
     }
 
     // MARK: - Execution Engine
@@ -185,9 +192,26 @@ final class TerminalCommandService: ObservableObject {
         }
     }
 
+    func stopInlineCommand() {
+        if let proc = activeInlineProcess, proc.isRunning {
+            proc.terminate()
+        }
+        activeInlineProcess = nil
+        isRunningInline = false
+        showStatus("Đã dừng lệnh chạy ngầm", isError: false)
+    }
+
+    func dismissInlineConsole() {
+        if isRunningInline {
+            stopInlineCommand()
+        }
+        inlineOutput = ""
+        inlineExitCode = nil
+    }
+
     private func runInline(_ cmd: SavedTerminalCommand) {
         guard !isRunningInline else {
-            showStatus("Đang có một lệnh chạy ngầm khác, vui lòng đợi xong...", isError: true)
+            showStatus("Đang có một lệnh chạy ngầm khác, hãy nhấn Dừng trước khi chạy lệnh mới.", isError: true)
             return
         }
         isRunningInline = true
@@ -196,14 +220,16 @@ final class TerminalCommandService: ObservableObject {
         inlineExitCode = nil
 
         let invocation = fullShellInvocation(for: cmd)
-        Task.detached(priority: .userInitiated) { [weak self] in
-            let proc = Process()
-            proc.executableURL = URL(fileURLWithPath: "/bin/zsh")
-            proc.arguments = ["-lc", invocation]
-            let pipe = Pipe()
-            proc.standardOutput = pipe
-            proc.standardError = pipe
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/bin/zsh")
+        proc.arguments = ["-lc", invocation]
+        proc.standardInput = FileHandle.nullDevice
+        let pipe = Pipe()
+        proc.standardOutput = pipe
+        proc.standardError = pipe
+        activeInlineProcess = proc
 
+        Task.detached(priority: .userInitiated) { [weak self] in
             do {
                 try proc.run()
                 let data = pipe.fileHandleForReading.readDataToEndOfFile()
@@ -212,7 +238,10 @@ final class TerminalCommandService: ObservableObject {
                 let code = proc.terminationStatus
                 await MainActor.run { [weak self] in
                     guard let self = self else { return }
-                    self.isRunningInline = false
+                    if self.activeInlineProcess === proc {
+                        self.activeInlineProcess = nil
+                        self.isRunningInline = false
+                    }
                     self.inlineExitCode = code
                     self.inlineOutput = text.isEmpty ? "(Lệnh hoàn tất — không có đầu ra)" : text
                     self.showStatus(
@@ -223,7 +252,10 @@ final class TerminalCommandService: ObservableObject {
             } catch {
                 await MainActor.run { [weak self] in
                     guard let self = self else { return }
-                    self.isRunningInline = false
+                    if self.activeInlineProcess === proc {
+                        self.activeInlineProcess = nil
+                        self.isRunningInline = false
+                    }
                     self.inlineExitCode = -1
                     self.inlineOutput = "Lỗi thực thi: \(error.localizedDescription)"
                     self.showStatus("Không thể thực thi lệnh ngầm", isError: true)
@@ -233,12 +265,15 @@ final class TerminalCommandService: ObservableObject {
     }
 
     private func fullShellInvocation(for cmd: SavedTerminalCommand) -> String {
-        let trimmedCmd = cmd.command.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalizedCmd = cmd.command
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
         let dir = cmd.workingDirectory.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !dir.isEmpty else { return trimmedCmd }
+        guard !dir.isEmpty else { return normalizedCmd }
         let expandedDir = (dir as NSString).expandingTildeInPath
         let escapedDir = expandedDir.replacingOccurrences(of: "'", with: "'\\''")
-        return "cd '\(escapedDir)' && \(trimmedCmd)"
+        return "cd '\(escapedDir)' && {\n\(normalizedCmd)\n}"
     }
 
     private nonisolated static func launchInExternalTerminal(
@@ -246,12 +281,16 @@ final class TerminalCommandService: ObservableObject {
         choice: TerminalAppChoice,
         title: String
     ) -> (success: Bool, usedAppName: String, error: String?) {
-        // 1. If Terminal.app is chosen, try crisp AppleScript `do script` first (opens clean Terminal tab/window!)
-        if choice == .terminalApp {
-            let escaped = invocation
+        let cleanInvocation = invocation
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+        let isSimpleSingleLine = !cleanInvocation.contains("\n") && !cleanInvocation.contains("#")
+
+        // 1. If Terminal.app is chosen and command is a clean single line, try crisp AppleScript `do script`
+        if choice == .terminalApp && isSimpleSingleLine {
+            let escaped = cleanInvocation
                 .replacingOccurrences(of: "\\", with: "\\\\")
                 .replacingOccurrences(of: "\"", with: "\\\"")
-                .replacingOccurrences(of: "\n", with: "; ")
             let script = """
             tell application "Terminal"
                 activate
@@ -263,14 +302,12 @@ final class TerminalCommandService: ObservableObject {
             }
         }
 
-        // 2. If iTerm2 is chosen and installed, try iTerm2 AppleScript
-        if choice == .iTerm2,
-           let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.googlecode.iterm2") {
-            _ = appURL
-            let escaped = invocation
+        // 2. If iTerm2 is chosen and command is a clean single line, try iTerm2 AppleScript
+        if choice == .iTerm2 && isSimpleSingleLine,
+           NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.googlecode.iterm2") != nil {
+            let escaped = cleanInvocation
                 .replacingOccurrences(of: "\\", with: "\\\\")
                 .replacingOccurrences(of: "\"", with: "\\\"")
-                .replacingOccurrences(of: "\n", with: "; ")
             let script = """
             tell application "iTerm"
                 activate
@@ -285,13 +322,15 @@ final class TerminalCommandService: ObservableObject {
             }
         }
 
-        // 3. Universal bulletproof fallback (works for Terminal.app without Automation permission, Warp, Ghostty, iTerm2!):
-        // Create an executable `.command` launcher in tmp and open it with the selected terminal app.
-        let safeTitle = title.replacingOccurrences(of: "'", with: "")
+        // 3. Universal bulletproof launcher (handles multiline scripts, `#` comments, quotes, `$()`, Warp, Ghostty, Terminal.app, iTerm2):
+        let singleQuotedTitle = title
+            .replacingOccurrences(of: "\n", with: " ")
+            .replacingOccurrences(of: "\r", with: " ")
+            .replacingOccurrences(of: "'", with: "'\\''")
         let scriptContent = """
         #!/bin/zsh
-        echo "\\033[1;36m▶ True Mac — \(safeTitle)\\033[0m"
-        \(invocation)
+        printf '\\033[1;36m▶ True Mac — %s\\033[0m\\n' '\(singleQuotedTitle)'
+        \(cleanInvocation)
         echo ""
         echo "\\033[0;90m[Hoàn tất — Bạn có thể tiếp tục gõ lệnh hoặc đóng cửa sổ này]\\033[0m"
         exec $SHELL -l
@@ -334,8 +373,8 @@ final class TerminalCommandService: ObservableObject {
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
         proc.arguments = ["-e", source]
-        proc.standardOutput = Pipe()
-        proc.standardError = Pipe()
+        proc.standardOutput = FileHandle.nullDevice
+        proc.standardError = FileHandle.nullDevice
         do {
             try proc.run()
             proc.waitUntilExit()
@@ -365,7 +404,7 @@ final class TerminalCommandService: ObservableObject {
         ),
         SavedTerminalCommand(
             name: "Giải phóng nhanh Port đang bị kẹt",
-            command: "printf 'Nhập số Port cần tắt (VD 3000): '; read port; pids=$(lsof -ti :\"$port\"); [ -n \"$pids\" ] && kill -9 $pids && echo \"✅ Đã tắt port $port\" || echo \"Không có tiến trình chạy trên port $port\"",
+            command: "printf 'Nhập số Port cần tắt (VD 3000): '; read port; pids=$(lsof -ti :\"$port\"); [ -n \"$pids\" ] && echo \"$pids\" | xargs kill -9 && echo \"✅ Đã tắt port $port\" || echo \"Không có tiến trình chạy trên port $port\"",
             category: "Dev",
             terminalChoice: .terminalApp,
             isPinned: false
@@ -606,7 +645,7 @@ final class TerminalCommandService: ObservableObject {
         ),
         SavedTerminalCommand(
             name: "Áp lực RAM & Top 15 tiến trình ngốn RAM",
-            command: "memory_pressure | head -n 6 && echo '\\n=== Top 15 RAM ===' && ps -axo pid,rss,%mem,comm -r | head -n 16 | awk 'NR==1{print $0} NR>1{printf \"%6s %7.1f MB %5s%%  %s\\n\", $1, $2/1024, $3, $4}'",
+            command: "memory_pressure | head -n 6 && echo '\\n=== Top 15 RAM ===' && ps -axo pid,rss,%mem,comm -m | head -n 16 | awk 'NR==1{print $0} NR>1{printf \"%6s %7.1f MB %5s%%  %s\\n\", $1, $2/1024, $3, $4}'",
             category: "Hệ thống",
             terminalChoice: .inlineOutput,
             isPinned: false

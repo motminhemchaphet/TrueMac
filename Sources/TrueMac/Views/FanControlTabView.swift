@@ -50,7 +50,8 @@ struct FanControlTabView: View {
                                 HStack {
                                     Text("Min: \(Int(fan.minRPM)) RPM")
                                     Spacer()
-                                    Text("Target: \(Int((thermalFan.state.lastAppliedTargetRPM ?? fan.targetRPM).rounded())) RPM")
+                                    let appliedTarget = thermalFan.state.appliedTargetRPMByFan[fan.id] ?? fan.targetRPM
+                                    Text("Target: \(Int(appliedTarget.rounded())) RPM")
                                     Spacer()
                                     Text("Max: \(Int(fan.maxRPM)) RPM")
                                 }
@@ -127,52 +128,64 @@ struct FanControlTabView: View {
                                 valueText: "\(Int(settings.fanStartTemp))°C",
                                 value: $settings.fanStartTemp,
                                 range: 35...80,
-                                tint: .orange
-                            ) {
-                                if settings.fanMaxTemp < settings.fanStartTemp + 8 {
-                                    settings.fanMaxTemp = min(100, settings.fanStartTemp + 8)
+                                tint: .orange,
+                                onSlide: {
+                                    if settings.fanMaxTemp < settings.fanStartTemp + 8 {
+                                        settings.fanMaxTemp = min(100, settings.fanStartTemp + 8)
+                                    }
+                                },
+                                onCommit: {
+                                    thermalFan.applySettingsNow()
                                 }
-                                thermalFan.applySettingsNow()
-                            }
+                            )
 
                             sliderRow(
                                 title: "Nhiệt độ quạt đạt tốc độ tối đa",
                                 valueText: "\(Int(settings.fanMaxTemp))°C",
                                 value: $settings.fanMaxTemp,
                                 range: 55...100,
-                                tint: .red
-                            ) {
-                                if settings.fanStartTemp > settings.fanMaxTemp - 8 {
-                                    settings.fanStartTemp = max(35, settings.fanMaxTemp - 8)
+                                tint: .red,
+                                onSlide: {
+                                    if settings.fanStartTemp > settings.fanMaxTemp - 8 {
+                                        settings.fanStartTemp = max(35, settings.fanMaxTemp - 8)
+                                    }
+                                },
+                                onCommit: {
+                                    thermalFan.applySettingsNow()
                                 }
-                                thermalFan.applySettingsNow()
-                            }
+                            )
 
                             sliderRow(
                                 title: "Tốc độ quạt tối thiểu",
                                 valueText: "\(Int(settings.fanMinPercent))%",
                                 value: $settings.fanMinPercent,
                                 range: 0...80,
-                                tint: .teal
-                            ) {
-                                if settings.fanMaxPercent < settings.fanMinPercent {
-                                    settings.fanMaxPercent = settings.fanMinPercent
+                                tint: .teal,
+                                onSlide: {
+                                    if settings.fanMaxPercent < settings.fanMinPercent {
+                                        settings.fanMaxPercent = settings.fanMinPercent
+                                    }
+                                },
+                                onCommit: {
+                                    thermalFan.applySettingsNow()
                                 }
-                                thermalFan.applySettingsNow()
-                            }
+                            )
 
                             sliderRow(
                                 title: "Tốc độ quạt tối đa",
                                 valueText: "\(Int(settings.fanMaxPercent))%",
                                 value: $settings.fanMaxPercent,
                                 range: 20...100,
-                                tint: .blue
-                            ) {
-                                if settings.fanMinPercent > settings.fanMaxPercent {
-                                    settings.fanMinPercent = settings.fanMaxPercent
+                                tint: .blue,
+                                onSlide: {
+                                    if settings.fanMinPercent > settings.fanMaxPercent {
+                                        settings.fanMinPercent = settings.fanMaxPercent
+                                    }
+                                },
+                                onCommit: {
+                                    thermalFan.applySettingsNow()
                                 }
-                                thermalFan.applySettingsNow()
-                            }
+                            )
                         }
                         .padding(10)
                         .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 10))
@@ -266,6 +279,7 @@ struct FanControlTabView: View {
         value: Binding<Double>,
         range: ClosedRange<Double>,
         tint: Color,
+        onSlide: (() -> Void)? = nil,
         onCommit: @escaping () -> Void
     ) -> some View {
         VStack(spacing: 2) {
@@ -278,11 +292,14 @@ struct FanControlTabView: View {
                     .foregroundStyle(tint)
             }
             Slider(value: value, in: range, step: 1) { editing in
-                if !editing { onCommit() }
+                if !editing {
+                    onSlide?()
+                    onCommit()
+                }
             }
             .tint(tint)
             .onChange(of: value.wrappedValue) { _, _ in
-                onCommit()
+                onSlide?()
             }
         }
     }

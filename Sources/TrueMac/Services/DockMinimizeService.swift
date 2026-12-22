@@ -2,6 +2,8 @@ import Foundation
 @preconcurrency import AppKit
 @preconcurrency import ApplicationServices
 
+private let kDockSyntheticReplayTag: Int64 = 0x544D_444B // 'TMDK'
+
 @MainActor
 final class DockMinimizeService: ObservableObject {
     @Published private(set) var isAccessibilityGranted: Bool = AXIsProcessTrusted()
@@ -11,7 +13,18 @@ final class DockMinimizeService: ObservableObject {
     nonisolated(unsafe) fileprivate var eventTap: CFMachPort?
     nonisolated(unsafe) private var runLoopSource: CFRunLoopSource?
     nonisolated(unsafe) private var permissionTimer: Timer?
-    fileprivate var suppressNextMouseUp: Bool = false
+    nonisolated(unsafe) private var terminateObserver: NSObjectProtocol?
+
+    private struct PendingDockPress {
+        let downEventCopy: CGEvent
+        let downLocation: CGPoint
+        let clickedApp: NSRunningApplication
+        let pid: pid_t
+        let isFrontmost: Bool
+    }
+
+    private var pendingPress: PendingDockPress?
+    nonisolated(unsafe) private var holdReplayWork: DispatchWorkItem?
 
     private enum WindowCycleDirection {
         case minimizing
@@ -32,10 +45,26 @@ final class DockMinimizeService: ObservableObject {
                 self?.refreshPermissionAndState()
             }
         }
+        terminateObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didTerminateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] note in
+            let pid = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.processIdentifier ?? 0
+            guard pid > 0 else { return }
+            Task { @MainActor [weak self] in
+                self?.appCycleDirection.removeValue(forKey: pid)
+                self?.minimizedWindowOrder.removeValue(forKey: pid)
+            }
+        }
     }
 
     deinit {
         permissionTimer?.invalidate()
+        holdReplayWork?.cancel()
+        if let obs = terminateObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(obs)
+        }
         if let tap = eventTap {
             CGEvent.tapEnable(tap: tap, enable: false)
         }
@@ -97,7 +126,10 @@ final class DockMinimizeService: ObservableObject {
 
     private func startEventTap() {
         stopEventTap()
-        let mask: CGEventMask = (1 << CGEventType.leftMouseDown.rawValue) | (1 << CGEventType.leftMouseUp.rawValue)
+        let mask: CGEventMask =
+            (1 << CGEventType.leftMouseDown.rawValue) |
+            (1 << CGEventType.leftMouseDragged.rawValue) |
+            (1 << CGEventType.leftMouseUp.rawValue)
         let selfPtr = Unmanaged.passUnretained(self).toOpaque()
 
         guard let tap = CGEvent.tapCreate(
@@ -124,6 +156,9 @@ final class DockMinimizeService: ObservableObject {
     }
 
     private func stopEventTap() {
+        holdReplayWork?.cancel()
+        holdReplayWork = nil
+        pendingPress = nil
         if let tap = eventTap {
             CGEvent.tapEnable(tap: tap, enable: false)
         }
@@ -135,18 +170,95 @@ final class DockMinimizeService: ObservableObject {
         isRunning = false
     }
 
+    /// Cheap zero-IPC spatial filter: returns true ONLY when a Quartz cursor coordinate lies within
+    /// 145pt of any active display's outer edges (where the macOS Dock can reside), so 95%+ of
+    /// normal clicks inside app windows skip `AXUIElementCopyElementAtPosition` completely!
+    private func isPointNearAnyScreenEdge(_ quartzPt: CGPoint) -> Bool {
+        var displayCount: UInt32 = 0
+        CGGetActiveDisplayList(0, nil, &displayCount)
+        guard displayCount > 0 else { return true }
+        var displays = [CGDirectDisplayID](repeating: 0, count: Int(displayCount))
+        CGGetActiveDisplayList(displayCount, &displays, &displayCount)
+        let band: CGFloat = 145.0
+        for id in displays.prefix(Int(displayCount)) where id != 0 {
+            let b = CGDisplayBounds(id)
+            guard b.insetBy(dx: -8, dy: -8).contains(quartzPt) else { continue }
+            if quartzPt.y >= b.maxY - band
+                || quartzPt.x <= b.minX + band
+                || quartzPt.x >= b.maxX - band
+                || quartzPt.y <= b.minY + band {
+                return true
+            }
+        }
+        return false
+    }
+
+    private func replayPendingMouseDownToDock(_ pending: PendingDockPress) {
+        pending.downEventCopy.setIntegerValueField(.eventSourceUserData, value: kDockSyntheticReplayTag)
+        pending.downEventCopy.post(tap: .cgSessionEventTap)
+    }
+
     // MARK: - Dock Click Interception Logic (returns true if event should be suppressed)
     fileprivate func shouldSuppressMouseEvent(type: CGEventType, event: CGEvent) -> Bool {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            holdReplayWork?.cancel()
+            holdReplayWork = nil
+            pendingPress = nil
             if let tap = eventTap {
                 CGEvent.tapEnable(tap: tap, enable: true)
             }
             return false
         }
 
-        guard AppSettings.shared.dockClickToMinimize else {
+        // Ignore our own replayed Dock mouse-down events (for native Dock drag & long-press menu)
+        if event.getIntegerValueField(.eventSourceUserData) == kDockSyntheticReplayTag {
             return false
         }
+
+        guard AppSettings.shared.dockClickToMinimize else {
+            holdReplayWork?.cancel()
+            pendingPress = nil
+            return false
+        }
+
+        if type == .leftMouseDragged {
+            if let pending = pendingPress {
+                let cur = event.location
+                if hypot(cur.x - pending.downLocation.x, cur.y - pending.downLocation.y) >= 5.0 {
+                    // User is dragging the Dock icon to reorder/remove -> replay mouseDown to Dock immediately!
+                    holdReplayWork?.cancel()
+                    holdReplayWork = nil
+                    pendingPress = nil
+                    replayPendingMouseDownToDock(pending)
+                }
+            }
+            return false
+        }
+
+        if type == .leftMouseUp {
+            guard let pending = pendingPress else {
+                return false
+            }
+            holdReplayWork?.cancel()
+            holdReplayWork = nil
+            pendingPress = nil
+
+            let cur = event.location
+            if hypot(cur.x - pending.downLocation.x, cur.y - pending.downLocation.y) >= 8.0 {
+                return false
+            }
+            _ = executeSingleWindowCycle(clickedApp: pending.clickedApp, pid: pending.pid, isFrontmost: pending.isFrontmost)
+            return true
+        }
+
+        guard type == .leftMouseDown else {
+            return false
+        }
+
+        // Cancel any stale pending state
+        holdReplayWork?.cancel()
+        holdReplayWork = nil
+        pendingPress = nil
 
         // Ignore clicks with modifiers (Cmd+Click reveal in Finder, Opt+Click hide others, etc.)
         let flags = event.flags
@@ -154,24 +266,17 @@ final class DockMinimizeService: ObservableObject {
             return false
         }
 
-        if type == .leftMouseUp {
-            if suppressNextMouseUp {
-                suppressNextMouseUp = false
-                return true
-            }
-            return false
-        }
-
-        guard type == .leftMouseDown else {
-            return false
-        }
-
         let clickLoc = event.location
+        // Fast 0-IPC screen-edge check before touching Accessibility!
+        guard isPointNearAnyScreenEdge(clickLoc) else {
+            return false
+        }
+
         guard let clickedApp = findRunningAppForDockIcon(at: clickLoc) else {
             return false
         }
 
-        // Don't intercept Finder desktop clicks or TrueMac itself
+        // Don't intercept TrueMac itself
         if clickedApp.bundleIdentifier == Bundle.main.bundleIdentifier {
             return false
         }
@@ -180,6 +285,58 @@ final class DockMinimizeService: ObservableObject {
         let isFrontmost = (frontApp?.processIdentifier == clickedApp.processIdentifier)
         let pid = clickedApp.processIdentifier
 
+        let axApp = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(axApp, 0.06)
+        let windows = copyStandardWindows(of: axApp)
+        let visibleWindows = windows.filter { !isWindowMinimized($0) }
+        let minimizedWindows = windows.filter { isWindowMinimized($0) }
+
+        let shouldInterceptShortClick: Bool
+        if isFrontmost {
+            let action = AppSettings.shared.dockMinimizeAction
+            if action == .hideApp {
+                shouldInterceptShortClick = !visibleWindows.isEmpty
+            } else {
+                shouldInterceptShortClick = !visibleWindows.isEmpty || !minimizedWindows.isEmpty
+            }
+        } else {
+            if visibleWindows.isEmpty && !minimizedWindows.isEmpty {
+                shouldInterceptShortClick = true
+            } else {
+                if !visibleWindows.isEmpty {
+                    appCycleDirection[pid] = .minimizing
+                }
+                shouldInterceptShortClick = false
+            }
+        }
+
+        guard shouldInterceptShortClick, let eventCopy = event.copy() else {
+            return false
+        }
+
+        let pending = PendingDockPress(
+            downEventCopy: eventCopy,
+            downLocation: clickLoc,
+            clickedApp: clickedApp,
+            pid: pid,
+            isFrontmost: isFrontmost
+        )
+        pendingPress = pending
+
+        // If user holds mouse button down (>= 0.38s) without releasing, replay mouseDown so native Dock context menu opens!
+        let work = DispatchWorkItem { [weak self] in
+            guard let self = self, let stillPending = self.pendingPress else { return }
+            self.pendingPress = nil
+            self.holdReplayWork = nil
+            self.replayPendingMouseDownToDock(stillPending)
+        }
+        holdReplayWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.38, execute: work)
+        return true
+    }
+
+    @discardableResult
+    private func executeSingleWindowCycle(clickedApp: NSRunningApplication, pid: pid_t, isFrontmost: Bool) -> Bool {
         let axApp = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(axApp, 0.08)
         let windows = copyStandardWindows(of: axApp)
@@ -190,9 +347,7 @@ final class DockMinimizeService: ObservableObject {
         if isFrontmost {
             let action = AppSettings.shared.dockMinimizeAction
 
-            // If user explicitly chose Hide App (Cmd+H) and windows are visible, hide the app
             if action == .hideApp && !visibleWindows.isEmpty {
-                suppressNextMouseUp = true
                 DispatchQueue.main.async { [weak self] in
                     clickedApp.hide()
                     self?.lastEventNote = "Đã ẩn \(appName)"
@@ -201,8 +356,6 @@ final class DockMinimizeService: ObservableObject {
             }
 
             if visibleWindows.isEmpty && !minimizedWindows.isEmpty {
-                // All windows minimized -> Restore 1 window per click
-                suppressNextMouseUp = true
                 let target = popNextWindowToRestore(pid: pid, liveMinimized: minimizedWindows)
                 let remainingMin = minimizedWindows.count - 1
                 appCycleDirection[pid] = remainingMin > 0 ? .restoring : .minimizing
@@ -214,8 +367,6 @@ final class DockMinimizeService: ObservableObject {
                 }
                 return true
             } else if !visibleWindows.isEmpty && minimizedWindows.isEmpty {
-                // All windows visible -> Minimize ONLY 1 (frontmost) window per click
-                suppressNextMouseUp = true
                 let target = pickFrontmostVisibleWindow(axApp: axApp, visibleWindows: visibleWindows)
                 pushMinimizedWindow(target, for: pid)
                 let remainingVis = visibleWindows.count - 1
@@ -228,9 +379,7 @@ final class DockMinimizeService: ObservableObject {
                 }
                 return true
             } else if !visibleWindows.isEmpty && !minimizedWindows.isEmpty {
-                // Mixed state: follow current cycle direction (minimize 1-by-1 OR restore 1-by-1)
                 let direction = appCycleDirection[pid] ?? .minimizing
-                suppressNextMouseUp = true
                 if direction == .restoring {
                     let target = popNextWindowToRestore(pid: pid, liveMinimized: minimizedWindows)
                     let remainingMin = minimizedWindows.count - 1
@@ -256,10 +405,7 @@ final class DockMinimizeService: ObservableObject {
                 return true
             }
         } else {
-            // App is NOT frontmost:
             if visibleWindows.isEmpty && !minimizedWindows.isEmpty {
-                // All windows are minimized -> Restore ONLY 1 window on this click & enter restoring cycle!
-                suppressNextMouseUp = true
                 let target = popNextWindowToRestore(pid: pid, liveMinimized: minimizedWindows)
                 let remainingMin = minimizedWindows.count - 1
                 appCycleDirection[pid] = remainingMin > 0 ? .restoring : .minimizing
@@ -270,10 +416,6 @@ final class DockMinimizeService: ObservableObject {
                         : "Đã mở lại \(appName)"
                 }
                 return true
-            } else if !visibleWindows.isEmpty {
-                // Background app already has visible windows -> let macOS focus it normally,
-                // and reset direction to .minimizing so subsequent clicks minimize 1 window at a time.
-                appCycleDirection[pid] = .minimizing
             }
         }
 

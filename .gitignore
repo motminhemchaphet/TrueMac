@@ -42,6 +42,7 @@ build/
 *.log
 tmp/
 /tmp/
+.wrangler/
 
 # AI / Agent conversations, transcripts, and local scratch
 .gemini/

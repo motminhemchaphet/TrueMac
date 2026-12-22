@@ -21,6 +21,8 @@ struct LANDiscoveredHost: Identifiable, Hashable, Sendable {
 }
 
 struct LANHostBenchmarkResult: Sendable {
+    let mode: LANBenchMode
+    let hasPingStats: Bool
     let targetTitle: String
     let targetHost: String
     let pingMinMs: Double
@@ -108,6 +110,8 @@ final class LANBenchmarkService: ObservableObject {
 
             let isRouter = (!trimmedHost.isEmpty && trimmedHost == Self.detectGatewayIP())
             let result = LANHostBenchmarkResult(
+                mode: .routerOrHost,
+                hasPingStats: true,
                 targetTitle: isRouter ? "Router / Gateway" : "Thiết bị LAN",
                 targetHost: trimmedHost,
                 pingMinMs: ping.minMs,
@@ -186,10 +190,12 @@ final class LANBenchmarkService: ObservableObject {
                 var written = 0
                 var failed = false
                 while written < totalBytes {
+                    let toWriteCount = min(chunkSize, totalBytes - written)
                     let rc = chunk.withUnsafeBytes { raw -> Int in
                         guard let base = raw.baseAddress else { return -1 }
-                        return Darwin.write(writeFD, base, chunkSize)
+                        return Darwin.write(writeFD, base, toWriteCount)
                     }
+                    if rc < 0 && errno == EINTR { continue }
                     if rc <= 0 { failed = true; break }
                     written += rc
                     let pct = 0.25 + (Double(written) / Double(totalBytes)) * 0.35
@@ -198,10 +204,10 @@ final class LANBenchmarkService: ObservableObject {
                 fsync(writeFD)
                 Darwin.close(writeFD)
                 let elapsed = max(0.01, CFAbsoluteTimeGetCurrent() - t0)
-                if !failed && written > 0 {
+                if !failed && written == totalBytes {
                     writeMbps = (Double(written * 8) / 1_000_000.0) / elapsed
                 } else {
-                    ioError = "Không ghi được dữ liệu vào \(folderURL.path) (kiểm tra quyền ghi SMB/NAS)."
+                    ioError = "Không ghi đủ dữ liệu vào \(folderURL.path) (kiểm tra quyền ghi hoặc dung lượng SMB/NAS)."
                 }
             } else {
                 ioError = "Không mở được file test tại \(folderURL.path) (kiểm tra quyền truy cập)."
@@ -218,29 +224,38 @@ final class LANBenchmarkService: ObservableObject {
                     var readBuf = [UInt8](repeating: 0, count: chunkSize)
                     let t0 = CFAbsoluteTimeGetCurrent()
                     var totalRead = 0
+                    var readFailed = false
                     while true {
                         let rc = Darwin.read(readFD, &readBuf, chunkSize)
-                        if rc <= 0 { break }
+                        if rc < 0 && errno == EINTR { continue }
+                        if rc < 0 { readFailed = true; break }
+                        if rc == 0 { break }
                         totalRead += rc
                         let pct = 0.65 + (Double(totalRead) / Double(totalBytes)) * 0.35
                         await MainActor.run { self.progress = min(1.0, pct) }
                     }
                     Darwin.close(readFD)
                     let elapsed = max(0.01, CFAbsoluteTimeGetCurrent() - t0)
-                    if totalRead > 0 {
+                    if !readFailed && totalRead > 0 {
                         readMbps = (Double(totalRead * 8) / 1_000_000.0) / elapsed
+                    } else {
+                        ioError = "Lỗi đọc lại dữ liệu từ \(folderURL.path)."
                     }
+                } else {
+                    ioError = "Không thể mở lại tệp để đo tốc độ đọc trên \(folderURL.path)."
                 }
             }
 
             let res = LANHostBenchmarkResult(
+                mode: .nasVolume,
+                hasPingStats: pingStats != nil,
                 targetTitle: "NAS / Thư mục mạng: \(folderURL.lastPathComponent)",
                 targetHost: cleanHost.isEmpty ? folderURL.path : cleanHost,
                 pingMinMs: pingStats?.minMs ?? 0,
                 pingAvgMs: pingStats?.avgMs ?? 0,
                 pingMaxMs: pingStats?.maxMs ?? 0,
                 jitterMs: pingStats?.jitterMs ?? 0,
-                packetLossPercent: pingStats?.lossPct ?? 0,
+                packetLossPercent: pingStats?.lossPct ?? 100,
                 tcpConnectMs: nil,
                 openServices: ["SMB / Network Share"],
                 phyLinkRateMbps: phy.rateMbps,
@@ -303,11 +318,21 @@ final class LANBenchmarkService: ObservableObject {
             }
         }
 
-        // Check active Ethernet interfaces
+        // Check active Ethernet interfaces (split strictly by interface header lines)
         let ifconfig = runQuickCommand("/sbin/ifconfig", args: [])
-        let blocks = ifconfig.components(separatedBy: "\nen")
-        for b in blocks where b.contains("status: active") && b.contains("media:") {
-            for line in b.components(separatedBy: "\n") where line.contains("media:") {
+        var ifBlocks: [(name: String, body: [String])] = []
+        for rawLine in ifconfig.components(separatedBy: "\n") {
+            if let first = rawLine.first, first != "\t" && first != " ", let colon = rawLine.firstIndex(of: ":") {
+                let ifName = String(rawLine[..<colon])
+                ifBlocks.append((name: ifName, body: [rawLine]))
+            } else if !ifBlocks.isEmpty {
+                ifBlocks[ifBlocks.count - 1].body.append(rawLine)
+            }
+        }
+        for blk in ifBlocks where blk.name.hasPrefix("en") {
+            let joined = blk.body.joined(separator: "\n")
+            guard joined.contains("status: active") && joined.contains("media:") else { continue }
+            for line in blk.body where line.contains("media:") {
                 if line.contains("10Gbase") { return (10000, "Ethernet: 10 Gbps", line.trimmingCharacters(in: .whitespaces)) }
                 if line.contains("5000base") { return (5000, "Ethernet: 5 Gbps", line.trimmingCharacters(in: .whitespaces)) }
                 if line.contains("2500base") { return (2500, "Ethernet: 2.5 Gbps", line.trimmingCharacters(in: .whitespaces)) }
@@ -366,7 +391,16 @@ final class LANBenchmarkService: ObservableObject {
         return hosts
     }
 
+    nonisolated private static func isValidHostArgument(_ host: String) -> Bool {
+        guard !host.isEmpty, !host.hasPrefix("-"), host.count <= 253 else { return false }
+        let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-_:")
+        return host.unicodeScalars.allSatisfy { allowed.contains($0) }
+    }
+
     nonisolated private static func runICMPPing(host: String, count: Int) -> (minMs: Double, avgMs: Double, maxMs: Double, jitterMs: Double, lossPct: Double) {
+        guard isValidHostArgument(host) else {
+            return (0, 0, 0, 0, 100.0)
+        }
         let out = runQuickCommand("/sbin/ping", args: ["-c", "\(count)", "-i", "0.08", "-W", "900", host])
         var lossPct = 100.0
         var minMs = 0.0, avgMs = 0.0, maxMs = 0.0, jitterMs = 0.0
@@ -472,23 +506,48 @@ final class LANBenchmarkService: ObservableObject {
     }
 
     nonisolated private static func measureHTTPDownloadMbps(url: URL) -> Double? {
-        let sem = DispatchSemaphore(value: 0)
-        final class ResBox: @unchecked Sendable { var mbps: Double? }
-        let box = ResBox()
+        final class StreamDelegate: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+            let sem = DispatchSemaphore(value: 0)
+            let t0 = CFAbsoluteTimeGetCurrent()
+            let maxBytesCap = 128 * 1024 * 1024 // Cap at 128 MB without buffering in RAM
+            var statusCode: Int = 0
+            var receivedBytes: Int64 = 0
+            var mbps: Double?
+
+            func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse, completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+                statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
+                if (200...299).contains(statusCode) {
+                    completionHandler(.allow)
+                } else {
+                    completionHandler(.cancel)
+                }
+            }
+
+            func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+                receivedBytes += Int64(data.count)
+                if receivedBytes >= Int64(maxBytesCap) {
+                    dataTask.cancel()
+                }
+            }
+
+            func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+                let elapsed = max(0.01, CFAbsoluteTimeGetCurrent() - t0)
+                if (200...299).contains(statusCode) && receivedBytes > 16_384 {
+                    mbps = (Double(receivedBytes * 8) / 1_000_000.0) / elapsed
+                }
+                sem.signal()
+            }
+        }
+
+        let delegate = StreamDelegate()
         let cfg = URLSessionConfiguration.ephemeral
         cfg.timeoutIntervalForRequest = 6.0
         cfg.timeoutIntervalForResource = 12.0
-        let session = URLSession(configuration: cfg)
-        let t0 = CFAbsoluteTimeGetCurrent()
-        session.dataTask(with: url) { data, resp, _ in
-            let elapsed = max(0.01, CFAbsoluteTimeGetCurrent() - t0)
-            if let http = resp as? HTTPURLResponse, (200...299).contains(http.statusCode), let data = data, data.count > 16_384 {
-                box.mbps = (Double(data.count * 8) / 1_000_000.0) / elapsed
-            }
-            sem.signal()
-        }.resume()
-        sem.wait()
-        return box.mbps
+        let session = URLSession(configuration: cfg, delegate: delegate, delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
+        session.dataTask(with: url).resume()
+        delegate.sem.wait()
+        return delegate.mbps
     }
 
     nonisolated private static func runQuickCommand(_ launchPath: String, args: [String]) -> String {
@@ -500,8 +559,9 @@ final class LANBenchmarkService: ObservableObject {
         proc.standardError = pipe
         do {
             try proc.run()
-            proc.waitUntilExit()
+            // Read pipe BEFORE waitUntilExit() so full stdout (>64KB) never deadlocks child process!
             let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            proc.waitUntilExit()
             return String(data: data, encoding: .utf8) ?? ""
         } catch {
             return ""

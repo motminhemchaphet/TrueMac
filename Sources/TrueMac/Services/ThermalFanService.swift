@@ -27,6 +27,7 @@ struct ThermalFanState: Sendable {
     var helperInstalled: Bool = false
     var helperStatusMessage: String = ""
     var lastAppliedTargetRPM: Double? = nil
+    var appliedTargetRPMByFan: [Int: Double] = [:]
     var activeControlTempC: Double = 0
 }
 
@@ -40,6 +41,7 @@ final class ThermalFanService: ObservableObject {
     private var timer: Timer?
     private var lastAppliedRPM: Double = -1
     private var lastAppliedMode: FanControlMode?
+    private var lastCommandHeartbeat: CFAbsoluteTime = 0
 
     private let socketPath = "/var/run/truemac-smc.sock"
     private let helperInstallPath = "/Library/PrivilegedHelperTools/com.truemac.smchelper"
@@ -72,6 +74,22 @@ final class ThermalFanService: ObservableObject {
     func stop() {
         timer?.invalidate()
         timer = nil
+        restoreAutoControlOnExitIfNeeded()
+    }
+
+    /// Safely releases manual AppleSMC fan override back to macOS `thermalmonitord` on app exit.
+    func restoreAutoControlOnExitIfNeeded() {
+        guard AppSettings.shared.fanMode != .systemAuto || (lastAppliedMode != nil && lastAppliedMode != .systemAuto) else {
+            return
+        }
+        let allRes = sendHelperCommand("auto all")
+        if !allRes.hasPrefix("OK") {
+            for fan in state.fans {
+                _ = sendHelperCommand("auto \(fan.id)")
+            }
+        }
+        lastAppliedMode = .systemAuto
+        lastAppliedRPM = -1
     }
 
     // MARK: - Low-level SMC Reader (No root needed)
@@ -211,13 +229,24 @@ final class ThermalFanService: ObservableObject {
 
         // 3. Fans
         let fanCount = Int(readSMCDouble("FNum") ?? 0)
+        let intelManualMask: UInt16 = {
+            if let (_, bytes) = readSMCRaw("FS! "), bytes.count >= 2 {
+                return (UInt16(bytes[0]) << 8) | UInt16(bytes[1])
+            }
+            return 0
+        }()
         var fans: [FanInfo] = []
         for i in 0..<min(fanCount, 4) {
             let cur = readSMCDouble("F\(i)Ac") ?? 0
             let mn = readSMCDouble("F\(i)Mn") ?? 1000
             let mx = readSMCDouble("F\(i)Mx") ?? 5000
             let tg = readSMCDouble("F\(i)Tg") ?? cur
-            let md = Int(readSMCDouble("F\(i)Md") ?? 0)
+            let isManualMode: Bool = {
+                if let md = readSMCDouble("F\(i)Md") {
+                    return Int(md) != 0
+                }
+                return (intelManualMask & UInt16(1 << i)) != 0
+            }()
             let label = fanCount == 1 ? "Main System Fan" : (i == 0 ? "Left Fan" : "Right Fan \(i + 1)")
             fans.append(FanInfo(
                 id: i,
@@ -226,7 +255,7 @@ final class ThermalFanService: ObservableObject {
                 minRPM: mn,
                 maxRPM: mx,
                 targetRPM: tg,
-                isManual: md != 0
+                isManual: isManualMode
             ))
         }
         next.fans = fans
@@ -250,23 +279,43 @@ final class ThermalFanService: ObservableObject {
 
         if !fans.isEmpty {
             let mode = settings.fanMode
+            let now = CFAbsoluteTimeGetCurrent()
+            let heartbeatDue = (now - lastCommandHeartbeat) >= 18.0
             switch mode {
             case .systemAuto:
                 next.lastAppliedTargetRPM = nil
+                next.appliedTargetRPMByFan = [:]
                 if forceApply || lastAppliedMode != .systemAuto {
                     if helperAlive {
+                        var allOK = true
+                        var lastRes = ""
                         for fan in fans {
-                            let res = sendHelperCommand("auto \(fan.id)")
-                            next.helperStatusMessage = res.hasPrefix("OK") ? "Đang để macOS tự động điều khiển" : res
+                            lastRes = sendHelperCommand("auto \(fan.id)")
+                            if !lastRes.hasPrefix("OK") { allOK = false }
+                        }
+                        next.helperStatusMessage = allOK ? "Đang để macOS tự động điều khiển" : lastRes
+                        if allOK {
+                            lastAppliedMode = .systemAuto
+                            lastAppliedRPM = -1
+                            lastCommandHeartbeat = now
                         }
                     } else {
                         next.helperStatusMessage = "macOS tự động điều khiển"
                     }
-                    lastAppliedMode = .systemAuto
-                    lastAppliedRPM = -1
                 }
 
             case .customCurve:
+                // Safety fallback: if temperature sensors failed to read (<= 5°C), never drive fans to 0% — fall back to macOS Auto!
+                guard controlTemp > 5.0 else {
+                    next.lastAppliedTargetRPM = nil
+                    next.appliedTargetRPMByFan = [:]
+                    if helperAlive {
+                        for fan in fans { _ = sendHelperCommand("auto \(fan.id)") }
+                    }
+                    next.helperStatusMessage = "Không đọc được cảm biến nhiệt — tự trả về macOS Auto để bảo vệ máy"
+                    break
+                }
+
                 let targetPercent = computeCurvePercent(
                     temp: controlTemp,
                     startTemp: settings.fanStartTemp,
@@ -276,47 +325,73 @@ final class ThermalFanService: ObservableObject {
                 )
                 let primaryFan = fans[0]
                 let desiredRPM = primaryFan.minRPM + (primaryFan.maxRPM - primaryFan.minRPM) * (targetPercent / 100.0)
-                next.lastAppliedTargetRPM = desiredRPM
 
-                let delta = abs(desiredRPM - lastAppliedRPM)
-                if forceApply || lastAppliedMode != .customCurve || delta >= 60 {
-                    if helperAlive {
+                if helperAlive {
+                    var perFan: [Int: Double] = [:]
+                    for fan in fans {
+                        perFan[fan.id] = fan.minRPM + (fan.maxRPM - fan.minRPM) * (targetPercent / 100.0)
+                    }
+                    next.lastAppliedTargetRPM = desiredRPM
+                    next.appliedTargetRPMByFan = perFan
+
+                    let delta = abs(desiredRPM - lastAppliedRPM)
+                    if forceApply || lastAppliedMode != .customCurve || delta >= 60 || heartbeatDue {
+                        var allOK = true
                         var lastRes = ""
                         for fan in fans {
-                            let fanRPM = fan.minRPM + (fan.maxRPM - fan.minRPM) * (targetPercent / 100.0)
+                            let fanRPM = perFan[fan.id] ?? desiredRPM
                             lastRes = sendHelperCommand("set \(fan.id) \(Int(fanRPM.rounded()))")
+                            if !lastRes.hasPrefix("OK") { allOK = false }
                         }
-                        next.helperStatusMessage = lastRes.hasPrefix("OK")
-                            ? "Auto Curve: \(Int(controlTemp.rounded()))°C → \(Int(desiredRPM.rounded())) RPM"
-                            : lastRes
-                        lastAppliedRPM = desiredRPM
-                        lastAppliedMode = .customCurve
-                    } else {
-                        next.helperStatusMessage = "Cần cài Fan Helper (quyền Admin 1 lần) để ghi tốc độ quạt"
+                        if allOK {
+                            next.helperStatusMessage = "Auto Curve: \(Int(controlTemp.rounded()))°C → \(Int(desiredRPM.rounded())) RPM"
+                            lastAppliedRPM = desiredRPM
+                            lastAppliedMode = .customCurve
+                            lastCommandHeartbeat = now
+                        } else {
+                            next.helperStatusMessage = lastRes
+                        }
                     }
+                } else {
+                    next.lastAppliedTargetRPM = nil
+                    next.appliedTargetRPMByFan = [:]
+                    next.helperStatusMessage = "Cần cài Fan Helper (quyền Admin 1 lần) để ghi tốc độ quạt"
                 }
 
             case .manualFixed:
                 let primaryFan = fans[0]
                 let desiredRPM = primaryFan.minRPM + (primaryFan.maxRPM - primaryFan.minRPM) * (settings.fanManualPercent / 100.0)
-                next.lastAppliedTargetRPM = desiredRPM
 
-                let delta = abs(desiredRPM - lastAppliedRPM)
-                if forceApply || lastAppliedMode != .manualFixed || delta >= 30 {
-                    if helperAlive {
+                if helperAlive {
+                    var perFan: [Int: Double] = [:]
+                    for fan in fans {
+                        perFan[fan.id] = fan.minRPM + (fan.maxRPM - fan.minRPM) * (settings.fanManualPercent / 100.0)
+                    }
+                    next.lastAppliedTargetRPM = desiredRPM
+                    next.appliedTargetRPMByFan = perFan
+
+                    let delta = abs(desiredRPM - lastAppliedRPM)
+                    if forceApply || lastAppliedMode != .manualFixed || delta >= 30 || heartbeatDue {
+                        var allOK = true
                         var lastRes = ""
                         for fan in fans {
-                            let fanRPM = fan.minRPM + (fan.maxRPM - fan.minRPM) * (settings.fanManualPercent / 100.0)
+                            let fanRPM = perFan[fan.id] ?? desiredRPM
                             lastRes = sendHelperCommand("set \(fan.id) \(Int(fanRPM.rounded()))")
+                            if !lastRes.hasPrefix("OK") { allOK = false }
                         }
-                        next.helperStatusMessage = lastRes.hasPrefix("OK")
-                            ? "Manual: \(Int(desiredRPM.rounded())) RPM (\(Int(settings.fanManualPercent))%)"
-                            : lastRes
-                        lastAppliedRPM = desiredRPM
-                        lastAppliedMode = .manualFixed
-                    } else {
-                        next.helperStatusMessage = "Cần cài Fan Helper (quyền Admin 1 lần) để ghi tốc độ quạt"
+                        if allOK {
+                            next.helperStatusMessage = "Manual: \(Int(desiredRPM.rounded())) RPM (\(Int(settings.fanManualPercent))%)"
+                            lastAppliedRPM = desiredRPM
+                            lastAppliedMode = .manualFixed
+                            lastCommandHeartbeat = now
+                        } else {
+                            next.helperStatusMessage = lastRes
+                        }
                     }
+                } else {
+                    next.lastAppliedTargetRPM = nil
+                    next.appliedTargetRPMByFan = [:]
+                    next.helperStatusMessage = "Cần cài Fan Helper (quyền Admin 1 lần) để ghi tốc độ quạt"
                 }
             }
         } else {
@@ -355,6 +430,9 @@ final class ThermalFanService: ObservableObject {
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { return "ERR socket" }
         defer { close(fd) }
+
+        var noSigPipe: Int32 = 1
+        setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &noSigPipe, socklen_t(MemoryLayout<Int32>.size))
 
         // Short timeout so UI never blocks
         var tv = timeval(tv_sec: 0, tv_usec: 300_000)
@@ -416,23 +494,35 @@ final class ThermalFanService: ObservableObject {
         </plist>
         """
 
-        let tempPlist = NSTemporaryDirectory() + "com.truemac.smchelper.plist"
-        try? plistContent.write(toFile: tempPlist, atomically: true, encoding: .utf8)
+        let tempPlist = NSTemporaryDirectory() + "com.truemac.smchelper-\(UUID().uuidString).plist"
+        do {
+            try plistContent.write(toFile: tempPlist, atomically: true, encoding: .utf8)
+        } catch {
+            state.helperStatusMessage = "Không thể tạo tệp cấu hình tạm cho Fan Helper."
+            return
+        }
+        defer { try? FileManager.default.removeItem(atPath: tempPlist) }
 
-        let escapedSrc = helperSource.replacingOccurrences(of: "\"", with: "\\\"")
-        let escapedTmp = tempPlist.replacingOccurrences(of: "\"", with: "\\\"")
+        func shQuote(_ s: String) -> String {
+            "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'"
+        }
+        let qSrc = shQuote(helperSource)
+        let qTmp = shQuote(tempPlist)
+        let qHelperDst = shQuote(helperInstallPath)
+        let qPlistDst = shQuote(plistInstallPath)
         let shellScript = """
         mkdir -p /Library/PrivilegedHelperTools && \
-        cp "\(escapedSrc)" "\(helperInstallPath)" && \
-        chown root:wheel "\(helperInstallPath)" && \
-        chmod 755 "\(helperInstallPath)" && \
-        cp "\(escapedTmp)" "\(plistInstallPath)" && \
-        chown root:wheel "\(plistInstallPath)" && \
-        chmod 644 "\(plistInstallPath)" && \
-        launchctl bootout system/com.truemac.smchelper 2>/dev/null || true; \
-        launchctl bootstrap system "\(plistInstallPath)"
+        cp \(qSrc) \(qHelperDst) && \
+        chown root:wheel \(qHelperDst) && \
+        chmod 755 \(qHelperDst) && \
+        cp \(qTmp) \(qPlistDst) && \
+        chown root:wheel \(qPlistDst) && \
+        chmod 644 \(qPlistDst) && \
+        (launchctl bootout system/com.truemac.smchelper 2>/dev/null || true) && \
+        launchctl bootstrap system \(qPlistDst)
         """
 
+        NSApp.activate(ignoringOtherApps: true)
         runAdminShellScript(shellScript)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
             self?.sampleAndControl(forceApply: true)
@@ -441,13 +531,18 @@ final class ThermalFanService: ObservableObject {
 
     func uninstallPrivilegedHelper() {
         // Restore macOS automatic fan control before removing helper
+        _ = sendHelperCommand("auto all")
         for fan in state.fans {
             _ = sendHelperCommand("auto \(fan.id)")
         }
+        func shQuote(_ s: String) -> String {
+            "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'"
+        }
         let shellScript = """
-        launchctl bootout system/com.truemac.smchelper 2>/dev/null || true; \
-        rm -f "\(plistInstallPath)" "\(helperInstallPath)" "\(socketPath)"
+        (launchctl bootout system/com.truemac.smchelper 2>/dev/null || true); \
+        rm -f \(shQuote(plistInstallPath)) \(shQuote(helperInstallPath)) \(shQuote(socketPath))
         """
+        NSApp.activate(ignoringOtherApps: true)
         runAdminShellScript(shellScript)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
             AppSettings.shared.fanMode = .systemAuto

@@ -60,6 +60,7 @@ final class DropShelfPanelController: NSObject {
     // Drag-to-auto-reveal state (Dropover / Yoink gesture & edge detection)
     nonisolated(unsafe) private var mouseDownMonitor: Any?
     nonisolated(unsafe) private var mouseUpMonitor: Any?
+    nonisolated(unsafe) private var windowMoveObserver: NSObjectProtocol?
     nonisolated(unsafe) private var dragPollTimer: Timer?
     private var pendingAutoCollapseWork: DispatchWorkItem?
     private var dockFrameProvider: () -> NSRect? = { nil }
@@ -102,6 +103,7 @@ final class DropShelfPanelController: NSObject {
         dragPollTimer?.invalidate()
         if let m = mouseDownMonitor { NSEvent.removeMonitor(m) }
         if let m = mouseUpMonitor { NSEvent.removeMonitor(m) }
+        if let obs = windowMoveObserver { NotificationCenter.default.removeObserver(obs) }
     }
 
     var isVisible: Bool {
@@ -190,6 +192,8 @@ final class DropShelfPanelController: NSObject {
 
     func startDragAutoRevealMonitor(dockFrameProvider: @escaping () -> NSRect?) {
         self.dockFrameProvider = dockFrameProvider
+        if let m = mouseDownMonitor { NSEvent.removeMonitor(m); mouseDownMonitor = nil }
+        if let m = mouseUpMonitor { NSEvent.removeMonitor(m); mouseUpMonitor = nil }
 
         mouseDownMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { [weak self] _ in
             Task { @MainActor [weak self] in
@@ -401,7 +405,10 @@ final class DropShelfPanelController: NSObject {
             }
         }
 
-        NotificationCenter.default.addObserver(
+        if let obs = windowMoveObserver {
+            NotificationCenter.default.removeObserver(obs)
+        }
+        windowMoveObserver = NotificationCenter.default.addObserver(
             forName: NSWindow.didMoveNotification,
             object: p,
             queue: .main

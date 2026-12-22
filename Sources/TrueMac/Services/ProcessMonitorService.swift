@@ -49,20 +49,51 @@ final class ProcessMonitorService: ObservableObject {
     private var previousGPUTimeNs: [pid_t: UInt64] = [:]
     private var previousGPUSampleDate: Date?
     nonisolated(unsafe) private var timer: Timer?
+    private var activeConsumers: Int = 0
+    private var inFlightSampleTask: Task<Void, Never>?
+    private var warmupTask: Task<Void, Never>?
+    private var sampleGeneration: UInt64 = 0
+    private var iconCache: [pid_t: NSImage] = [:]
 
     private let coreCount: Double = Double(max(1, ProcessInfo.processInfo.processorCount))
     private let totalRAMBytes: Double = Double(ProcessInfo.processInfo.physicalMemory)
 
     deinit {
         timer?.invalidate()
+        warmupTask?.cancel()
+        inFlightSampleTask?.cancel()
+    }
+
+    func retainMonitoring() {
+        activeConsumers += 1
+        if activeConsumers == 1 || timer == nil {
+            startTimerLoop()
+        }
+    }
+
+    func releaseMonitoring() {
+        activeConsumers = max(0, activeConsumers - 1)
+        if activeConsumers == 0 {
+            stopTimerLoop()
+        }
     }
 
     func startMonitoring() {
-        stopMonitoring()
+        retainMonitoring()
+    }
+
+    func stopMonitoring() {
+        releaseMonitoring()
+    }
+
+    private func startTimerLoop() {
+        timer?.invalidate()
+        warmupTask?.cancel()
         // Immediate sample + quick second pass after 0.65s so GPU % delta populates right away!
         sampleNow()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) { [weak self] in
-            guard let self = self, self.timer != nil else { return }
+        warmupTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 650_000_000)
+            guard !Task.isCancelled, let self = self, self.timer != nil else { return }
             self.sampleNow()
         }
 
@@ -74,12 +105,38 @@ final class ProcessMonitorService: ObservableObject {
         RunLoop.main.add(timer!, forMode: .common)
     }
 
-    func stopMonitoring() {
+    private func stopTimerLoop() {
         timer?.invalidate()
         timer = nil
+        warmupTask?.cancel()
+        warmupTask = nil
+    }
+
+    func cachedIcon(for item: ProcessUsageItem) -> NSImage {
+        if let existing = iconCache[item.pid] {
+            return existing
+        }
+        let img: NSImage = {
+            if let app = NSRunningApplication(processIdentifier: item.pid), let icon = app.icon {
+                return icon
+            }
+            if let bid = item.bundleID,
+               let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bid) {
+                return NSWorkspace.shared.icon(forFile: url.path)
+            }
+            return NSImage(systemSymbolName: "gearshape.2.fill", accessibilityDescription: nil) ?? NSImage()
+        }()
+        if iconCache.count > 256 {
+            iconCache.removeAll(keepingCapacity: true)
+        }
+        iconCache[item.pid] = img
+        return img
     }
 
     func sampleNow() {
+        if inFlightSampleTask != nil { return }
+        sampleGeneration &+= 1
+        let gen = sampleGeneration
         let prevGPU = previousGPUTimeNs
         let prevDate = previousGPUSampleDate
         let cores = coreCount
@@ -97,7 +154,7 @@ final class ProcessMonitorService: ObservableObject {
         let lookupSnapshot = appLookup
 
         isSampling = true
-        Task.detached(priority: .userInitiated) {
+        inFlightSampleTask = Task.detached(priority: .userInitiated) { [weak self] in
             let now = Date()
             let gpuCurrentNs = Self.readPerProcessGPUTimeNs()
             let elapsedNs: Double = {
@@ -174,8 +231,15 @@ final class ProcessMonitorService: ObservableObject {
             let gpuOut = Array(sortedGPU)
             let ramOut = Array(sortedRAM)
 
+            let alivePIDs = Set(byPID.keys)
             await MainActor.run { [weak self] in
                 guard let self = self else { return }
+                self.inFlightSampleTask = nil
+                guard self.sampleGeneration == gen else {
+                    self.isSampling = false
+                    return
+                }
+                self.iconCache = self.iconCache.filter { alivePIDs.contains($0.key) }
                 self.previousGPUTimeNs = gpuCurrentNs
                 self.previousGPUSampleDate = now
                 self.topCPU = cpuOut
@@ -215,6 +279,9 @@ final class ProcessMonitorService: ObservableObject {
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: "/bin/ps")
         proc.arguments = ["-Aceo", "pid=,pcpu=,rss=,comm="]
+        var env = ProcessInfo.processInfo.environment
+        env["LC_ALL"] = "C"
+        proc.environment = env
         let pipe = Pipe()
         proc.standardOutput = pipe
         proc.standardError = FileHandle.nullDevice
@@ -240,7 +307,7 @@ final class ProcessMonitorService: ObservableObject {
             let parts = trimmed.split(maxSplits: 3, omittingEmptySubsequences: true, whereSeparator: { $0 == " " || $0 == "\t" })
             guard parts.count >= 4,
                   let pid = pid_t(parts[0]),
-                  let pcpu = Double(parts[1]),
+                  let pcpu = Double(parts[1].replacingOccurrences(of: ",", with: ".")),
                   let rss = Double(parts[2]) else { continue }
 
             let rawComm = String(parts[3]).trimmingCharacters(in: .whitespaces)

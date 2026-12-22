@@ -269,7 +269,7 @@ private enum SkyLightBridge {
         return Double(unsafeBitCast(ptr, to: GetHeadroomFn.self)(id))
     }
 
-    static func setDisplayEnabled(_ id: CGDirectDisplayID, enabled: Bool) -> Bool {
+    static func setDisplayEnabled(_ id: CGDirectDisplayID, enabled: Bool, permanent: Bool = false) -> Bool {
         guard let h = handle,
               let ptr = dlsym(h, "CGSConfigureDisplayEnabled") ?? dlsym(h, "SLSConfigureDisplayEnabled") else {
             return false
@@ -279,7 +279,8 @@ private enum SkyLightBridge {
         guard CGBeginDisplayConfiguration(&config) == .success else { return false }
         let err = fn(config, id, enabled)
         if err == .success {
-            return CGCompleteDisplayConfiguration(config, .permanently) == .success
+            let option: CGConfigureOption = permanent ? .permanently : .forSession
+            return CGCompleteDisplayConfiguration(config, option) == .success
         }
         CGCancelDisplayConfiguration(config)
         return false
@@ -359,6 +360,11 @@ final class DisplayManagerService: ObservableObject {
         CGGetActiveDisplayList(0, nil, &displayCount)
         guard displayCount > 0 else {
             displays = []
+            // Fail-safe: if all active displays disappeared while we have blacked-out displays,
+            // immediately re-enable all online displays so the user is never locked out with 0 screens!
+            if !blackedOutDisplays.isEmpty {
+                turnAllDisplaysOn()
+            }
             return
         }
         var activeIDs = [CGDirectDisplayID](repeating: 0, count: Int(displayCount))
@@ -367,7 +373,7 @@ final class DisplayManagerService: ObservableObject {
         let installedProfiles = fetchInstalledMonitorICCProfiles()
         var list: [DisplayHardwareInfo] = []
 
-        for id in activeIDs {
+        for id in activeIDs.prefix(Int(displayCount)) where id != 0 {
             if let info = inspectDisplay(id: id, installedProfiles: installedProfiles) {
                 list.append(info)
             }
@@ -385,7 +391,9 @@ final class DisplayManagerService: ObservableObject {
         let curCGMode = CGDisplayCopyDisplayMode(id)
         let curCGSDesc = SkyLightBridge.currentModeDescription(id)
 
-        let uuidCF = CGDisplayCreateUUIDFromDisplayID(id).takeRetainedValue()
+        guard let uuidCF = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue() else {
+            return nil
+        }
         let uuidStr = (CFUUIDCreateString(kCFAllocatorDefault, uuidCF) as String?) ?? "\(id)"
 
         let screen = NSScreen.screens.first(where: {
@@ -602,12 +610,12 @@ final class DisplayManagerService: ObservableObject {
         // First try official CGDisplaySetDisplayMode (matching ioDisplayModeID)
         let options = [kCGDisplayShowDuplicateLowResolutionModes: kCFBooleanTrue] as CFDictionary
         if let cgModes = CGDisplayCopyAllDisplayModes(displayID, options) as? [CGDisplayMode],
-           let match = cgModes.first(where: {
+           let match = cgModes.first(where: { $0.ioDisplayModeID == target.ioDisplayModeID }) ?? cgModes.first(where: {
                $0.width == target.width &&
                $0.height == target.height &&
                $0.pixelWidth == target.pixelWidth &&
                $0.pixelHeight == target.pixelHeight &&
-               abs(($0.refreshRate > 0 ? $0.refreshRate : 60.0) - target.refreshRate) < 0.5
+               abs(($0.refreshRate > 0 ? $0.refreshRate : 60.0) - target.refreshRate) < 0.25
            }) {
             var config: CGDisplayConfigRef?
             if CGBeginDisplayConfiguration(&config) == .success {
@@ -757,8 +765,11 @@ final class DisplayManagerService: ObservableObject {
         var entries: [Data] = []
         for lw in logicalWidths {
             let lh = max(480, Int((Double(lw) * aspect).rounded() / 2.0) * 2)
-            // Primary Retina HiDPI scale descriptor (2x backing pixels)
-            entries.append(encodeEntry(width: UInt32(lw), height: UInt32(lh), flags1: 0x00000001, flags2: 0x00200000))
+            let backingW = lw * 2
+            let backingH = lh * 2
+            guard backingW <= 7680 && backingH <= 4320 else { continue }
+            // Primary Retina HiDPI scale descriptor: macOS expects the 2x backing pixel dimensions!
+            entries.append(encodeEntry(width: UInt32(backingW), height: UInt32(backingH), flags1: 0x00000001, flags2: 0x00200000))
         }
         return entries
     }
@@ -846,7 +857,7 @@ final class DisplayManagerService: ObservableObject {
             turnedOffAt: Date()
         )
 
-        if SkyLightBridge.setDisplayEnabled(display.id, enabled: false) {
+        if SkyLightBridge.setDisplayEnabled(display.id, enabled: false, permanent: keepBlackOutAfterRestart) {
             blackedOutDisplays.removeAll { $0.id == display.id || $0.uuid == display.uuid }
             blackedOutDisplays.append(record)
             if keepBlackOutAfterRestart {
@@ -880,8 +891,7 @@ final class DisplayManagerService: ObservableObject {
     }
 
     func restoreBlackedOutDisplay(_ info: BlackedOutDisplayInfo) {
-        var targetID = info.id
-        var ok = SkyLightBridge.setDisplayEnabled(targetID, enabled: true)
+        var ok = SkyLightBridge.setDisplayEnabled(info.id, enabled: true, permanent: true)
 
         if !ok {
             var count: UInt32 = 0
@@ -889,11 +899,14 @@ final class DisplayManagerService: ObservableObject {
             if count > 0 {
                 var online = [CGDirectDisplayID](repeating: 0, count: Int(count))
                 CGGetOnlineDisplayList(count, &online, &count)
-                for oid in online where CGDisplayIsActive(oid) == 0 {
-                    let uid = (CFUUIDCreateString(kCFAllocatorDefault, CGDisplayCreateUUIDFromDisplayID(oid).takeRetainedValue()) as String?) ?? ""
-                    if uid == info.uuid || (CGDisplayVendorNumber(oid) == UInt32(info.vendorID) && CGDisplayModelNumber(oid) == UInt32(info.productID)) {
-                        targetID = oid
-                        ok = SkyLightBridge.setDisplayEnabled(oid, enabled: true)
+                for oid in online.prefix(Int(count)) where oid != 0 && CGDisplayIsActive(oid) == 0 {
+                    let uid: String = {
+                        guard let cf = CGDisplayCreateUUIDFromDisplayID(oid)?.takeRetainedValue() else { return "" }
+                        return (CFUUIDCreateString(kCFAllocatorDefault, cf) as String?) ?? ""
+                    }()
+                    if (!uid.isEmpty && uid.caseInsensitiveCompare(info.uuid) == .orderedSame)
+                        || (CGDisplayVendorNumber(oid) == UInt32(info.vendorID) && CGDisplayModelNumber(oid) == UInt32(info.productID)) {
+                        ok = SkyLightBridge.setDisplayEnabled(oid, enabled: true, permanent: true)
                         if ok { break }
                     }
                 }
@@ -915,16 +928,35 @@ final class DisplayManagerService: ObservableObject {
     }
 
     func dismissBlackedOutRecord(_ info: BlackedOutDisplayInfo) {
+        // Safety: if the display is still online & disabled, re-enable it before removing tracking so it isn't orphaned blacked-out!
+        var count: UInt32 = 0
+        CGGetOnlineDisplayList(0, nil, &count)
+        if count > 0 {
+            var online = [CGDirectDisplayID](repeating: 0, count: Int(count))
+            CGGetOnlineDisplayList(count, &online, &count)
+            for oid in online.prefix(Int(count)) where oid != 0 && CGDisplayIsActive(oid) == 0 {
+                let uid: String = {
+                    guard let cf = CGDisplayCreateUUIDFromDisplayID(oid)?.takeRetainedValue() else { return "" }
+                    return (CFUUIDCreateString(kCFAllocatorDefault, cf) as String?) ?? ""
+                }()
+                if oid == info.id || (!uid.isEmpty && uid.caseInsensitiveCompare(info.uuid) == .orderedSame) {
+                    _ = SkyLightBridge.setDisplayEnabled(oid, enabled: true, permanent: true)
+                }
+            }
+        }
         blackedOutDisplays.removeAll { $0.id == info.id || $0.uuid == info.uuid }
         if keepBlackOutAfterRestart {
             savePersistedBlackOut()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+            self?.refresh()
         }
     }
 
     func turnAllDisplaysOn() {
         let saved = blackedOutDisplays
         for item in saved {
-            _ = SkyLightBridge.setDisplayEnabled(item.id, enabled: true)
+            _ = SkyLightBridge.setDisplayEnabled(item.id, enabled: true, permanent: true)
         }
 
         // Also sweep all online inactive displays just in case ID changed
@@ -933,8 +965,8 @@ final class DisplayManagerService: ObservableObject {
         if count > 0 {
             var online = [CGDirectDisplayID](repeating: 0, count: Int(count))
             CGGetOnlineDisplayList(count, &online, &count)
-            for oid in online where CGDisplayIsActive(oid) == 0 {
-                _ = SkyLightBridge.setDisplayEnabled(oid, enabled: true)
+            for oid in online.prefix(Int(count)) where oid != 0 && CGDisplayIsActive(oid) == 0 {
+                _ = SkyLightBridge.setDisplayEnabled(oid, enabled: true, permanent: true)
             }
         }
 
@@ -951,7 +983,16 @@ final class DisplayManagerService: ObservableObject {
     func restoreOnQuitIfNeeded() {
         guard !keepBlackOutAfterRestart && !blackedOutDisplays.isEmpty else { return }
         for item in blackedOutDisplays {
-            _ = SkyLightBridge.setDisplayEnabled(item.id, enabled: true)
+            _ = SkyLightBridge.setDisplayEnabled(item.id, enabled: true, permanent: true)
+        }
+        var count: UInt32 = 0
+        CGGetOnlineDisplayList(0, nil, &count)
+        if count > 0 {
+            var online = [CGDirectDisplayID](repeating: 0, count: Int(count))
+            CGGetOnlineDisplayList(count, &online, &count)
+            for oid in online.prefix(Int(count)) where oid != 0 && CGDisplayIsActive(oid) == 0 {
+                _ = SkyLightBridge.setDisplayEnabled(oid, enabled: true, permanent: true)
+            }
         }
         blackedOutDisplays.removeAll()
     }
@@ -977,10 +1018,11 @@ final class DisplayManagerService: ObservableObject {
                 var activeCount: UInt32 = 0
                 CGGetActiveDisplayList(0, nil, &activeCount)
                 guard activeCount > 1 else { break }
+                // Match strictly by Display UUID so two identical monitors never disable the wrong one!
                 if let match = self.displays.first(where: {
-                    $0.uuid == item.uuid || ($0.vendorID == item.vendorID && $0.productID == item.productID)
+                    $0.uuid.caseInsensitiveCompare(item.uuid) == .orderedSame
                 }) {
-                    _ = SkyLightBridge.setDisplayEnabled(match.id, enabled: false)
+                    _ = SkyLightBridge.setDisplayEnabled(match.id, enabled: false, permanent: true)
                 }
             }
             self.refresh()
@@ -1007,7 +1049,7 @@ final class DisplayManagerService: ObservableObject {
                     nil,
                     &hkID
                 )
-                guard err == noErr else { return noErr }
+                guard err == noErr, hkID.signature == 0x544D_4450 else { return noErr }
                 let mgr = Unmanaged<DisplayManagerService>.fromOpaque(userData).takeUnretainedValue()
                 let idVal = hkID.id
                 Task { @MainActor in
@@ -1039,7 +1081,10 @@ final class DisplayManagerService: ObservableObject {
 
     // MARK: - Switch ICC Color Profile (ColorSync Public API)
     func applyICCProfile(_ profile: DisplayICCProfile, to display: DisplayHardwareInfo) {
-        let uuidCF = CGDisplayCreateUUIDFromDisplayID(display.id).takeRetainedValue()
+        guard let uuidCF = CGDisplayCreateUUIDFromDisplayID(display.id)?.takeRetainedValue() else {
+            statusMessage = "Không thể đọc định danh màn hình."
+            return
+        }
         let deviceClass = "mntr" as CFString
 
         // Find active profile scope key (e.g. "HDMI HD" or "1")
@@ -1099,7 +1144,7 @@ final class DisplayManagerService: ObservableObject {
     }
 
     func applyColorFormatWithAdmin(_ format: DisplayColorFormatOption, to display: DisplayHardwareInfo) {
-        // Updates both user ByHost plist and system /Library/Preferences/com.apple.windowserver.displays.plist
+        // Updates both user ByHost plist and system /Library/Preferences/com.apple.windowserver.displays.plist natively in Swift (no python3 / CLT needed!)
         _ = writeWindowServerLinkDescription(
             displayUUID: display.uuid,
             pixelEncoding: format.pixelEncoding,
@@ -1108,29 +1153,41 @@ final class DisplayManagerService: ObservableObject {
             eotf: format.eotf
         )
 
-        let pyScript = """
-        import plistlib, os
-        p = '/Library/Preferences/com.apple.windowserver.displays.plist'
-        if os.path.exists(p):
-            with open(p, 'rb') as f:
-                d = plistlib.load(f)
-            link = {'BitDepth': \(format.bitDepth), 'EOTF': \(format.eotf), 'PixelEncoding': \(format.pixelEncoding), 'Range': \(format.dynamicRange)}
-            def patch(obj):
-                if isinstance(obj, dict):
-                    if obj.get('UUID') == '\(display.uuid)':
-                        obj['LinkDescription'] = link
-                    for v in obj.values():
-                        patch(v)
-                elif isinstance(obj, list):
-                    for item in obj:
-                        patch(item)
-            patch(d)
-            with open(p, 'wb') as f:
-                plistlib.dump(d, f, fmt=plistlib.FMT_BINARY)
-        """
-        let escaped = pyScript.replacingOccurrences(of: "\"", with: "\\\"").replacingOccurrences(of: "\n", with: "\\n")
-        let appleScript = "do shell script \"python3 -c \\\"\(escaped)\\\"\" with administrator privileges"
+        let sysPlistPath = "/Library/Preferences/com.apple.windowserver.displays.plist"
+        let linkDict: [String: Any] = [
+            "BitDepth": format.bitDepth,
+            "EOTF": format.eotf,
+            "PixelEncoding": format.pixelEncoding,
+            "Range": format.dynamicRange
+        ]
+        guard let data = FileManager.default.contents(atPath: sysPlistPath),
+              let raw = try? PropertyListSerialization.propertyList(from: data, options: .mutableContainersAndLeaves, format: nil) else {
+            statusMessage = "Chưa tìm thấy tệp cấu hình WindowServer toàn hệ thống."
+            return
+        }
+        var modified = false
+        let patched = patchLinkDescription(in: raw, uuid: display.uuid, linkDict: linkDict, modified: &modified)
+        guard modified,
+              let outData = try? PropertyListSerialization.data(fromPropertyList: patched, format: .binary, options: 0) else {
+            statusMessage = "Không tìm thấy mục cấu hình UUID màn hình trong WindowServer plist."
+            return
+        }
+
+        let tmpURL = FileManager.default.temporaryDirectory.appendingPathComponent("truemac-ws-\(UUID().uuidString).plist")
+        do {
+            try outData.write(to: tmpURL, options: .atomic)
+        } catch {
+            statusMessage = "Không thể tạo tệp cấu hình tạm."
+            return
+        }
+        defer { try? FileManager.default.removeItem(at: tmpURL) }
+
+        let qTmp = "'" + tmpURL.path.replacingOccurrences(of: "'", with: "'\\''") + "'"
+        let cmd = "cp \(qTmp) '/Library/Preferences/com.apple.windowserver.displays.plist' && chmod 644 '/Library/Preferences/com.apple.windowserver.displays.plist'"
+        let escapedCmd = cmd.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+        let appleScript = "do shell script \"\(escapedCmd)\" with administrator privileges"
         var err: NSDictionary?
+        NSApp.activate(ignoringOtherApps: true)
         if let script = NSAppleScript(source: appleScript) {
             script.executeAndReturnError(&err)
             if err == nil {
@@ -1142,17 +1199,22 @@ final class DisplayManagerService: ObservableObject {
         refresh()
     }
 
+    private static let monitorPanelLoaded: Bool = {
+        dlopen("/System/Library/PrivateFrameworks/MonitorPanel.framework/MonitorPanel", RTLD_LAZY) != nil
+    }()
+
     private func setMonitorPanelHDR(displayID: CGDirectDisplayID, enableHDR: Bool) {
-        guard dlopen("/System/Library/PrivateFrameworks/MonitorPanel.framework/MonitorPanel", RTLD_LAZY) != nil,
+        guard Self.monitorPanelLoaded,
               let cls = NSClassFromString("MPDisplayMgr") as? NSObject.Type else { return }
         let mgr = cls.init()
         guard let mpDisplays = mgr.value(forKey: "displays") as? [NSObject] else { return }
+        let sel = NSSelectorFromString("setPreferHDRModes:")
+        typealias SetHDRImp = @convention(c) (AnyObject, Selector, Bool) -> Void
         for d in mpDisplays {
-            if let num = d.value(forKey: "displayID") as? UInt32, num == displayID {
-                let sel = NSSelectorFromString("setPreferHDRModes:")
-                if d.responds(to: sel) {
-                    d.perform(sel, with: NSNumber(value: enableHDR))
-                }
+            if let num = d.value(forKey: "displayID") as? UInt32, num == displayID, d.responds(to: sel) {
+                let imp = d.method(for: sel)
+                let fn = unsafeBitCast(imp, to: SetHDRImp.self)
+                fn(d, sel, enableHDR)
             }
         }
     }
@@ -1286,12 +1348,8 @@ final class DisplayManagerService: ObservableObject {
         }
         defer { IOObjectRelease(iter) }
 
-        var service = IOIteratorNext(iter)
-        while service != 0 {
-            defer {
-                IOObjectRelease(service)
-                service = IOIteratorNext(iter)
-            }
+        while case let service = IOIteratorNext(iter), service != 0 {
+            defer { IOObjectRelease(service) }
 
             // Match IODisplayLocation if available
             if let loc = location {

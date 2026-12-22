@@ -204,6 +204,16 @@ struct TerminalCommandsView: View {
                                 .background((code == 0 ? Color.green : Color.red).opacity(0.18), in: Capsule())
                         }
                         Spacer()
+                        if service.isRunningInline {
+                            Button("Dừng") {
+                                service.stopInlineCommand()
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(.red)
+                            .controlSize(.mini)
+                            .help("Dừng tiến trình đang chạy ngầm")
+                        }
+
                         Button {
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString(service.inlineOutput, forType: .string)
@@ -216,8 +226,7 @@ struct TerminalCommandsView: View {
                         .help("Sao chép kết quả")
 
                         Button {
-                            service.inlineOutput = ""
-                            service.inlineExitCode = nil
+                            service.dismissInlineConsole()
                         } label: {
                             Image(systemName: "xmark")
                                 .font(.caption2)

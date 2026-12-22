@@ -121,6 +121,7 @@ final class LANRemoteService: ObservableObject {
 
     func regenerateCredentials() {
         settings.regenerateRemoteCredentials()
+        sharedState.clearSessionTokens()
         syncSharedState()
     }
 
@@ -159,7 +160,7 @@ final class LANRemoteService: ObservableObject {
 
             newListener.stateUpdateHandler = { [weak self] state in
                 Task { @MainActor [weak self] in
-                    guard let self = self else { return }
+                    guard let self = self, self.listener === newListener else { return }
                     switch state {
                     case .ready:
                         if let actualPort = newListener.port?.rawValue {
@@ -209,6 +210,7 @@ final class LANRemoteService: ObservableObject {
         listener?.cancel()
         listener = nil
         isRunning = false
+        sharedState.clearSessionTokens()
         for (_, conn) in activeConnections {
             conn.close()
         }
@@ -307,7 +309,7 @@ final class LANRemoteService: ObservableObject {
     func revokeTrustedDevice(_ device: TrustedRemoteDevice) {
         settings.trustedRemoteDevices = settings.trustedRemoteDevices.filter { $0.id != device.id }
         syncSharedState()
-        for (cid, conn) in activeConnections where conn.deviceId == device.id {
+        for (cid, conn) in activeConnections where conn.currentDeviceId == device.id {
             conn.close()
             activeConnections.removeValue(forKey: cid)
         }
@@ -496,11 +498,18 @@ final class LANRemoteService: ObservableObject {
 // MARK: - Lock-Protected Shared Server Snapshot (Background-Safe)
 
 private final class RemoteServerSharedState: @unchecked Sendable {
+    enum AuthVerifyOutcome {
+        case success
+        case invalid
+        case lockedOut(secondsRemaining: Int)
+    }
+
     private let lock = NSLock()
     private var pairingSecret: String = ""
     private var pairingPIN: String = ""
     private var trustedByToken: [String: TrustedRemoteDevice] = [:]
     private var sessionTokens = Set<String>()
+    private var failedAuthByIP: [String: (count: Int, lockedUntil: CFAbsoluteTime)] = [:]
     private var sharedFilesById: [String: LANSharedFileEntry] = [:]
     private var receiveFolder: URL = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Downloads/TrueMac Share")
     private var sensitivityBoost: Double = 1.0
@@ -514,21 +523,45 @@ private final class RemoteServerSharedState: @unchecked Sendable {
         sensitivityBoost: Double
     ) {
         lock.lock()
+        let pinChanged = (self.pairingPIN != pairingPIN || self.pairingSecret != pairingSecret)
         self.pairingSecret = pairingSecret
         self.pairingPIN = pairingPIN
         self.trustedByToken = trustedByToken
         self.sharedFilesById = sharedFilesById
         self.receiveFolder = receiveFolder
         self.sensitivityBoost = sensitivityBoost
+        if pinChanged {
+            self.failedAuthByIP.removeAll()
+        }
         lock.unlock()
     }
 
-    func verifyPairOrPIN(pair: String, pin: String) -> Bool {
+    func verifyPairOrPIN(pair: String, pin: String, clientIP: String) -> AuthVerifyOutcome {
         lock.lock()
         defer { lock.unlock() }
-        if !pairingSecret.isEmpty && pair == pairingSecret { return true }
-        if !pairingPIN.isEmpty && pin == pairingPIN { return true }
-        return false
+        let now = CFAbsoluteTimeGetCurrent()
+        if let entry = failedAuthByIP[clientIP], entry.lockedUntil > now {
+            return .lockedOut(secondsRemaining: max(1, Int(ceil(entry.lockedUntil - now))))
+        }
+        let secretOK = !pairingSecret.isEmpty && pair == pairingSecret
+        let pinOK = !pairingPIN.isEmpty && pin == pairingPIN
+        if secretOK || pinOK {
+            failedAuthByIP.removeValue(forKey: clientIP)
+            return .success
+        }
+        var cur = failedAuthByIP[clientIP] ?? (count: 0, lockedUntil: 0)
+        if cur.lockedUntil > 0 && cur.lockedUntil <= now {
+            cur = (count: 0, lockedUntil: 0)
+        }
+        cur.count += 1
+        if cur.count >= 5 {
+            cur.lockedUntil = now + 30.0
+            cur.count = 0
+            failedAuthByIP[clientIP] = cur
+            return .lockedOut(secondsRemaining: 30)
+        }
+        failedAuthByIP[clientIP] = cur
+        return .invalid
     }
 
     func trustedDevice(forToken token: String) -> TrustedRemoteDevice? {
@@ -538,10 +571,36 @@ private final class RemoteServerSharedState: @unchecked Sendable {
         return trustedByToken[token]
     }
 
+    func registerTrustedDeviceImmediate(_ dev: TrustedRemoteDevice) {
+        lock.lock()
+        trustedByToken[dev.token] = dev
+        lock.unlock()
+    }
+
     func addSessionToken(_ token: String) {
         lock.lock()
         sessionTokens.insert(token)
         lock.unlock()
+    }
+
+    func removeSessionToken(_ token: String) {
+        guard !token.isEmpty else { return }
+        lock.lock()
+        sessionTokens.remove(token)
+        lock.unlock()
+    }
+
+    func clearSessionTokens() {
+        lock.lock()
+        sessionTokens.removeAll()
+        lock.unlock()
+    }
+
+    func isSessionToken(_ token: String) -> Bool {
+        guard !token.isEmpty else { return false }
+        lock.lock()
+        defer { lock.unlock() }
+        return sessionTokens.contains(token)
     }
 
     func isValidToken(_ token: String) -> Bool {
@@ -584,6 +643,8 @@ private final class LANClientConnection: @unchecked Sendable {
         case webSocket
         case streamingUpload(handle: FileHandle, url: URL, fileName: String, totalBytes: Int64, receivedBytes: Int64, startTime: CFAbsoluteTime, lastProgressReport: CFAbsoluteTime)
         case streamingSpeedUpload(totalBytes: Int64, receivedBytes: Int64)
+        case streamingResponse
+        case closing
         case closed
     }
 
@@ -593,10 +654,25 @@ private final class LANClientConnection: @unchecked Sendable {
     private let sharedState: RemoteServerSharedState
     private let inputExecutor: RemoteInputExecutor
 
+    private let metaLock = NSLock()
+    private var _deviceId: String = ""
+    var currentDeviceId: String {
+        metaLock.lock()
+        defer { metaLock.unlock() }
+        return _deviceId
+    }
+    private func setDeviceId(_ val: String) {
+        metaLock.lock()
+        _deviceId = val
+        metaLock.unlock()
+    }
+
     private var mode: Mode = .httpHeaders
     private var buffer = Data()
     private var isAuthenticated = false
-    private(set) var deviceId: String = ""
+    private var ephemeralSessionToken: String = ""
+    private var failedAuthCountOnSocket: Int = 0
+    private var hasDragLock: Bool = false
     private var deviceName: String = "Mobile"
     private var lastClientIP: String = "LAN"
 
@@ -664,14 +740,33 @@ private final class LANClientConnection: @unchecked Sendable {
     }
 
     private func cleanupAndDisconnect() {
-        if case let .streamingUpload(handle, _, _, _, _, _, _) = mode {
+        if case let .streamingUpload(handle, url, _, totalBytes, receivedBytes, _, _) = mode {
             try? handle.close()
+            if receivedBytes < totalBytes {
+                try? FileManager.default.removeItem(at: url)
+            }
             onTransferProgress(nil)
         }
         guard !isClosed else { return }
         mode = .closed
+        if hasDragLock {
+            hasDragLock = false
+            inputExecutor.mouseClick(button: "left", action: "up")
+        }
+        if !ephemeralSessionToken.isEmpty {
+            sharedState.removeSessionToken(ephemeralSessionToken)
+            ephemeralSessionToken = ""
+        }
         nw.cancel()
         onDisconnect(connectionId)
+    }
+
+    private func finishSendAndClose() {
+        guard !isClosed else { return }
+        mode = .closing
+        nw.send(content: nil, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { [weak self] _ in
+            self?.cleanupAndDisconnect()
+        })
     }
 
     private var isClosed: Bool {
@@ -679,16 +774,34 @@ private final class LANClientConnection: @unchecked Sendable {
         return false
     }
 
+    private var isSendingOrClosing: Bool {
+        switch mode {
+        case .streamingResponse, .closing, .closed:
+            return true
+        default:
+            return false
+        }
+    }
+
     private func receiveNext() {
-        guard !isClosed else { return }
+        guard !isSendingOrClosing else { return }
         nw.receive(minimumIncompleteLength: 1, maximumLength: 262_144) { [weak self] data, _, isComplete, error in
             guard let self = self, !self.isClosed else { return }
             if let data = data, !data.isEmpty {
                 self.handleIncomingBytes(data)
             }
-            if isComplete || error != nil {
+            if let _ = error {
+                self.cleanupAndDisconnect()
+                return
+            }
+            if isComplete {
+                // If we already switched to streaming an HTTP response, ignore client half-close EOF until response finishes!
+                if self.isSendingOrClosing {
+                    return
+                }
                 if case let .streamingUpload(handle, url, fileName, totalBytes, receivedBytes, _, _) = self.mode {
                     try? handle.close()
+                    self.mode = .closing
                     if receivedBytes >= totalBytes && totalBytes > 0 {
                         let rec = ReceivedLANFile(
                             id: url.path,
@@ -699,11 +812,13 @@ private final class LANClientConnection: @unchecked Sendable {
                             fromDevice: self.deviceName
                         )
                         self.onFileReceived(rec)
+                    } else {
+                        try? FileManager.default.removeItem(at: url)
                     }
                     self.onTransferProgress(nil)
                 }
                 self.cleanupAndDisconnect()
-            } else {
+            } else if !self.isSendingOrClosing {
                 self.receiveNext()
             }
         }
@@ -714,6 +829,8 @@ private final class LANClientConnection: @unchecked Sendable {
         case .httpHeaders:
             buffer.append(chunk)
             if buffer.count > 65_536 && buffer.range(of: Data("\r\n\r\n".utf8)) == nil {
+                buffer.removeAll(keepingCapacity: false)
+                mode = .closing
                 sendSimpleHTTP(status: "431 Request Header Fields Too Large", body: "Headers too large")
                 return
             }
@@ -728,8 +845,17 @@ private final class LANClientConnection: @unchecked Sendable {
             let needed = totalBytes - receivedBytes
             let toWrite = needed > 0 ? chunk.prefix(Int(min(Int64(chunk.count), needed))) : Data()
             if !toWrite.isEmpty {
-                try? handle.write(contentsOf: toWrite)
-                receivedBytes += Int64(toWrite.count)
+                do {
+                    try handle.write(contentsOf: toWrite)
+                    receivedBytes += Int64(toWrite.count)
+                } catch {
+                    try? handle.close()
+                    try? FileManager.default.removeItem(at: url)
+                    onTransferProgress(nil)
+                    mode = .closing
+                    sendSimpleHTTP(status: "500 Internal Server Error", contentType: "application/json", body: "{\"error\":\"disk_write_failed\"}", keepAlive: false)
+                    return
+                }
             }
             let now = CFAbsoluteTimeGetCurrent()
             if now - lastReport >= 0.12 {
@@ -778,7 +904,7 @@ private final class LANClientConnection: @unchecked Sendable {
             buffer.append(chunk)
             drainWebSocketFrames()
 
-        case .closed:
+        case .streamingResponse, .closing, .closed:
             break
         }
     }
@@ -820,8 +946,26 @@ private final class LANClientConnection: @unchecked Sendable {
             if let v = item.value { query[item.name] = v }
         }
 
-        // WebSocket Upgrade
+        // WebSocket Upgrade (Protect against Cross-Site WebSocket Hijacking via path & Origin validation)
         if headers["upgrade"]?.lowercased() == "websocket", let wsKey = headers["sec-websocket-key"] {
+            guard path == "/ws" else {
+                sendSimpleHTTP(status: "404 Not Found", body: "Invalid WebSocket path")
+                return
+            }
+            if let origin = headers["origin"], !origin.isEmpty {
+                let originHost = URL(string: origin)?.host?.lowercased() ?? ""
+                let reqHostHeader = headers["host"]?.lowercased() ?? ""
+                let reqHostOnly: String = {
+                    if reqHostHeader.hasPrefix("["), let closeBracket = reqHostHeader.firstIndex(of: "]") {
+                        return String(reqHostHeader[...closeBracket])
+                    }
+                    return String(reqHostHeader.split(separator: ":").first ?? "")
+                }()
+                if originHost.isEmpty || (!reqHostOnly.isEmpty && originHost != reqHostOnly) {
+                    sendSimpleHTTP(status: "403 Forbidden", body: "Cross-origin WebSocket rejected")
+                    return
+                }
+            }
             let accept = computeWebSocketAccept(key: wsKey)
             let resp = "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: \(accept)\r\n\r\n"
             mode = .webSocket
@@ -953,16 +1097,36 @@ private final class LANClientConnection: @unchecked Sendable {
         var endByte: Int64 = max(0, totalSize - 1)
         var isPartial = false
 
-        if let range = rangeHeader?.lowercased(), range.hasPrefix("bytes=") {
-            let spec = String(range.dropFirst("bytes=".count))
+        if totalSize > 0, let range = rangeHeader?.lowercased(), range.hasPrefix("bytes=") {
+            let spec = String(range.dropFirst("bytes=".count)).trimmingCharacters(in: .whitespaces)
             let bounds = spec.split(separator: "-", omittingEmptySubsequences: false)
             if bounds.count == 2 {
-                if let s = Int64(bounds[0]) { startByte = max(0, min(s, endByte)) }
-                if let e = Int64(bounds[1]), e >= startByte { endByte = min(e, totalSize - 1) }
-                isPartial = true
+                if bounds[0].isEmpty, let suffixLen = Int64(bounds[1]), suffixLen > 0 {
+                    startByte = max(0, totalSize - suffixLen)
+                    endByte = totalSize - 1
+                    isPartial = true
+                } else if let s = Int64(bounds[0]), s >= 0 {
+                    if s >= totalSize {
+                        try? handle.close()
+                        let hdr416 = "HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */\(totalSize)\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                        mode = .closing
+                        nw.send(content: Data(hdr416.utf8), completion: .contentProcessed { [weak self] _ in
+                            self?.finishSendAndClose()
+                        })
+                        return
+                    }
+                    startByte = s
+                    if let e = Int64(bounds[1]), e >= startByte {
+                        endByte = min(e, totalSize - 1)
+                    } else {
+                        endByte = totalSize - 1
+                    }
+                    isPartial = true
+                }
             }
         }
 
+        mode = .streamingResponse
         let length = totalSize == 0 ? 0 : (endByte - startByte + 1)
         if startByte > 0 {
             try? handle.seek(toOffset: UInt64(startByte))
@@ -989,15 +1153,19 @@ private final class LANClientConnection: @unchecked Sendable {
     }
 
     private func sendNextFileChunk(handle: FileHandle, remaining: Int64) {
-        if isClosed || remaining <= 0 {
+        if isClosed {
             try? handle.close()
-            cleanupAndDisconnect()
+            return
+        }
+        if remaining <= 0 {
+            try? handle.close()
+            finishSendAndClose()
             return
         }
         let chunkLimit = Int(min(262_144, remaining))
         guard let data = try? handle.read(upToCount: chunkLimit), !data.isEmpty else {
             try? handle.close()
-            cleanupAndDisconnect()
+            finishSendAndClose()
             return
         }
         let nextRemaining = remaining - Int64(data.count)
@@ -1022,6 +1190,7 @@ private final class LANClientConnection: @unchecked Sendable {
     }()
 
     private func streamSpeedTestDownload(totalBytes: Int64) {
+        mode = .streamingResponse
         let hdr = "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nCache-Control: no-store\r\nContent-Length: \(totalBytes)\r\nConnection: close\r\n\r\n"
         nw.send(content: Data(hdr.utf8), completion: .contentProcessed { [weak self] err in
             guard let self = self, err == nil else {
@@ -1035,8 +1204,9 @@ private final class LANClientConnection: @unchecked Sendable {
     }
 
     private func sendNextSpeedChunk(remaining: Int64) {
-        if isClosed || remaining <= 0 {
-            cleanupAndDisconnect()
+        if isClosed { return }
+        if remaining <= 0 {
+            finishSendAndClose()
             return
         }
         let chunk = Self.speedTestPayloadChunk
@@ -1054,12 +1224,15 @@ private final class LANClientConnection: @unchecked Sendable {
     }
 
     private func sendSimpleHTTP(status: String, contentType: String = "text/plain; charset=utf-8", body: String, keepAlive: Bool = false) {
+        if !keepAlive && !isClosed {
+            mode = .closing
+        }
         let bodyData = Data(body.utf8)
         let connHeader = keepAlive ? "keep-alive" : "close"
         let header = "HTTP/1.1 \(status)\r\nContent-Type: \(contentType)\r\nCache-Control: no-store\r\nContent-Length: \(bodyData.count)\r\nConnection: \(connHeader)\r\n\r\n"
         var full = Data(header.utf8)
         full.append(bodyData)
-        nw.send(content: full, completion: .contentProcessed { [weak self] _ in
+        nw.send(content: full, isComplete: !keepAlive, completion: .contentProcessed { [weak self] _ in
             if !keepAlive {
                 self?.cleanupAndDisconnect()
             }
@@ -1073,7 +1246,7 @@ private final class LANClientConnection: @unchecked Sendable {
             switch opcode {
             case 0x8: // Close
                 sendWebSocketFrame(opcode: 0x8, payload: Data())
-                cleanupAndDisconnect()
+                finishSendAndClose()
                 return
             case 0x9: // Ping
                 sendWebSocketFrame(opcode: 0xA, payload: payload)
@@ -1171,11 +1344,12 @@ private final class LANClientConnection: @unchecked Sendable {
 
             if let trusted = sharedState.trustedDevice(forToken: existingToken) {
                 isAuthenticated = true
-                deviceId = trusted.id
+                setDeviceId(trusted.id)
                 deviceName = trusted.name
                 var updated = trusted
                 updated.lastSeenAt = Date()
                 updated.lastIP = lastClientIP
+                sharedState.registerTrustedDeviceImmediate(updated)
                 let client = ActiveRemoteClient(
                     id: connectionId,
                     deviceId: trusted.id,
@@ -1190,39 +1364,79 @@ private final class LANClientConnection: @unchecked Sendable {
                 return
             }
 
-            if sharedState.verifyPairOrPIN(pair: pair, pin: pin) {
-                let newToken = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
-                let devId = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+            if !existingToken.isEmpty && sharedState.isSessionToken(existingToken) {
+                let devId = currentDeviceId.isEmpty ? UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased() : currentDeviceId
                 isAuthenticated = true
-                deviceId = devId
+                setDeviceId(devId)
                 deviceName = safeName
-                var newlyTrusted: TrustedRemoteDevice? = nil
-                if remember {
-                    let dev = TrustedRemoteDevice(
-                        id: devId,
-                        name: safeName,
-                        token: newToken,
-                        platform: "Mobile Browser",
-                        lastIP: lastClientIP,
-                        createdAt: Date(),
-                        lastSeenAt: Date()
-                    )
-                    newlyTrusted = dev
-                } else {
-                    sharedState.addSessionToken(newToken)
-                }
+                ephemeralSessionToken = existingToken
                 let client = ActiveRemoteClient(
                     id: connectionId,
                     deviceId: devId,
                     name: safeName,
                     ip: lastClientIP,
-                    remembered: remember,
+                    remembered: false,
                     connectedAt: Date()
                 )
-                onAuthenticate(client, newlyTrusted)
-                let reply = "{\"type\":\"auth_ok\",\"token\":\"\(newToken)\",\"deviceName\":\"\(escapeJSON(safeName))\",\"remembered\":\(remember ? "true" : "false")}"
+                onAuthenticate(client, nil)
+                let reply = "{\"type\":\"auth_ok\",\"token\":\"\(existingToken)\",\"deviceName\":\"\(escapeJSON(safeName))\",\"remembered\":false}"
                 sendWebSocketFrame(opcode: 0x1, payload: Data(reply.utf8))
                 return
+            }
+
+            // Only count brute-force attempt if client actually supplied a pair secret or PIN
+            if !pair.isEmpty || !pin.isEmpty {
+                switch sharedState.verifyPairOrPIN(pair: pair, pin: pin, clientIP: lastClientIP) {
+                case .success:
+                    let newToken = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+                    let devId = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+                    isAuthenticated = true
+                    setDeviceId(devId)
+                    deviceName = safeName
+                    failedAuthCountOnSocket = 0
+                    var newlyTrusted: TrustedRemoteDevice? = nil
+                    if remember {
+                        let dev = TrustedRemoteDevice(
+                            id: devId,
+                            name: safeName,
+                            token: newToken,
+                            platform: "Mobile Browser",
+                            lastIP: lastClientIP,
+                            createdAt: Date(),
+                            lastSeenAt: Date()
+                        )
+                        sharedState.registerTrustedDeviceImmediate(dev)
+                        newlyTrusted = dev
+                    } else {
+                        ephemeralSessionToken = newToken
+                        sharedState.addSessionToken(newToken)
+                    }
+                    let client = ActiveRemoteClient(
+                        id: connectionId,
+                        deviceId: devId,
+                        name: safeName,
+                        ip: lastClientIP,
+                        remembered: remember,
+                        connectedAt: Date()
+                    )
+                    onAuthenticate(client, newlyTrusted)
+                    let reply = "{\"type\":\"auth_ok\",\"token\":\"\(newToken)\",\"deviceName\":\"\(escapeJSON(safeName))\",\"remembered\":\(remember ? "true" : "false")}"
+                    sendWebSocketFrame(opcode: 0x1, payload: Data(reply.utf8))
+                    return
+
+                case .lockedOut(let secs):
+                    sendWebSocketFrame(opcode: 0x1, payload: Data("{\"type\":\"auth_required\",\"reason\":\"Nhập sai mã PIN quá nhiều lần. Vui lòng đợi \(secs) giây rồi thử lại.\"}".utf8))
+                    finishSendAndClose()
+                    return
+
+                case .invalid:
+                    failedAuthCountOnSocket += 1
+                    sendWebSocketFrame(opcode: 0x1, payload: Data("{\"type\":\"auth_required\",\"reason\":\"Mã PIN hoặc mã QR không đúng. Vui lòng kiểm tra lại trên True Mac.\"}".utf8))
+                    if failedAuthCountOnSocket >= 3 {
+                        finishSendAndClose()
+                    }
+                    return
+                }
             }
 
             sendWebSocketFrame(opcode: 0x1, payload: Data("{\"type\":\"auth_required\",\"reason\":\"Thiết bị chưa được ghi nhớ hoặc mã QR đã đổi. Nhập mã PIN trên True Mac hoặc quét QR lại.\"}".utf8))
@@ -1244,6 +1458,9 @@ private final class LANClientConnection: @unchecked Sendable {
         case "click":
             let btn = obj["button"] as? String ?? "left"
             let action = obj["action"] as? String ?? "click"
+            if btn == "left" {
+                hasDragLock = (action == "down")
+            }
             inputExecutor.mouseClick(button: btn, action: action)
 
         case "scroll":
@@ -1268,7 +1485,7 @@ private final class LANClientConnection: @unchecked Sendable {
             let nextName = (obj["name"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             if !nextName.isEmpty {
                 deviceName = String(nextName.prefix(40))
-                onRenameDevice(deviceId, deviceName)
+                onRenameDevice(currentDeviceId, deviceName)
             }
 
         case "speedtest_report":

@@ -1079,15 +1079,22 @@ final class StorageCleanerService: ObservableObject {
         if !app.bundleID.isEmpty {
             let running = NSRunningApplication.runningApplications(withBundleIdentifier: app.bundleID)
             for inst in running {
-                if !inst.terminate() {
-                    _ = inst.forceTerminate()
-                }
+                _ = inst.terminate()
             }
         }
 
         Task.detached(priority: .userInitiated) { [weak self] in
             if !app.bundleID.isEmpty {
-                try? await Task.sleep(nanoseconds: 250_000_000)
+                try? await Task.sleep(nanoseconds: 400_000_000)
+                let stillRunning = await MainActor.run {
+                    NSRunningApplication.runningApplications(withBundleIdentifier: app.bundleID)
+                }
+                for inst in stillRunning where !inst.isTerminated {
+                    _ = await MainActor.run { inst.forceTerminate() }
+                }
+                if !stillRunning.isEmpty {
+                    try? await Task.sleep(nanoseconds: 150_000_000)
+                }
             }
             let fm = FileManager.default
             var freedBytes: Int64 = 0
@@ -1264,11 +1271,17 @@ final class StorageCleanerService: ObservableObject {
         let appName = app.url.deletingPathExtension().lastPathComponent
         let cleanName = app.name.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        // Exact token matching for safely identifying leftover folders & plists
+        // Exact token-boundary matching for safely identifying leftover folders & plists
+        // (Avoids raw substring matching so uninstalling `com.foo.App` NEVER touches `com.foo.AppPro`!)
         func matchesToken(_ folderName: String, allowAppName: Bool) -> Bool {
             let lower = folderName.lowercased()
             if !bundleLower.isEmpty && bundleLower.count >= 5 {
-                if lower == bundleLower || lower.hasPrefix(bundleLower + ".") || lower.hasPrefix(bundleLower + "-") || lower.contains("." + bundleLower) || lower.contains(bundleLower) {
+                if lower == bundleLower
+                    || lower == bundleLower + ".plist"
+                    || lower.hasPrefix(bundleLower + ".")
+                    || lower.hasPrefix(bundleLower + "-")
+                    || lower.hasSuffix("." + bundleLower)
+                    || lower.contains("." + bundleLower + ".") {
                     return true
                 }
             }

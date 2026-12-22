@@ -7,6 +7,7 @@ import IOKit.hid
 @main
 struct TrueMacEntry {
     static func main() {
+        signal(SIGPIPE, SIG_IGN)
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate
@@ -41,6 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let vietnameseInput = VietnameseInputService()
 
     private var cancellables = Set<AnyCancellable>()
+    private var pendingSettingsLayoutRefresh: Bool = false
     nonisolated(unsafe) private var outsideClickMonitor: Any?
     nonisolated(unsafe) private var appSwitchObserver: NSObjectProtocol?
     nonisolated(unsafe) private var resignActiveObserver: NSObjectProtocol?
@@ -176,7 +178,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    /// Detects if the app was launched from ~/Downloads or macOS App Translocation and offers a 1-click move to /Applications.
+    /// Detects if the app was launched from ~/Downloads, a mounted DMG (/Volumes/), or macOS App Translocation and offers a 1-click move to /Applications.
     @discardableResult
     private func offerMoveToApplicationsIfNeeded() -> Bool {
         let bundleURL = Bundle.main.bundleURL.standardizedFileURL
@@ -184,13 +186,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let downloadsPath = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads").path
         let isTranslocated = path.contains("/AppTranslocation/")
         let isInDownloads = path.hasPrefix(downloadsPath + "/")
-        guard isTranslocated || isInDownloads else { return false }
+        let isOnMountedDMG = path.hasPrefix("/Volumes/")
+        guard isTranslocated || isInDownloads || isOnMountedDMG else { return false }
 
         let targetURL = URL(fileURLWithPath: "/Applications/TrueMac.app")
+        let stagingURL = URL(fileURLWithPath: "/Applications/.TrueMac-installing.app")
         let alert = NSAlert()
         alert.alertStyle = .informational
         alert.messageText = "Chuyển True Mac vào thư mục Applications?"
-        alert.informativeText = "Bạn đang mở True Mac trực tiếp từ thư mục Tải về hoặc vùng tạm macOS. Chuyển vào thư mục Applications giúp giữ ổn định quyền Trợ năng và tự động cập nhật mượt mà."
+        alert.informativeText = "Bạn đang mở True Mac trực tiếp từ bộ cài DMG, thư mục Tải về hoặc vùng tạm macOS. Chuyển vào thư mục Applications giúp giữ ổn định quyền Trợ năng và tự động cập nhật mượt mà."
         alert.addButton(withTitle: "Chuyển vào Applications & Mở lại")
         alert.addButton(withTitle: "Để sau")
         NSApp.activate(ignoringOtherApps: true)
@@ -198,7 +202,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         let fm = FileManager.default
         do {
-            // If running from AppTranslocation, try resolving ~/Downloads/TrueMac.app so we move cleanly instead of copying a translocated mount
+            // If running from AppTranslocation, try resolving ~/Downloads/TrueMac.app so we copy cleanly
             var sourceURL = bundleURL
             if isTranslocated {
                 let dlCandidate = URL(fileURLWithPath: downloadsPath).appendingPathComponent(bundleURL.lastPathComponent)
@@ -207,10 +211,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 }
             }
 
+            // Stage copy first so an existing /Applications/TrueMac.app is never deleted if copy fails!
+            try? fm.removeItem(at: stagingURL)
+            try fm.copyItem(at: sourceURL, to: stagingURL)
             if fm.fileExists(atPath: targetURL.path) {
-                try fm.removeItem(at: targetURL)
+                _ = try fm.replaceItemAt(targetURL, withItemAt: stagingURL)
+            } else {
+                try fm.moveItem(at: stagingURL, to: targetURL)
             }
-            try fm.copyItem(at: sourceURL, to: targetURL)
 
             let openProc = Process()
             openProc.executableURL = URL(fileURLWithPath: "/usr/bin/open")
@@ -219,6 +227,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             NSApp.terminate(nil)
             return true
         } catch {
+            try? fm.removeItem(at: stagingURL)
             NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications"))
             return false
         }
@@ -354,8 +363,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         settings.objectWillChange
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
-                DispatchQueue.main.async {
-                    self?.dockBarController?.refreshLayout(animated: true)
+                guard let self = self, !self.pendingSettingsLayoutRefresh else { return }
+                self.pendingSettingsLayoutRefresh = true
+                DispatchQueue.main.async { [weak self] in
+                    guard let self = self else { return }
+                    self.pendingSettingsLayoutRefresh = false
+                    self.dockBarController?.refreshLayout(animated: true)
                 }
             }
             .store(in: &cancellables)
@@ -521,8 +534,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func openTabFromStatusBar(_ tab: TrueMacTab) {
-        if let btn = statusItem?.button {
+        let screen = statusItem?.button?.window?.screen ?? NSScreen.main ?? NSScreen.screens.first
+        let menuBarAlwaysVisible: Bool = {
+            guard let scr = screen else { return false }
+            return (scr.frame.maxY - scr.visibleFrame.maxY) >= 16.0
+        }()
+
+        if menuBarAlwaysVisible, let btn = statusItem?.button, btn.window != nil {
             openPopoverAboveDock(tab: tab, anchorView: btn, preferredEdge: .minY)
+        } else if let dockView = dockBarController?.primaryAnchorView {
+            openPopoverAboveDock(tab: tab, anchorView: dockView, preferredEdge: dockBarController.preferredPopoverEdge)
         } else {
             navigation.selectedTab = tab
             openStandaloneWindow()

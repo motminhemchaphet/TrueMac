@@ -79,6 +79,7 @@ private final class InputTapWorker: @unchecked Sendable {
     private var runLoopSource: CFRunLoopSource?
     private var thread: Thread?
     private var isRunningFlag: Bool = false
+    private var isStartingFlag: Bool = false
 
     var onToggleShortcutPressed: (@Sendable () -> Void)?
     var onDebugUpdate: (@Sendable (String, String, BrowserInputContext) -> Void)?
@@ -266,11 +267,15 @@ private final class InputTapWorker: @unchecked Sendable {
 
     func start() {
         lock.lock()
-        if isRunningFlag {
+        if isRunningFlag || isStartingFlag {
+            let alreadyRunning = isRunningFlag
             lock.unlock()
-            ensureTapEnabled()
+            if alreadyRunning {
+                ensureTapEnabled()
+            }
             return
         }
+        isStartingFlag = true
         lock.unlock()
 
         let workerThread = Thread { [weak self] in
@@ -293,6 +298,7 @@ private final class InputTapWorker: @unchecked Sendable {
         runLoopSource = nil
         runLoop = nil
         isRunningFlag = false
+        isStartingFlag = false
         engine.reset()
         lock.unlock()
 
@@ -328,6 +334,7 @@ private final class InputTapWorker: @unchecked Sendable {
         ) else {
             lock.lock()
             isRunningFlag = false
+            isStartingFlag = false
             lock.unlock()
             onTapStateChanged?(false, "macOS chưa cho phép tạo CGEventTap (hãy bật True Mac trong Accessibility rồi Khởi động lại App)")
             return
@@ -343,6 +350,7 @@ private final class InputTapWorker: @unchecked Sendable {
         self.runLoop = rl
         self.runLoopSource = src
         self.isRunningFlag = true
+        self.isStartingFlag = false
         lock.unlock()
 
         onTapStateChanged?(true, "")

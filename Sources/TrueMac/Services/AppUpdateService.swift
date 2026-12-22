@@ -153,51 +153,91 @@ final class AppUpdateService: ObservableObject {
 
                 self.state = .downloading(progressText: "Đang giải nén & kiểm tra chữ ký ứng dụng...")
 
+                let expectedBundleID = Bundle.main.bundleIdentifier ?? "com.truemac.app"
+                let assetFileName = release.assetName ?? "TrueMac-update.zip"
+                let prep = try await Task.detached(priority: .userInitiated) { () -> (workDir: URL, zipDest: URL, newAppURL: URL, unpackOK: Bool, signOK: Bool) in
+                    let fm = FileManager.default
+                    let workDir = fm.temporaryDirectory.appendingPathComponent("TrueMacUpdate-\(UUID().uuidString)", isDirectory: true)
+                    try fm.createDirectory(at: workDir, withIntermediateDirectories: true)
+
+                    let zipDest = workDir.appendingPathComponent(assetFileName)
+                    try? fm.removeItem(at: zipDest)
+                    try fm.moveItem(at: tempZipURL, to: zipDest)
+
+                    let extractDir = workDir.appendingPathComponent("extracted", isDirectory: true)
+                    try fm.createDirectory(at: extractDir, withIntermediateDirectories: true)
+
+                    let unzipProc = Process()
+                    unzipProc.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+                    unzipProc.arguments = ["-x", "-k", zipDest.path, extractDir.path]
+                    unzipProc.standardOutput = FileHandle.nullDevice
+                    unzipProc.standardError = FileHandle.nullDevice
+                    try unzipProc.run()
+                    unzipProc.waitUntilExit()
+
+                    let newAppURL = extractDir.appendingPathComponent("TrueMac.app")
+                    let exePath = newAppURL.appendingPathComponent("Contents/MacOS/TrueMac").path
+                    let newBundle = Bundle(url: newAppURL)
+                    let unpackOK = unzipProc.terminationStatus == 0
+                        && fm.isExecutableFile(atPath: exePath)
+                        && (newBundle?.bundleIdentifier == expectedBundleID)
+
+                    var signOK = false
+                    if unpackOK {
+                        let csProc = Process()
+                        csProc.executableURL = URL(fileURLWithPath: "/usr/bin/codesign")
+                        csProc.arguments = ["--verify", "--deep", "--strict", newAppURL.path]
+                        csProc.standardOutput = FileHandle.nullDevice
+                        csProc.standardError = FileHandle.nullDevice
+                        if (try? csProc.run()) != nil {
+                            csProc.waitUntilExit()
+                            signOK = (csProc.terminationStatus == 0)
+                        }
+                    }
+                    return (workDir, zipDest, newAppURL, unpackOK, signOK)
+                }.value
+
                 let fm = FileManager.default
-                let workDir = fm.temporaryDirectory.appendingPathComponent("TrueMacUpdate-\(UUID().uuidString)", isDirectory: true)
-                try fm.createDirectory(at: workDir, withIntermediateDirectories: true)
+                let workDir = prep.workDir
+                let zipDest = prep.zipDest
+                let newAppURL = prep.newAppURL
 
-                let zipDest = workDir.appendingPathComponent(release.assetName ?? "TrueMac-update.zip")
-                try? fm.removeItem(at: zipDest)
-                try fm.moveItem(at: tempZipURL, to: zipDest)
-
-                let extractDir = workDir.appendingPathComponent("extracted", isDirectory: true)
-                try fm.createDirectory(at: extractDir, withIntermediateDirectories: true)
-
-                let unzipProc = Process()
-                unzipProc.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
-                unzipProc.arguments = ["-x", "-k", zipDest.path, extractDir.path]
-                try unzipProc.run()
-                unzipProc.waitUntilExit()
-
-                let newAppURL = extractDir.appendingPathComponent("TrueMac.app")
-                guard unzipProc.terminationStatus == 0, fm.fileExists(atPath: newAppURL.path) else {
+                guard prep.unpackOK && prep.signOK else {
                     // Fallback: copy zip to Downloads and reveal in Finder
                     let dlFolder = fm.homeDirectoryForCurrentUser.appendingPathComponent("Downloads")
                     let savedZip = dlFolder.appendingPathComponent(zipDest.lastPathComponent)
                     try? fm.removeItem(at: savedZip)
                     try? fm.copyItem(at: zipDest, to: savedZip)
+                    try? fm.removeItem(at: workDir)
                     NSWorkspace.shared.activateFileViewerSelecting([savedZip])
-                    self.state = .error("Đã tải tệp về Downloads, vui lòng giải nén thủ công.")
+                    self.state = .error(prep.unpackOK
+                        ? "Tệp cập nhật không vượt qua kiểm tra chữ ký codesign. Đã lưu bản ZIP vào Downloads để kiểm tra thủ công."
+                        : "Đã tải tệp về Downloads, vui lòng giải nén thủ công.")
                     return
                 }
 
                 let targetAppURL = Bundle.main.bundleURL
                 if targetAppURL.pathExtension.lowercased() == "app",
                    fm.isWritableFile(atPath: targetAppURL.deletingLastPathComponent().path) {
-                    // Perform clean self-update swap via detached helper shell script and relaunch!
+                    // Perform atomic staged self-update swap via detached helper shell script and relaunch!
                     let pid = ProcessInfo.processInfo.processIdentifier
                     let scriptPath = workDir.appendingPathComponent("apply_update.sh").path
                     let srcEsc = newAppURL.path.replacingOccurrences(of: "'", with: "'\\''")
                     let dstEsc = targetAppURL.path.replacingOccurrences(of: "'", with: "'\\''")
+                    let stageEsc = (targetAppURL.path + ".updating").replacingOccurrences(of: "'", with: "'\\''")
                     let workEsc = workDir.path.replacingOccurrences(of: "'", with: "'\\''")
 
                     let script = """
                     #!/bin/zsh
                     while kill -0 \(pid) 2>/dev/null; do sleep 0.2; done
-                    rm -rf '\(dstEsc)'
-                    ditto '\(srcEsc)' '\(dstEsc)'
-                    open '\(dstEsc)'
+                    rm -rf '\(stageEsc)'
+                    if ditto '\(srcEsc)' '\(stageEsc)'; then
+                        rm -rf '\(dstEsc)' && mv '\(stageEsc)' '\(dstEsc)'
+                        open '\(dstEsc)'
+                    else
+                        rm -rf '\(stageEsc)'
+                        open '\(dstEsc)'
+                    fi
                     rm -rf '\(workEsc)'
                     """
                     try script.write(toFile: scriptPath, atomically: true, encoding: .utf8)

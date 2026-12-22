@@ -114,7 +114,8 @@ struct ProcessInspectorView: View {
             Divider()
 
             // Process List (Highest First)
-            if currentItems.isEmpty {
+            let items = currentItems
+            if items.isEmpty {
                 VStack(spacing: 8) {
                     Spacer()
                     Image(systemName: selectedKind.icon)
@@ -127,10 +128,11 @@ struct ProcessInspectorView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
+                let firstItem = items.first
                 ScrollView {
                     LazyVStack(spacing: 4) {
-                        ForEach(Array(currentItems.enumerated()), id: \.element.id) { index, item in
-                            processRow(rank: index + 1, item: item)
+                        ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                            processRow(rank: index + 1, item: item, firstItem: firstItem)
                         }
                     }
                     .padding(.horizontal, 14)
@@ -139,15 +141,15 @@ struct ProcessInspectorView: View {
             }
         }
         .onAppear {
-            processMonitor.startMonitoring()
+            processMonitor.retainMonitoring()
         }
         .onDisappear {
-            processMonitor.stopMonitoring()
+            processMonitor.releaseMonitoring()
         }
     }
 
-    private func processRow(rank: Int, item: ProcessUsageItem) -> some View {
-        let barRatio = progressRatio(for: item)
+    private func processRow(rank: Int, item: ProcessUsageItem, firstItem: ProcessUsageItem?) -> some View {
+        let barRatio = progressRatio(for: item, firstItem: firstItem)
         let isSelfOrSystemCore = (item.pid <= 1 || item.pid == ProcessInfo.processInfo.processIdentifier)
 
         return HStack(spacing: 9) {
@@ -274,20 +276,20 @@ struct ProcessInspectorView: View {
         }
     }
 
-    private func progressRatio(for item: ProcessUsageItem) -> Double {
+    private func progressRatio(for item: ProcessUsageItem, firstItem: ProcessUsageItem?) -> Double {
         switch selectedKind {
         case .cpu:
-            let top = max(5.0, currentItems.first?.cpuTotalPercent ?? 100.0)
+            let top = max(5.0, firstItem?.cpuTotalPercent ?? 100.0)
             return item.cpuTotalPercent / top
         case .gpu:
-            let top = max(5.0, currentItems.first?.gpuPercent ?? 100.0)
+            let top = max(5.0, firstItem?.gpuPercent ?? 100.0)
             if item.gpuPercent > 0.05 {
                 return item.gpuPercent / top
             }
-            let topSec = max(1.0, currentItems.first?.gpuTotalSeconds ?? 1.0)
+            let topSec = max(1.0, firstItem?.gpuTotalSeconds ?? 1.0)
             return (item.gpuTotalSeconds / topSec) * 0.35
         case .ram:
-            let top = max(100.0, currentItems.first?.memoryMB ?? 1024.0)
+            let top = max(100.0, firstItem?.memoryMB ?? 1024.0)
             return item.memoryMB / top
         }
     }
@@ -308,17 +310,7 @@ struct ProcessInspectorView: View {
     }
 
     private func processIconView(_ item: ProcessUsageItem) -> some View {
-        let img: NSImage = {
-            if let app = NSRunningApplication(processIdentifier: item.pid), let icon = app.icon {
-                return icon
-            }
-            if let bid = item.bundleID,
-               let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bid) {
-                return NSWorkspace.shared.icon(forFile: url.path)
-            }
-            return NSImage(systemSymbolName: "gearshape.2.fill", accessibilityDescription: nil) ?? NSImage()
-        }()
-        return Image(nsImage: img)
+        Image(nsImage: processMonitor.cachedIcon(for: item))
             .resizable()
             .aspectRatio(contentMode: .fit)
     }

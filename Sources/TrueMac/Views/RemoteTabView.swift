@@ -694,7 +694,7 @@ struct RemoteTabView: View {
                     .foregroundStyle(.red)
             }
 
-            if let res = benchmark.lastResult, res.uploadMbps == nil {
+            if let res = benchmark.lastResult, res.mode == .routerOrHost {
                 hostResultView(res)
             }
         }
@@ -772,7 +772,7 @@ struct RemoteTabView: View {
                     .foregroundStyle(.red)
             }
 
-            if let res = benchmark.lastResult, res.uploadMbps != nil || res.downloadMbps != nil {
+            if let res = benchmark.lastResult, res.mode == .nasVolume {
                 hostResultView(res)
             }
         }
@@ -799,7 +799,7 @@ struct RemoteTabView: View {
                         color: .green
                     )
                 }
-                if res.pingAvgMs > 0 || res.packetLossPercent < 100 {
+                if res.hasPingStats && (res.pingAvgMs > 0 || res.packetLossPercent < 100) {
                     speedStatBox(
                         title: "Ping TB / Min-Max",
                         value: String(format: "%.2f ms", res.pingAvgMs),
@@ -907,6 +907,7 @@ struct RemoteTabView: View {
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
         panel.prompt = "Chọn thư mục NAS / SMB"
+        NSApp.activate(ignoringOtherApps: true)
         if panel.runModal() == .OK, let url = panel.url {
             selectedNASPath = url.path
         }
@@ -953,6 +954,7 @@ struct RemoteTabView: View {
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = true
         panel.prompt = "Chia sẻ qua LAN"
+        NSApp.activate(ignoringOtherApps: true)
         if panel.runModal() == .OK {
             remote.addSharedURLs(panel.urls)
         }
@@ -965,6 +967,7 @@ struct RemoteTabView: View {
         panel.canCreateDirectories = true
         panel.allowsMultipleSelection = false
         panel.prompt = "Chọn thư mục lưu file"
+        NSApp.activate(ignoringOtherApps: true)
         if panel.runModal() == .OK, let url = panel.url {
             settings.remoteReceiveFolderPath = url.path
             remote.ensureReceiveFolderExists()

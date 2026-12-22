@@ -109,16 +109,22 @@ final class SMCWriter {
 
     func setFanManual(index: Int, rpm: Double) -> String {
         guard index >= 0 && index < 8 else { return "ERR invalid_fan_index" }
+        guard rpm.isFinite else { return "ERR invalid_rpm" }
+
+        let tgKey = "F\(index)Tg"
+        guard let tgInfo = getKeyInfo(tgKey) else {
+            return "ERR missing_target_key"
+        }
 
         // Read safe bounds from hardware
         let minKey = "F\(index)Mn"
         let maxKey = "F\(index)Mx"
         var minRPM = 1000.0
         var maxRPM = 5000.0
-        if let mn = readKey(minKey), let v = decodeFloat(dataType: mn.dataType, bytes: mn.bytes) {
+        if let mn = readKey(minKey), let v = decodeFloat(dataType: mn.dataType, bytes: mn.bytes), v.isFinite {
             minRPM = v
         }
-        if let mx = readKey(maxKey), let v = decodeFloat(dataType: mx.dataType, bytes: mx.bytes) {
+        if let mx = readKey(maxKey), let v = decodeFloat(dataType: mx.dataType, bytes: mx.bytes), v.isFinite {
             maxRPM = v
         }
         let clampedRPM = max(minRPM, min(maxRPM, rpm))
@@ -132,7 +138,9 @@ final class SMCWriter {
         let mdKey = "F\(index)Md"
         var modeSet = false
         if getKeyInfo(mdKey) != nil {
-            modeSet = writeKey(mdKey, bytes: [1])
+            if writeKey(mdKey, bytes: [1]) {
+                modeSet = true
+            }
         }
         if let fsInfo = readKey("FS! "), fsInfo.bytes.count >= 2 {
             var mask = (UInt16(fsInfo.bytes[0]) << 8) | UInt16(fsInfo.bytes[1])
@@ -141,19 +149,31 @@ final class SMCWriter {
                 modeSet = true
             }
         }
+        guard modeSet else {
+            return "ERR mode_failed (need_root)"
+        }
 
         // Write target RPM
-        let tgKey = "F\(index)Tg"
-        guard let tgInfo = getKeyInfo(tgKey) else {
-            return "ERR missing_target_key"
-        }
         let encoded = encodeRPM(clampedRPM, dataType: tgInfo.dataType)
         let ok = writeKey(tgKey, bytes: encoded)
         if ok {
-            return "OK set fan=\(index) rpm=\(Int(clampedRPM)) mode=\(modeSet ? 1 : 0)"
+            return "OK set fan=\(index) rpm=\(Int(clampedRPM)) mode=1"
         } else {
             return "ERR write_failed (need_root)"
         }
+    }
+
+    private func anyFanStillManual() -> Bool {
+        if let fsInfo = readKey("FS! "), fsInfo.bytes.count >= 2 {
+            let mask = (UInt16(fsInfo.bytes[0]) << 8) | UInt16(fsInfo.bytes[1])
+            if mask != 0 { return true }
+        }
+        for i in 0..<6 {
+            if let md = readKey("F\(i)Md"), let b = md.bytes.first, b != 0 {
+                return true
+            }
+        }
+        return false
     }
 
     func setFanAuto(index: Int) -> String {
@@ -161,7 +181,7 @@ final class SMCWriter {
         var ok = false
         let mdKey = "F\(index)Md"
         if getKeyInfo(mdKey) != nil {
-            ok = writeKey(mdKey, bytes: [0])
+            if writeKey(mdKey, bytes: [0]) { ok = true }
         }
         if let fsInfo = readKey("FS! "), fsInfo.bytes.count >= 2 {
             var mask = (UInt16(fsInfo.bytes[0]) << 8) | UInt16(fsInfo.bytes[1])
@@ -170,10 +190,28 @@ final class SMCWriter {
                 ok = true
             }
         }
-        if getKeyInfo("Ftst") != nil {
+        if !anyFanStillManual(), getKeyInfo("Ftst") != nil {
             _ = writeKey("Ftst", bytes: [0])
         }
         return ok ? "OK auto fan=\(index)" : "ERR auto_failed (need_root)"
+    }
+
+    @discardableResult
+    func restoreAllFansAuto() -> String {
+        var anyOK = false
+        if let fsInfo = readKey("FS! "), fsInfo.bytes.count >= 2 {
+            if writeKey("FS! ", bytes: [0, 0]) { anyOK = true }
+        }
+        for i in 0..<6 {
+            let mdKey = "F\(i)Md"
+            if getKeyInfo(mdKey) != nil {
+                if writeKey(mdKey, bytes: [0]) { anyOK = true }
+            }
+        }
+        if getKeyInfo("Ftst") != nil {
+            if writeKey("Ftst", bytes: [0]) { anyOK = true }
+        }
+        return anyOK ? "OK auto all" : "OK auto noop"
     }
 }
 
@@ -181,22 +219,88 @@ final class SMCWriter {
 
 let socketPath = "/var/run/truemac-smc.sock"
 
+final class DaemonWatchdog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var manualActive = false
+    private var lastCommandTime: CFAbsoluteTime = CFAbsoluteTimeGetCurrent()
+
+    func recordManualSet() {
+        lock.lock()
+        manualActive = true
+        lastCommandTime = CFAbsoluteTimeGetCurrent()
+        lock.unlock()
+    }
+
+    func recordHeartbeat() {
+        lock.lock()
+        lastCommandTime = CFAbsoluteTimeGetCurrent()
+        lock.unlock()
+    }
+
+    func recordAutoReset() {
+        lock.lock()
+        manualActive = false
+        lock.unlock()
+    }
+
+    func shouldFailSafeToAuto(timeoutSeconds: Double = 45.0) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard manualActive else { return false }
+        if CFAbsoluteTimeGetCurrent() - lastCommandTime > timeoutSeconds {
+            manualActive = false
+            return true
+        }
+        return false
+    }
+}
+
+let daemonWatchdog = DaemonWatchdog()
+let smcLock = NSLock()
+
+func isAuthorizedPeer(_ clientFD: Int32) -> Bool {
+    var euid: uid_t = 0
+    var egid: gid_t = 0
+    guard getpeereid(clientFD, &euid, &egid) == 0 else { return false }
+    if euid == 0 { return true }
+    var st = stat()
+    if stat("/dev/console", &st) == 0, st.st_uid == euid {
+        return true
+    }
+    return false
+}
+
 func handleCommand(_ raw: String, writer: SMCWriter) -> String {
     let parts = raw.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: " ").map(String.init)
     guard let cmd = parts.first else { return "ERR empty" }
+    smcLock.lock()
+    defer { smcLock.unlock() }
     switch cmd {
     case "ping":
-        return "PONG truemac-smc-helper v1"
+        daemonWatchdog.recordHeartbeat()
+        return "PONG truemac-smc-helper v2"
     case "set":
         guard parts.count >= 3,
               let idx = Int(parts[1]),
-              let rpm = Double(parts[2]) else {
+              let rpm = Double(parts[2]),
+              rpm.isFinite else {
             return "ERR usage: set <fanIndex> <rpm>"
         }
-        return writer.setFanManual(index: idx, rpm: rpm)
+        let res = writer.setFanManual(index: idx, rpm: rpm)
+        if res.hasPrefix("OK") {
+            daemonWatchdog.recordManualSet()
+        }
+        return res
     case "auto":
-        let idx = parts.count >= 2 ? (Int(parts[1]) ?? 0) : 0
-        return writer.setFanAuto(index: idx)
+        if parts.count < 2 || parts[1] == "all" {
+            daemonWatchdog.recordAutoReset()
+            return writer.restoreAllFansAuto()
+        }
+        guard let idx = Int(parts[1]) else {
+            return "ERR invalid_fan_index"
+        }
+        let res = writer.setFanAuto(index: idx)
+        return res
     default:
         return "ERR unknown_command"
     }
@@ -230,7 +334,7 @@ func runDaemon(writer: SMCWriter) -> Never {
         exit(1)
     }
 
-    // Allow non-root TrueMac GUI app to send restricted fan commands
+    // Restrict socket access; peer UID is strictly verified via getpeereid() against /dev/console owner
     chmod(socketPath, 0o666)
     guard listen(fd, 16) == 0 else {
         fputs("Failed to listen on socket\n", stderr)
@@ -238,14 +342,59 @@ func runDaemon(writer: SMCWriter) -> Never {
     }
 
     signal(SIGPIPE, SIG_IGN)
-    signal(SIGTERM) { _ in
+    signal(SIGTERM, SIG_IGN)
+    signal(SIGINT, SIG_IGN)
+
+    let sigQueue = DispatchQueue(label: "com.truemac.smchelper.signals")
+    let termSrc = DispatchSource.makeSignalSource(signal: SIGTERM, queue: sigQueue)
+    termSrc.setEventHandler {
+        smcLock.lock()
+        _ = writer.restoreAllFansAuto()
+        smcLock.unlock()
         unlink(socketPath)
         exit(0)
     }
+    termSrc.resume()
+
+    let intSrc = DispatchSource.makeSignalSource(signal: SIGINT, queue: sigQueue)
+    intSrc.setEventHandler {
+        smcLock.lock()
+        _ = writer.restoreAllFansAuto()
+        smcLock.unlock()
+        unlink(socketPath)
+        exit(0)
+    }
+    intSrc.resume()
+
+    // Watchdog: if GUI client crashes or vanishes for > 45s while manual fan control was active, revert to macOS Auto!
+    let wdTimer = DispatchSource.makeTimerSource(queue: sigQueue)
+    wdTimer.schedule(deadline: .now() + 10, repeating: 10)
+    wdTimer.setEventHandler {
+        if daemonWatchdog.shouldFailSafeToAuto(timeoutSeconds: 45.0) {
+            smcLock.lock()
+            _ = writer.restoreAllFansAuto()
+            smcLock.unlock()
+        }
+    }
+    wdTimer.resume()
 
     while true {
         let client = accept(fd, nil, nil)
         if client < 0 { continue }
+
+        var one: Int32 = 1
+        setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
+        var tv = timeval(tv_sec: 1, tv_usec: 500_000)
+        setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
+        setsockopt(client, SOL_SOCKET, SO_SNDTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
+
+        guard isAuthorizedPeer(client) else {
+            let errMsg = "ERR unauthorized_peer\n"
+            _ = errMsg.withCString { write(client, $0, strlen($0)) }
+            close(client)
+            continue
+        }
+
         var buffer = [UInt8](repeating: 0, count: 256)
         let n = read(client, &buffer, buffer.count - 1)
         if n > 0 {

@@ -10,24 +10,29 @@ final class RemoteInputExecutor: @unchecked Sendable {
     private var isLeftDown: Bool = false
 
     func moveMouse(dx: Double, dy: Double) {
+        guard dx.isFinite, dy.isFinite else { return }
+        let safeDX = max(-10_000.0, min(10_000.0, dx))
+        let safeDY = max(-10_000.0, min(10_000.0, dy))
+
         lock.lock()
         defer { lock.unlock() }
 
         let current = CGEvent(source: nil)?.location ?? currentQuartzCursorLocation()
-        remX += dx
-        remY += dy
-        let stepX = remX
-        let stepY = remY
-        remX = stepX.truncatingRemainder(dividingBy: 1.0)
-        remY = stepY.truncatingRemainder(dividingBy: 1.0)
+        remX += safeDX
+        remY += safeDY
+        let moveX = remX.rounded(.towardZero)
+        let moveY = remY.rounded(.towardZero)
+        remX -= moveX
+        remY -= moveY
+        guard moveX != 0 || moveY != 0 else { return }
 
-        let rawTarget = CGPoint(x: current.x + stepX, y: current.y + stepY)
+        let rawTarget = CGPoint(x: current.x + moveX, y: current.y + moveY)
         let clamped = clampToDisplays(rawTarget)
         let type: CGEventType = isLeftDown ? .leftMouseDragged : .mouseMoved
 
         guard let ev = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: clamped, mouseButton: .left) else { return }
-        ev.setIntegerValueField(.mouseEventDeltaX, value: Int64(stepX.rounded()))
-        ev.setIntegerValueField(.mouseEventDeltaY, value: Int64(stepY.rounded()))
+        ev.setIntegerValueField(.mouseEventDeltaX, value: Int64(moveX))
+        ev.setIntegerValueField(.mouseEventDeltaY, value: Int64(moveY))
         ev.post(tap: .cghidEventTap)
     }
 
@@ -81,8 +86,11 @@ final class RemoteInputExecutor: @unchecked Sendable {
     }
 
     func scroll(dx: Double, dy: Double) {
-        let pxY = Int32(dy.rounded())
-        let pxX = Int32(dx.rounded())
+        guard dx.isFinite, dy.isFinite else { return }
+        let clampedDX = max(-10_000.0, min(10_000.0, dx))
+        let clampedDY = max(-10_000.0, min(10_000.0, dy))
+        let pxY = Int32(clampedDY.rounded())
+        let pxX = Int32(clampedDX.rounded())
         guard pxX != 0 || pxY != 0 else { return }
         guard let ev = CGEvent(
             scrollWheelEvent2Source: nil,
@@ -102,7 +110,10 @@ final class RemoteInputExecutor: @unchecked Sendable {
         var idx = 0
         let chunkSize = 16
         while idx < units.count {
-            let end = min(units.count, idx + chunkSize)
+            var end = min(units.count, idx + chunkSize)
+            if end < units.count && UTF16.isLeadSurrogate(units[end - 1]) && end > idx + 1 {
+                end -= 1
+            }
             var slice = Array(units[idx..<end])
             if let down = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: true),
                let up = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: false) {
@@ -188,28 +199,35 @@ final class RemoteInputExecutor: @unchecked Sendable {
     }
 
     private func postHIDMediaKey(_ key: Int, down: Bool) {
-        let flags = NSEvent.ModifierFlags(rawValue: down ? 0xa00 : 0xb00)
-        let data1 = (key << 16) | ((down ? 0xa : 0xb) << 8)
-        let ev = NSEvent.otherEvent(
-            with: .systemDefined,
-            location: .zero,
-            modifierFlags: flags,
-            timestamp: 0,
-            windowNumber: 0,
-            context: nil,
-            subtype: 8,
-            data1: data1,
-            data2: -1
-        )
-        ev?.cgEvent?.post(tap: .cgSessionEventTap)
+        let sendBlock: @Sendable () -> Void = {
+            let flags = NSEvent.ModifierFlags(rawValue: down ? 0xa00 : 0xb00)
+            let data1 = (key << 16) | ((down ? 0xa : 0xb) << 8)
+            let ev = NSEvent.otherEvent(
+                with: .systemDefined,
+                location: .zero,
+                modifierFlags: flags,
+                timestamp: 0,
+                windowNumber: 0,
+                context: nil,
+                subtype: 8,
+                data1: data1,
+                data2: -1
+            )
+            ev?.cgEvent?.post(tap: .cgSessionEventTap)
+        }
+        if Thread.isMainThread {
+            sendBlock()
+        } else {
+            DispatchQueue.main.async(execute: sendBlock)
+        }
     }
 
     private func currentQuartzCursorLocation() -> CGPoint {
-        let cocoaPt = NSEvent.mouseLocation
-        let mainH = NSScreen.screens.first(where: { $0.frame.origin == .zero })?.frame.height
-            ?? NSScreen.main?.frame.height
-            ?? 1080.0
-        return CGPoint(x: cocoaPt.x, y: mainH - cocoaPt.y)
+        if let loc = CGEvent(source: nil)?.location {
+            return loc
+        }
+        let b = CGDisplayBounds(CGMainDisplayID())
+        return CGPoint(x: b.midX, y: b.midY)
     }
 
     private func clampToDisplays(_ pt: CGPoint) -> CGPoint {
