@@ -56,9 +56,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Patrick+Hand&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/site.css?v=1" />
+  <link rel="stylesheet" href="assets/site.css?v=2" />
 </head>
 <body>
+
+  <!-- Scroll Progress Hairline + Custom Interactive Cursor -->
+  <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
+  <div class="cursor-ring" id="cursor-ring" aria-hidden="true"></div>
+  <div class="cursor-dot" id="cursor-dot" aria-hidden="true"></div>
 
   <!-- Floating Glass Pill Navbar -->
   <header class="nav-outer">
@@ -278,6 +283,9 @@
               <button class="sc-tab" type="button" role="tab" aria-selected="false">Ngăn chứa tạm</button>
               <button class="sc-tab" type="button" role="tab" aria-selected="false">Terminal &amp; QR Remote</button>
             </div>
+            <a class="scroll-down-cue" href="#dock-thong-minh">
+              <span class="cue-arrow">↓</span> Cuộn xuống khám phá 12+ tính năng nổi bật
+            </a>
           </div>
         </div>
       </div>
@@ -825,6 +833,6 @@
     </video>
   </dialog>
 
-  <script src="assets/site.js?v=1" defer></script>
+  <script src="assets/site.js?v=2" defer></script>
 </body>
 </html>

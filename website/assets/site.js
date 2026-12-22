@@ -1,9 +1,11 @@
-/* True Mac — Interactive Showcase, Carousel, Tabs, Search & Video Modal */
+/* True Mac — Smooth Scroll Motion, 3D MacBook Parallax, Interactive Cursor, Tabs, Search & Video Modal */
 (function () {
   document.documentElement.classList.add('js');
+  const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const finePointer = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
-  // 1. Scroll Reveal
-  const revealEls = document.querySelectorAll('.reveal');
+  // 1. Staggered Scroll Reveal (Apple Spring Entrance)
+  const revealEls = Array.from(document.querySelectorAll('.reveal'));
   if ('IntersectionObserver' in window) {
     const io = new IntersectionObserver((entries) => {
       entries.forEach((e) => {
@@ -12,21 +14,71 @@
           io.unobserve(e.target);
         }
       });
-    }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+    }, { threshold: 0.08, rootMargin: '0px 0px -30px 0px' });
     revealEls.forEach((el) => io.observe(el));
   } else {
     revealEls.forEach((el) => el.classList.add('is-in'));
   }
 
-  // 2. Scroll-Driven Sticky MacBook Pro 5-Scene Showcase
-  const track = document.getElementById('showcase-track');
+  // 2. Top Scroll Progress Bar + 3D MacBook Scroll Tilt + Active Nav Link
+  const progressBar = document.getElementById('scroll-progress');
+  const macbookEl = document.querySelector('.macbook');
+  const navLinks = Array.from(document.querySelectorAll('.nav-links a[href^="#"]'));
+  const navSections = navLinks
+    .map((a) => ({ link: a, target: document.querySelector(a.getAttribute('href')) }))
+    .filter((item) => item.target);
+
+  let scrollTicking = false;
+  function updateScrollEffects() {
+    scrollTicking = false;
+    const scrollY = window.scrollY || window.pageYOffset || 0;
+    const docMax = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    const pct = Math.min(1, Math.max(0, scrollY / docMax));
+
+    if (progressBar) {
+      progressBar.style.transform = `scaleX(${pct.toFixed(4)})`;
+    }
+
+    // Subtle 3D Apple keynote perspective tilt on MacBook as user scrolls naturally past it
+    if (macbookEl && !reducedMotion && window.innerWidth > 760) {
+      const r = macbookEl.getBoundingClientRect();
+      const vh = window.innerHeight;
+      if (r.bottom > 0 && r.top < vh) {
+        // -1 (below center) -> 0 (centered) -> +1 (scrolled above center)
+        const centerDist = ((vh * 0.5) - (r.top + r.height * 0.5)) / (vh * 0.75);
+        const clamped = Math.max(-1, Math.min(1, centerDist));
+        const rotX = -clamped * 6.5;
+        const scale = 1.0 - Math.abs(clamped) * 0.035;
+        const ty = clamped * -14;
+        macbookEl.style.transform = `translate3d(0, ${ty.toFixed(1)}px, 0) rotateX(${rotX.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
+      }
+    }
+
+    // Active section highlight in floating pill navbar
+    const probeY = scrollY + 180;
+    let current = null;
+    for (const item of navSections) {
+      if (item.target.offsetTop <= probeY) current = item;
+    }
+    navLinks.forEach((a) => a.classList.toggle('is-active', current && current.link === a));
+  }
+
+  window.addEventListener('scroll', () => {
+    if (!scrollTicking) {
+      scrollTicking = true;
+      requestAnimationFrame(updateScrollEffects);
+    }
+  }, { passive: true });
+  updateScrollEffects();
+
+  // 3. MacBook Pro 5-Scene Showcase (Instant Tab Switch + Gentle Auto-Cycle, Zero Scroll Blocking!)
   const scenes = Array.from(document.querySelectorAll('.mb-scene'));
   const scTabs = Array.from(document.querySelectorAll('.sc-tab'));
   let activeScene = 0;
+  let showcaseManual = false;
 
   function setShowcaseScene(idx) {
-    const clamped = Math.max(0, Math.min(scenes.length - 1, idx));
-    if (clamped === activeScene && scenes[clamped]?.classList.contains('active')) return;
+    const clamped = ((idx % scenes.length) + scenes.length) % scenes.length;
     activeScene = clamped;
     scenes.forEach((s, i) => s.classList.toggle('active', i === clamped));
     scTabs.forEach((t, i) => {
@@ -37,32 +89,100 @@
 
   scTabs.forEach((btn, i) => {
     btn.addEventListener('click', () => {
+      showcaseManual = true;
       setShowcaseScene(i);
-      if (track && window.innerWidth > 980) {
-        const rect = track.getBoundingClientRect();
-        const topDoc = window.scrollY + rect.top;
-        const maxScroll = Math.max(1, track.offsetHeight - window.innerHeight);
-        const targetY = topDoc + (i / Math.max(1, scenes.length - 1)) * maxScroll;
-        window.scrollTo({ top: targetY, behavior: 'smooth' });
-      }
     });
   });
 
-  function onScrollShowcase() {
-    if (!track || window.innerWidth <= 980) return;
-    const rect = track.getBoundingClientRect();
-    const maxScroll = Math.max(1, track.offsetHeight - window.innerHeight);
-    const scrolled = -rect.top;
-    if (scrolled < 0) { setShowcaseScene(0); return; }
-    if (scrolled > maxScroll) { setShowcaseScene(scenes.length - 1); return; }
-    const progress = scrolled / maxScroll;
-    const idx = Math.min(scenes.length - 1, Math.floor(progress * scenes.length));
-    setShowcaseScene(idx);
-  }
-  window.addEventListener('scroll', onScrollShowcase, { passive: true });
+  setInterval(() => {
+    if (showcaseManual || reducedMotion || !scenes.length || !macbookEl) return;
+    const r = macbookEl.getBoundingClientRect();
+    if (r.top < window.innerHeight && r.bottom > 0) {
+      setShowcaseScene(activeScene + 1);
+    }
+  }, 4200);
   setShowcaseScene(0);
 
-  // 3. Horizontal Carousel Buttons
+  // 4. Custom Interactive Cursor Aura, Click Ripple, Card Spotlight & Magnetic Pill Buttons
+  if (finePointer && !reducedMotion) {
+    const ring = document.getElementById('cursor-ring');
+    const dot = document.getElementById('cursor-dot');
+    let mx = -100, my = -100, rx = -100, ry = -100;
+    let visible = false;
+
+    const interactiveSel = 'a, button, summary, input, .sc-tab, .demo-pill, .cat-pill, .b-card, .rail-card, .feat-item';
+    const darkSection = document.getElementById('quat-nhiet');
+
+    window.addEventListener('mousemove', (e) => {
+      mx = e.clientX;
+      my = e.clientY;
+      if (!visible) {
+        rx = mx; ry = my;
+        visible = true;
+        if (ring) ring.style.opacity = '1';
+        if (dot) dot.style.opacity = '1';
+      }
+      if (dot) dot.style.transform = `translate3d(${mx}px, ${my}px, 0)`;
+
+      const overInteractive = !!e.target.closest(interactiveSel);
+      ring?.classList.toggle('is-hover', overInteractive);
+
+      const overDark = darkSection && darkSection.contains(e.target);
+      ring?.classList.toggle('is-dark', !!overDark);
+      dot?.classList.toggle('is-dark', !!overDark);
+    }, { passive: true });
+
+    document.addEventListener('mouseleave', () => {
+      visible = false;
+      if (ring) ring.style.opacity = '0';
+      if (dot) dot.style.opacity = '0';
+    });
+
+    window.addEventListener('mousedown', (e) => {
+      ring?.classList.add('is-down');
+      const burst = document.createElement('div');
+      burst.className = 'cursor-ripple';
+      burst.style.left = `${e.clientX}px`;
+      burst.style.top = `${e.clientY}px`;
+      document.body.appendChild(burst);
+      setTimeout(() => burst.remove(), 560);
+    });
+    window.addEventListener('mouseup', () => ring?.classList.remove('is-down'));
+
+    function animateCursorRing() {
+      if (visible && ring) {
+        rx += (mx - rx) * 0.16;
+        ry += (my - ry) * 0.16;
+        ring.style.transform = `translate3d(${rx.toFixed(1)}px, ${ry.toFixed(1)}px, 0)`;
+      }
+      requestAnimationFrame(animateCursorRing);
+    }
+    requestAnimationFrame(animateCursorRing);
+
+    // Card Spotlight Glow tracking
+    document.addEventListener('mousemove', (e) => {
+      const card = e.target.closest('.b-card, .rail-card, .feat-item, .dark-panel');
+      if (!card) return;
+      const r = card.getBoundingClientRect();
+      card.style.setProperty('--mx', `${(e.clientX - r.left).toFixed(1)}px`);
+      card.style.setProperty('--my', `${(e.clientY - r.top).toFixed(1)}px`);
+    }, { passive: true });
+
+    // Subtle Magnetic Pull on primary CTA pills
+    document.querySelectorAll('.btn-dark, .btn-light, .arrow-btn').forEach((btn) => {
+      btn.addEventListener('mousemove', (e) => {
+        const r = btn.getBoundingClientRect();
+        const dx = ((e.clientX - r.left) / r.width - 0.5) * 8;
+        const dy = ((e.clientY - r.top) / r.height - 0.5) * 6;
+        btn.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+      });
+      btn.addEventListener('mouseleave', () => {
+        btn.style.transform = '';
+      });
+    });
+  }
+
+  // 5. Horizontal Carousel Buttons
   const rail = document.getElementById('feature-rail');
   const prevBtn = document.getElementById('rail-prev');
   const nextBtn = document.getElementById('rail-next');
@@ -71,7 +191,7 @@
     nextBtn.addEventListener('click', () => rail.scrollBy({ left: 560, behavior: 'smooth' }));
   }
 
-  // 4. Interactive 4-Tab Auto-Rotating Demo (#he-thong)
+  // 6. Interactive 4-Tab Auto-Rotating Demo (#he-thong)
   const demoPills = Array.from(document.querySelectorAll('.demo-pill'));
   const demoPanes = Array.from(document.querySelectorAll('.demo-pane'));
   let demoIdx = 0;
@@ -98,7 +218,7 @@
     }
   }, 5200);
 
-  // 5. All-Features Directory: Category Filter + Vietnamese Diacritic-Insensitive Search
+  // 7. All-Features Directory: Category Filter + Vietnamese Diacritic-Insensitive Search
   const FEATURES = [
     { cat: 'dock', catLabel: 'Dock & Giao diện', title: 'Dual Liquid Glass Dock', desc: 'Chia đôi 2 thanh kính mờ nằm gọn hai bên Dock macOS với 4 giao diện Glass, đổi chỗ Trái ↔ Phải 1 chạm.' },
     { cat: 'dock', catLabel: 'Dock & Giao diện', title: 'Responsive 4-Tier Adaptive Dock', desc: 'Tự thu gọn tuần tự Full → Compact → Priority +N → Mini-Capsule vừa khít khoảng trống, và tự ẩn khi hết chỗ.' },
@@ -180,7 +300,7 @@
   dirSearch?.addEventListener('input', renderDir);
   renderDir();
 
-  // 6. Native Video Lightbox Dialog
+  // 8. Native Video Lightbox Dialog
   const openVideoBtn = document.getElementById('open-video-btn');
   const videoDialog = document.getElementById('video-dialog');
   const closeVideoBtn = document.getElementById('close-video-btn');
@@ -188,7 +308,7 @@
 
   function closeModal() {
     if (!videoDialog) return;
-    if (modalVideo) { modalVideo.pause(); }
+    if (modalVideo) modalVideo.pause();
     if (videoDialog.open) videoDialog.close();
   }
 

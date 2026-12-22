@@ -36,14 +36,121 @@ html {
   font-family: var(--font);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overflow-x: clip;
 }
 
 body {
   background: var(--bg);
   color: var(--ink);
   line-height: 1.58;
+  min-height: 100vh;
+}
+
+main {
   overflow-x: clip;
+}
+
+/* Top Apple Scroll Progress Bar */
+.scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3px;
+  width: 100%;
+  transform-origin: left center;
+  transform: scaleX(0);
+  background: linear-gradient(90deg, var(--blue), var(--cyan), var(--violet));
+  z-index: 200;
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* Custom Interactive Cursor (Desktop Fine Pointer Only) */
+.cursor-ring, .cursor-dot {
+  position: fixed;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 9999;
+  opacity: 0;
+  transition: opacity 0.25s ease, width 0.28s var(--ease), height 0.28s var(--ease), background 0.25s ease, border-color 0.25s ease;
+  will-change: transform;
+}
+.cursor-dot {
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%;
+  background: var(--blue);
+  box-shadow: 0 0 12px rgba(47, 123, 255, 0.55);
+}
+.cursor-ring {
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  border-radius: 50%;
+  border: 1.6px solid rgba(47, 123, 255, 0.45);
+  background: rgba(47, 123, 255, 0.05);
+  backdrop-filter: blur(1px);
+}
+.cursor-ring.is-hover {
+  width: 54px;
+  height: 54px;
+  margin: -27px 0 0 -27px;
+  border-color: rgba(47, 123, 255, 0.72);
+  background: rgba(47, 123, 255, 0.11);
+}
+.cursor-ring.is-down {
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  background: rgba(47, 123, 255, 0.22);
+}
+.cursor-ring.is-dark {
+  border-color: rgba(18, 195, 244, 0.65);
+  background: rgba(18, 195, 244, 0.08);
+}
+.cursor-dot.is-dark {
+  background: var(--cyan);
+}
+.cursor-ripple {
+  position: fixed;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  border: 2px solid rgba(47, 123, 255, 0.55);
+  pointer-events: none;
+  z-index: 9998;
+  animation: cursorBurst 0.55s var(--ease) forwards;
+}
+@keyframes cursorBurst {
+  from { transform: scale(1); opacity: 0.75; }
+  to { transform: scale(4.2); opacity: 0; }
+}
+@media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) {
+  .cursor-ring, .cursor-dot, .cursor-ripple { display: none !important; }
+}
+
+/* Interactive Cursor Spotlight Glow on Cards */
+.b-card, .rail-card, .feat-item, .dark-panel, .demo-window, .donate-card {
+  position: relative;
+  overflow: hidden;
+}
+.b-card::after, .rail-card::after, .feat-item::after, .dark-panel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 50%), rgba(47, 123, 255, 0.11), transparent 65%);
+}
+.dark-panel::after {
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgba(18, 195, 244, 0.16), transparent 65%);
+}
+.b-card:hover::after, .rail-card:hover::after, .feat-item:hover::after, .dark-panel:hover::after {
+  opacity: 1;
 }
 
 a { color: inherit; text-decoration: none; }
@@ -55,15 +162,21 @@ img { display: block; max-width: 100%; }
   margin: 0 auto;
 }
 
-/* Scroll Reveal */
+/* Scroll Reveal (Staggered Apple Spring Motion) */
 .js .reveal {
   opacity: 0;
-  transform: translateY(26px);
-  transition: opacity 0.8s var(--ease), transform 0.8s var(--ease);
+  transform: translateY(34px) scale(0.985);
+  transition: opacity 0.75s var(--ease), transform 0.85s var(--ease);
+  transition-delay: var(--rd, 0ms);
 }
 .js .reveal.is-in {
   opacity: 1;
   transform: none;
+}
+
+.nav-links a.is-active {
+  background: rgba(47, 123, 255, 0.10);
+  color: var(--blue);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -308,22 +421,22 @@ img { display: block; max-width: 100%; }
 }
 .hero-meta span { margin: 0 7px; opacity: 0.55; }
 
-/* Scroll-Driven Sticky MacBook Pro Hardware Showcase */
+/* Smooth Scrollable MacBook Pro Hardware Showcase (Zero Scroll Trap + 3D Scroll Parallax) */
 .showcase-sec {
   position: relative;
-  padding: 20px 0 80px;
+  padding: 16px 0 72px;
 }
 .showcase-track {
   position: relative;
-  height: 3600px;
+  height: auto;
 }
 .showcase-sticky {
-  position: sticky;
-  top: 84px;
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 20px;
+  gap: 22px;
+  perspective: 1400px;
 }
 
 /* Pure CSS-Drawn MacBook Pro Frame */
@@ -331,6 +444,36 @@ img { display: block; max-width: 100%; }
   width: min(1020px, 100%);
   container-type: inline-size;
   user-select: none;
+  transform-style: preserve-3d;
+  transition: transform 0.18s ease-out;
+  will-change: transform;
+}
+.scroll-down-cue {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--muted);
+  background: var(--soft);
+  border: 1px solid var(--line);
+  transition: color 0.2s ease, transform 0.2s var(--ease), border-color 0.2s ease;
+}
+.scroll-down-cue:hover {
+  color: var(--blue);
+  border-color: rgba(47, 123, 255, 0.35);
+  transform: translateY(2px);
+}
+.scroll-down-cue .cue-arrow {
+  display: inline-block;
+  animation: cueBounce 1.8s ease-in-out infinite;
+}
+@keyframes cueBounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(4px); }
 }
 .mb-lid {
   position: relative;
