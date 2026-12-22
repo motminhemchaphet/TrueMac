@@ -40,40 +40,43 @@ Trên màn hình macOS hiện đại (đặc biệt là màn hình rộng 16:9, 
 
 ## Những tiện ích thiết thực tích hợp trong True Mac
 
-### 1. Liquid Glass Dock Bar — Tận dụng thông minh vùng trống cạnh Dock
-- **Thiết kế kính mờ Liquid Glass chuẩn macOS** với 4 giao diện (*Liquid Glass*, *Dark Obsidian*, *Frosted Light*, *Vibrant Neon*), hòa làm một khối liền mạch cạnh Dock gốc.
-- **Tự động scale tỷ lệ 1:1 theo thanh Dock macOS**: Khi bạn phóng to hoặc thu nhỏ thanh Dock của macOS, True Mac tự động thay đổi chiều cao, bo góc và phóng to/thu nhỏ toàn bộ vòng tròn, icon, chữ số và đồng hồ tương ứng.
-- **Tương tác cực kỳ tự nhiên**:
-  - **Kéo thả** bất kỳ chỗ nào trên thanh để di chuyển tự do giữa các màn hình.
-  - **Kéo mép phải** để tự chỉnh tỷ lệ (`55% – 240%`, sắc nét Retina).
-  - **Double-click** để canh thẳng hàng và khớp kích thước tức thì với thanh Dock macOS (giữ đúng bên Trái/Phải bạn đang đặt).
-  - **Click chuột phải** để bật/tắt chi tiết từng thông số (CPU, GPU, RAM, SSD, Nhiệt độ, Quạt, Độ phân giải, Hz, RGB/YCbCr, Color Profile, nút VI/EN, Đồng hồ, Ngày, Giây).
-- **Chống rung giật UI**: Cố định độ rộng từng ô số (`monospacedDigit`) để thanh không bao giờ nhảy qua lại khi `%` thay đổi từ 1 sang 2–3 chữ số.
+### 1. Dual Liquid Glass Dock & Responsive 4-Tier Adaptive Dock
+- **Chia đôi 2 thanh kính mờ Liquid Glass** nằm gọn hai bên thanh Dock macOS với **4 giao diện** (*Liquid Glass*, *Dark Obsidian*, *Frosted Light*, *Vibrant Neon*), cho phép tùy biến từng mục (Trái / Phải / Ẩn) và **⇄ đổi chỗ Trái ↔ Phải** 1 chạm.
+- **Responsive 4-Tier Adaptive Dock (cho cả Dock Ngang & Dock Dọc):** Tự thu gọn tuần tự **Full → Compact → Priority +N → Mini-Capsule** vừa khít khoảng trống còn lại khi thanh Dock macOS dài ra, và **tự ẩn mượt mà (Fade Out)** khi hết chỗ hoặc khi Dock mở rộng chạm tới — không bao giờ che icon Dock.
+- **Tự xoay Dọc 1 cột & Đồng bộ kích thước 1:1:** Tự chuyển sang bố cục 1 cột dọc khi đặt Dock macOS ở cạnh Trái/Phải; tự scale chiều cao khớp 1:1 theo cỡ Dock macOS; tự ẩn khi vào ứng dụng Full-Screen.
+- **Khóa cố định vị trí & Icon Menu Bar:** Hỗ trợ giữ cố định thanh Dock tại tọa độ hiện tại chống kéo lệch, kèm icon trên Menu Bar để điều khiển nhanh & thoát app.
 
-### 2. Giám sát phần cứng tổng tất cả các nhân & Top 20 Tiến trình
-- **%CPU tổng toàn bộ các nhân** (`host_processor_info`, chuẩn 0–100%, không bị hiểu nhầm theo 1 nhân).
-- **%GPU tổng toàn bộ các nhân** (`IOAccelerator` / `PerformanceStatistics`).
-- **%RAM thực tế** (`host_statistics64`) & **Dung lượng ổ cứng SSD trống** chuẩn APFS/Finder.
-- **Click trực tiếp vào CPU, GPU hoặc RAM** trên thanh True Mac để mở bảng **Top 20 tiến trình** tiêu thụ nhiều nhất (kể cả tiến trình đang dùng GPU trên Apple Silicon), hỗ trợ tìm kiếm nhanh và **Quit / Force Quit** ngay lập tức.
+### 2. Giám sát phần cứng tổng nhân & Top 20 Tiến trình
+- **%CPU tổng toàn bộ các nhân** (`host_processor_info`, chuẩn 0–100%), **%GPU tổng nhân** (`IOAccelerator` cho Apple Silicon & Intel), **%RAM thực tế** và **SSD còn trống** chuẩn APFS với số cố định (`monospacedDigit`) không rung UI.
+- **Click trực tiếp vào CPU, GPU hoặc RAM** để soi ngay **Top 20 tiến trình** tiêu thụ nhiều nhất, lọc theo tên/PID và **Quit / Force Quit** tức thì.
 
-### 3. Quản lý Màn hình chuyên sâu (giống BetterDisplay)
-- Hiển thị trực tiếp các thông số màn hình đang chạy: **Độ phân giải (kèm huy hiệu HiDPI / LoDPI)**, **Tần số quét (Hz)**, **Chuẩn màu & độ sâu bit (RGB / YCbCr, 8-bit / 10-bit)**, chuẩn tín hiệu kết nối và **Color Profile (ICC)**.
-- Cho phép chuyển nhanh độ phân giải (lọc riêng HiDPI/LoDPI), tần số quét, định dạng màu phần cứng và ICC Color Profile (`ColorSync`).
+### 3. Quản lý Màn hình Pro — Flexible HiDPI & True BlackOut
+- Hiển thị trực tiếp độ phân giải (kèm huy hiệu **HiDPI / LoDPI**), tần số quét (**Hz**), hệ màu (**RGB / YCbCr, 8/10-bit**) và **Color Profile (ICC)** ngay trên thanh Dock.
+- **Flexible HiDPI (giống BetterDisplay):** Thanh kéo chỉnh kích thước chữ/UI sắc nét chuẩn Retina trên màn 2K (1440p), Ultrawide và 4K.
+- **True BlackOut (giống Lunar):** Tắt hẳn màn hình phụ bằng 1 click hoặc phím tắt `⌃⌥⌘B` (ngắt tín hiệu thật, 0% tải GPU), bật lại tất cả bằng `⌃⌥⌘0`.
 
-### 4. Điều khiển Quạt tự động theo nhiệt độ CPU & GPU
-- Đọc trực tiếp nhiệt độ **CPU / GPU** và tốc độ quạt (**RPM**) từ **AppleSMC** (hỗ trợ cả Apple Silicon M1–M4 và Intel) mà không cần quyền root để theo dõi.
-- Thiết lập đường cong quạt (**Auto Fan Curve**): chọn mốc nhiệt độ bắt đầu tăng tốc, nhiệt độ quạt tối đa, mức `%` min/max, cảm biến theo dõi (CPU / GPU / Max) cùng các preset (*Im lặng*, *Cân bằng*, *Mát tối đa*, *Thủ công*).
-- Tích hợp sẵn helper **`truemac-smc-helper`** cài đặt/gỡ bỏ 1 chạm khi bạn muốn chủ động điều khiển tốc độ quạt thực tế.
+### 4. Điều khiển Quạt tự động & Cảm biến nhiệt AppleSMC
+- Đọc trực tiếp nhiệt độ **CPU / GPU** và tốc độ quạt (**RPM**) từ **AppleSMC** (Apple Silicon M1–M4 & Intel) không cần quyền root để theo dõi.
+- Thiết lập đường cong quạt (**Auto Fan Curve**), preset (*Im lặng*, *Cân bằng*, *Mát tối đa*, *Thủ công*) kèm helper `truemac-smc-helper` cài/gỡ 1 chạm có cơ chế bảo vệ quá nhiệt (*thermal failsafe*).
 
-### 5. Nhấn icon trên Dock để thu nhỏ / mở lại kiểu Windows
-- Click vào icon ứng dụng đang mở trên thanh Dock macOS để **thu nhỏ (Minimize / Hide)**, click thêm một lần nữa để **mở lại** ngay lập tức — đúng thói quen tiện lợi trên Windows.
+### 5. Ngăn chứa tạm (Drop Shelf giống Dropover / Yoink)
+- Đang kéo file từ Finder chỉ cần **lắc nhẹ chuột** là Ngăn chứa tạm tự bật ra đón file; gom nhiều file/thư mục từ nhiều nơi rồi kéo cả ngăn sang Zalo, Chrome, Mail, AirDrop trong 1 lần.
+- **Ảnh thu nhỏ (Thumbnail) & Lightbox xem ảnh cỡ lớn** tích hợp sẵn, hỗ trợ Copy (`⌘C`), Chép tới, Di chuyển hoặc đưa vào Thùng rác.
 
-### 6. Bộ gõ Tiếng Việt Simple Telex tích hợp sẵn
-- **Chuẩn Simple Telex**: Gõ `w` / `W` đứng một mình **luôn ra `w` / `W`** (không biến thành `ư`), chỉ tác động vào nguyên âm đứng trước (`aw → ă`, `ow → ơ`, `uw → ư`, `uow → ươ`, `ua+w → ưa`, `uu+w → ưu`, `aa → â`, `ee → ê`, `oo → ô`, `dd → đ`).
-- **Mượt khi gõ nhanh (Rollover-proof)**: Xử lý trên luồng `CGEventTap` ưu tiên cao riêng biệt, bơm chuỗi Unicode nguyên tử (`Atomic SendNewCharString`, không `usleep`) kết hợp mã phím ảo không xung đột phím vật lý (`vk = 66`), loại bỏ triệt để lỗi rớt chữ khi gõ nhanh trên Chrome, Facebook Chat, VS Code, Electron và app macOS gốc.
-- **Tự nhận diện thanh địa chỉ trình duyệt (Omnibox)** để sửa lỗi lặp chữ (`dd → dđ`) mà không ảnh hưởng khung chat web.
-- **Tự động khôi phục từ tiếng Anh/code** và **tự chuyển sang Tiếng Anh theo ứng dụng tự chọn** (ví dụ: game, terminal, IDE...).
-- Phím tắt đổi nhanh **VI ↔ EN**: `⌥Z` hoặc `⌃Space` (hoặc click trực tiếp vào huy hiệu `VI/EN` trên Dock Bar).
+### 6. Quản lý SSD, Gỡ App sạch sâu & Đo tốc độ ổ cứng
+- **Quét & Dọn rác hệ thống**, tìm **file dung lượng lớn** và **file trùng lặp** chính xác bằng hash nội dung.
+- **App Uninstaller sạch sâu (thay AppCleaner):** Quét và dọn sạch file tàn dư (`Application Support`, `Preferences`, `Containers`, `Caches`, `LaunchAgents`) khi gỡ ứng dụng.
+- **SSD Speed Benchmark:** Đo tốc độ đọc/ghi tuần tự (MB/s) của ổ cứng trực tiếp trong tab SSD.
+
+### 7. Kho 63+ lệnh Terminal & QR Remote LAN
+- **63+ lệnh Terminal dựng sẵn** (Brew, DNS, Spotlight, mạng, Dev...): lưu lệnh hay dùng và nhấn chạy trực tiếp bằng Terminal macOS.
+- **QR Remote (Chuột / Phím / Media qua trình duyệt):** Quét mã QR dùng điện thoại điều khiển máy Mac qua Wi-Fi, **ghi nhớ thiết bị**, mặc định **TẮT** khi không dùng.
+- **Truyền file LAN 2 chiều & Đo tốc độ mạng nội bộ** từ Mac tới Router, NAS hoặc điện thoại (100% nội bộ, không qua đám mây).
+
+### 8. Nhấn icon trên Dock thu nhỏ từng cửa sổ & Bộ gõ Simple Telex
+- **Click icon ứng dụng trên Dock macOS** để Minimize hoặc Show lần lượt **từng cửa sổ** tiện lợi kiểu Windows.
+- **Bộ gõ Tiếng Việt Simple Telex tích hợp:** Gõ `w` đứng riêng luôn ra `w`; bơm chuỗi Unicode nguyên tử trên luồng ưu tiên cao chống rớt chữ/lặp chữ trên Chrome, Facebook Chat, VS Code; tự nhận diện Omnibox và tự chuyển Tiếng Anh theo ứng dụng tùy chọn (`⌥Z` / `⌃Space`).
+- **Tự kiểm tra cập nhật từ GitHub Releases** ngay trong mục Thông tin & Donate.
 
 ---
 
