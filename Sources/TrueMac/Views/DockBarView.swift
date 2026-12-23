@@ -750,7 +750,8 @@ private struct RingMetricPill: View {
                         .font(.system(size: (isCompact ? 9.0 : 9.5) * scale, weight: .bold, design: .rounded).monospacedDigit())
                         .foregroundStyle(primaryText)
                         .lineLimit(1)
-                        .frame(width: (isCompact ? 31 : 36) * scale)
+                        .minimumScaleFactor(0.80)
+                        .frame(width: (isCompact ? 34 : 36) * scale)
                 }
             } else {
                 HStack(spacing: 5 * scale) {
@@ -770,15 +771,13 @@ private struct RingMetricPill: View {
                             .font(.system(size: 8.5 * scale, weight: .bold))
                             .foregroundStyle(secondaryText)
                             .lineLimit(1)
-                            .fixedSize(horizontal: true, vertical: false)
                         Text(valueText)
                             .font(.system(size: 11.5 * scale, weight: .bold, design: .rounded).monospacedDigit())
                             .foregroundStyle(primaryText)
                             .lineLimit(1)
-                            .fixedSize(horizontal: true, vertical: false)
-                            .frame(minWidth: 34 * scale, alignment: .leading)
+                            .minimumScaleFactor(0.82)
                     }
-                    .fixedSize()
+                    .frame(width: 40 * scale, alignment: .leading)
                 }
             }
         }
@@ -809,7 +808,8 @@ private struct IconMetricPill: View {
                         .font(.system(size: (isCompact ? 8.5 : 9.5) * scale, weight: .bold, design: .rounded).monospacedDigit())
                         .foregroundStyle(primaryText)
                         .lineLimit(1)
-                        .frame(width: (isCompact ? 32 : 38) * scale)
+                        .minimumScaleFactor(0.80)
+                        .frame(width: (isCompact ? 34 : 38) * scale)
                 }
             } else {
                 HStack(spacing: 5 * scale) {
@@ -822,15 +822,13 @@ private struct IconMetricPill: View {
                             .font(.system(size: 8.5 * scale, weight: .bold))
                             .foregroundStyle(secondaryText)
                             .lineLimit(1)
-                            .fixedSize(horizontal: true, vertical: false)
                         Text(valueText)
                             .font(.system(size: 11.5 * scale, weight: .bold, design: .rounded).monospacedDigit())
                             .foregroundStyle(primaryText)
                             .lineLimit(1)
-                            .fixedSize(horizontal: true, vertical: false)
-                            .frame(minWidth: 38 * scale, alignment: .leading)
+                            .minimumScaleFactor(0.82)
                     }
-                    .fixedSize()
+                    .frame(width: 44 * scale, alignment: .leading)
                 }
             }
         }
@@ -886,18 +884,17 @@ private struct ThermalDockPill: View {
                                 .font(.system(size: 11 * scale, weight: .bold, design: .rounded).monospacedDigit())
                                 .foregroundStyle(primaryText)
                                 .lineLimit(1)
-                                .fixedSize(horizontal: true, vertical: false)
+                                .minimumScaleFactor(0.82)
                         }
                         if showFan {
                             Text(fanRPM != nil ? "\(Int(fanRPM!.rounded())) rpm" : "Fanless")
                                 .font(.system(size: 9.5 * scale, weight: .semibold, design: .monospaced))
                                 .foregroundStyle(showTemp ? secondaryText : primaryText)
                                 .lineLimit(1)
-                                .fixedSize(horizontal: true, vertical: false)
+                                .minimumScaleFactor(0.82)
                         }
                     }
-                    .frame(minWidth: (showFan ? 52 : 34) * scale, alignment: .leading)
-                    .fixedSize()
+                    .frame(width: (showFan ? 60 : 38) * scale, alignment: .leading)
                 }
             }
         }
@@ -1048,8 +1045,8 @@ private struct InputModeDockPill: View {
                         .font(.system(size: 8 * scale, weight: .semibold))
                         .foregroundStyle(secondaryText)
                         .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: false)
-                        .frame(minWidth: 28 * scale)
+                        .minimumScaleFactor(0.85)
+                        .frame(width: 32 * scale)
                 }
             }
         }
@@ -1111,15 +1108,14 @@ private struct DropShelfDockPill: View {
                             .font(.system(size: 10 * scale, weight: .bold, design: .rounded).monospacedDigit())
                             .foregroundStyle(isDropActive ? .cyan : primaryText)
                             .lineLimit(1)
-                            .fixedSize(horizontal: true, vertical: false)
+                            .minimumScaleFactor(0.85)
                         Text(isDropActive ? "vào đây" : "tạm")
                             .font(.system(size: 8 * scale, weight: .semibold))
                             .foregroundStyle(secondaryText)
                             .lineLimit(1)
-                            .fixedSize(horizontal: true, vertical: false)
+                            .minimumScaleFactor(0.85)
                     }
-                    .frame(minWidth: 29 * scale, alignment: .leading)
-                    .fixedSize()
+                    .frame(width: 36 * scale, alignment: .leading)
                 }
                 .scaleEffect(isDropActive ? 1.07 : 1.0)
                 .animation(.spring(response: 0.22, dampingFraction: 0.72), value: isDropActive)

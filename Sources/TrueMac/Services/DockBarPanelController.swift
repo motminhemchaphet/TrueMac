@@ -590,6 +590,9 @@ final class DockBarPanelController: NSObject {
         )
 
         let hosting = NSHostingController(rootView: rootView)
+        // Disable automatic NSWindow sizing constraints so @ObservedObject metric ticks
+        // NEVER fight DockBarPanelController.applyFrame or cause 1-2px width ping-pong jitter!
+        hosting.sizingOptions = []
         hosting.view.wantsLayer = true
         hosting.view.layer?.backgroundColor = NSColor.clear.cgColor
 
@@ -2024,10 +2027,7 @@ final class DockBarPanelController: NSObject {
         probeHost.sizingOptions = .intrinsicContentSize
         probeHost.layoutSubtreeIfNeeded()
         let fit = probeHost.fittingSize
-        // +2pt horizontal safety margin prevents subpixel rounding from ever squeezing or wrapping labels
-        let extraW: CGFloat = isVertical ? 0.0 : 2.0
-        let extraH: CGFloat = isVertical ? 2.0 : 0.0
-        let measured = NSSize(width: max(32, ceil(fit.width) + extraW), height: max(28, ceil(fit.height) + extraH))
+        let measured = NSSize(width: max(32, ceil(fit.width)), height: max(28, ceil(fit.height)))
 
         if tierSizeCache.count >= 256 {
             tierSizeCache.removeAll(keepingCapacity: true)
