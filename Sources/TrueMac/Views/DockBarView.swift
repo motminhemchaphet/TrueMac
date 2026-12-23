@@ -148,7 +148,13 @@ struct DockBarView: View {
 
     private var activeModules: [DockModuleID] {
         settings.visibleModules(for: slot).filter { mod in
-            if mod == .display { return displayManager.primaryDisplay != nil }
+            if mod == .display {
+                guard displayManager.primaryDisplay != nil else { return false }
+                return settings.showDisplayRes || settings.showDisplayRefresh || settings.showDisplayColorBit || settings.showDisplayProfile
+            }
+            if mod == .thermal {
+                return settings.showTempInMenuBar || settings.showFanInMenuBar
+            }
             return true
         }
     }
@@ -209,6 +215,7 @@ struct DockBarView: View {
                 .padding(.top, (activeTier == .miniCapsule ? 3.5 : (tightVerticalChrome ? 4.5 : (compact ? 5.5 : 8.0))) * s)
                 .padding(.bottom, (activeTier == .miniCapsule ? 3.5 : (tightVerticalChrome ? 4.5 : (compact ? 4.5 : 6.0))) * s)
                 .frame(width: effectiveHeight)
+                .fixedSize(horizontal: false, vertical: true)
             } else {
                 HStack(spacing: (compact ? 2.0 : 5.0) * s) {
                     if showHandles {
@@ -235,6 +242,7 @@ struct DockBarView: View {
                 .padding(.leading, (activeTier == .miniCapsule ? 5.0 : (compact ? 6.5 : 10.0)) * s)
                 .padding(.trailing, (activeTier == .miniCapsule ? 5.0 : (compact ? 5.5 : 7.0)) * s)
                 .frame(height: effectiveHeight)
+                .fixedSize(horizontal: true, vertical: false)
             }
         }
         .background(glassSurface)
@@ -761,12 +769,16 @@ private struct RingMetricPill: View {
                         Text(label)
                             .font(.system(size: 8.5 * scale, weight: .bold))
                             .foregroundStyle(secondaryText)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                         Text(valueText)
                             .font(.system(size: 11.5 * scale, weight: .bold, design: .rounded).monospacedDigit())
                             .foregroundStyle(primaryText)
                             .lineLimit(1)
-                            .frame(width: 34 * scale, alignment: .leading)
+                            .fixedSize(horizontal: true, vertical: false)
+                            .frame(minWidth: 34 * scale, alignment: .leading)
                     }
+                    .fixedSize()
                 }
             }
         }
@@ -809,12 +821,16 @@ private struct IconMetricPill: View {
                         Text(label)
                             .font(.system(size: 8.5 * scale, weight: .bold))
                             .foregroundStyle(secondaryText)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                         Text(valueText)
                             .font(.system(size: 11.5 * scale, weight: .bold, design: .rounded).monospacedDigit())
                             .foregroundStyle(primaryText)
                             .lineLimit(1)
-                            .frame(width: 38 * scale, alignment: .leading)
+                            .fixedSize(horizontal: true, vertical: false)
+                            .frame(minWidth: 38 * scale, alignment: .leading)
                     }
+                    .fixedSize()
                 }
             }
         }
@@ -870,15 +886,18 @@ private struct ThermalDockPill: View {
                                 .font(.system(size: 11 * scale, weight: .bold, design: .rounded).monospacedDigit())
                                 .foregroundStyle(primaryText)
                                 .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                         }
                         if showFan {
                             Text(fanRPM != nil ? "\(Int(fanRPM!.rounded())) rpm" : "Fanless")
                                 .font(.system(size: 9.5 * scale, weight: .semibold, design: .monospaced))
                                 .foregroundStyle(showTemp ? secondaryText : primaryText)
                                 .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                         }
                     }
-                    .frame(width: (showFan ? 52 : 34) * scale, alignment: .leading)
+                    .frame(minWidth: (showFan ? 52 : 34) * scale, alignment: .leading)
+                    .fixedSize()
                 }
             }
         }
@@ -935,12 +954,16 @@ private struct DisplayDockPill: View {
                     if showRes || showRefresh {
                         HStack(spacing: 4 * scale) {
                             if showRes {
-                                Text("\(display.currentWidth)×\(display.currentHeight)")
+                                Text("\(String(display.currentWidth))×\(String(display.currentHeight))")
                                     .font(.system(size: 11 * scale, weight: .bold, design: .monospaced))
                                     .foregroundStyle(primaryText)
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
 
                                 Text(display.isCurrentHiDPI ? "HiDPI" : "LoDPI")
                                     .font(.system(size: 8 * scale, weight: .heavy))
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
                                     .padding(.horizontal, 4 * scale)
                                     .padding(.vertical, 1 * scale)
                                     .background(
@@ -954,8 +977,11 @@ private struct DisplayDockPill: View {
                                 Text("\(Int(display.currentRefreshRate.rounded()))Hz")
                                     .font(.system(size: 10 * scale, weight: .semibold, design: .monospaced))
                                     .foregroundStyle(primaryText.opacity(0.90))
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
                             }
                         }
+                        .fixedSize()
                     }
 
                     if showColorBit || showProfile {
@@ -964,6 +990,8 @@ private struct DisplayDockPill: View {
                                 Text("\(display.activePixelEncoding) \(display.activeBitDepth)-bit")
                                     .font(.system(size: 9 * scale, weight: .semibold, design: .monospaced))
                                     .foregroundStyle((showRes || showRefresh) ? secondaryText : primaryText)
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
                             }
                             if showColorBit && showProfile {
                                 Text("•")
@@ -978,8 +1006,10 @@ private struct DisplayDockPill: View {
                                     .frame(maxWidth: 92 * scale, alignment: .leading)
                             }
                         }
+                        .fixedSize()
                     }
                 }
+                .fixedSize()
             }
         }
     }
@@ -1017,7 +1047,9 @@ private struct InputModeDockPill: View {
                     Text(isAutoEN ? "Auto" : (isVI ? "Telex" : "Eng"))
                         .font(.system(size: 8 * scale, weight: .semibold))
                         .foregroundStyle(secondaryText)
-                        .frame(width: 28 * scale)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .frame(minWidth: 28 * scale)
                 }
             }
         }
@@ -1079,12 +1111,15 @@ private struct DropShelfDockPill: View {
                             .font(.system(size: 10 * scale, weight: .bold, design: .rounded).monospacedDigit())
                             .foregroundStyle(isDropActive ? .cyan : primaryText)
                             .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                         Text(isDropActive ? "vào đây" : "tạm")
                             .font(.system(size: 8 * scale, weight: .semibold))
                             .foregroundStyle(secondaryText)
                             .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
-                    .frame(width: 29 * scale, alignment: .leading)
+                    .frame(minWidth: 29 * scale, alignment: .leading)
+                    .fixedSize()
                 }
                 .scaleEffect(isDropActive ? 1.07 : 1.0)
                 .animation(.spring(response: 0.22, dampingFraction: 0.72), value: isDropActive)

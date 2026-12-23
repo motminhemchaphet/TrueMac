@@ -533,6 +533,7 @@ final class DockBarPanelController: NSObject {
 
     func refreshLayout(animated: Bool = true) {
         guard !isUserInteracting, !isHiddenForFullScreen else { return }
+        tierSizeCache.removeAll()
         if settings.dockPositionLocked != lastObservedPositionLocked {
             setPositionLocked(settings.dockPositionLocked)
             return
@@ -1914,6 +1915,19 @@ final class DockBarPanelController: NSObject {
     /// (Full → Compact → Priority+Overflow(K) → Mini-Capsule → Clean Fade-Out Hide when out of space)
     /// for BOTH Horizontal (width along bottom/top Dock) AND Vertical (height along left/right Dock) modes.
     /// Never flips vertical panels to horizontal or jumps to another corner.
+    private func activeModulesForSlot(_ slot: DockSlot) -> [DockModuleID] {
+        settings.visibleModules(for: slot).filter { mod in
+            if mod == .display {
+                guard displayManager.primaryDisplay != nil else { return false }
+                return settings.showDisplayRes || settings.showDisplayRefresh || settings.showDisplayColorBit || settings.showDisplayProfile
+            }
+            if mod == .thermal {
+                return settings.showTempInMenuBar || settings.showFanInMenuBar
+            }
+            return true
+        }
+    }
+
     private func fitSlotToAvailableSpace(
         holder: SlotPanelHolder,
         availableLength: CGFloat,
@@ -1922,10 +1936,7 @@ final class DockBarPanelController: NSObject {
     ) -> (size: NSSize, outOfSpace: Bool, changedLayout: Bool) {
         let slot = holder.slot
         let previousTier = layoutState.tier(for: slot)
-        let modCount = settings.visibleModules(for: slot).filter { mod in
-            if mod == .display { return displayManager.primaryDisplay != nil }
-            return true
-        }.count
+        let modCount = activeModulesForSlot(slot).count
 
         var candidates: [DockSpaceTier] = [.full, .compact]
         if modCount >= 2 {
@@ -1960,10 +1971,7 @@ final class DockBarPanelController: NSObject {
     /// without mutating live `@Published` state, caching the result for O(1) subsequent lookups.
     private func measureTierSize(for slot: DockSlot, tier: DockSpaceTier, isVertical: Bool) -> NSSize {
         let fittedScale = min(2.40, max(0.35, min(settings.dockBarScale, layoutState.maxScale(for: slot))))
-        let activeModules = settings.visibleModules(for: slot).filter { mod in
-            if mod == .display { return displayManager.primaryDisplay != nil }
-            return true
-        }
+        let activeModules = activeModulesForSlot(slot)
         let dispSig: String
         if let d = displayManager.primaryDisplay, activeModules.contains(.display) {
             dispSig = "\(d.currentWidth)x\(d.currentHeight)_\(d.isCurrentHiDPI ? 1 : 0)_\(Int(d.currentRefreshRate.rounded()))_\(d.activePixelEncoding)_\(d.activeBitDepth)_\(d.activeICCProfileName)"
@@ -2013,9 +2021,13 @@ final class DockBarPanelController: NSObject {
             isPopupPreview: false
         )
         let probeHost = NSHostingView(rootView: probeView)
+        probeHost.sizingOptions = .intrinsicContentSize
         probeHost.layoutSubtreeIfNeeded()
         let fit = probeHost.fittingSize
-        let measured = NSSize(width: max(32, ceil(fit.width)), height: max(28, ceil(fit.height)))
+        // +2pt horizontal safety margin prevents subpixel rounding from ever squeezing or wrapping labels
+        let extraW: CGFloat = isVertical ? 0.0 : 2.0
+        let extraH: CGFloat = isVertical ? 2.0 : 0.0
+        let measured = NSSize(width: max(32, ceil(fit.width) + extraW), height: max(28, ceil(fit.height) + extraH))
 
         if tierSizeCache.count >= 256 {
             tierSizeCache.removeAll(keepingCapacity: true)
